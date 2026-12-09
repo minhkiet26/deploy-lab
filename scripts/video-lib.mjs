@@ -65,7 +65,13 @@ const termRegex = (terms) => {
   const keys = Object.keys(terms).sort((a, b) => b.length - a.length).map(escRe);
   return keys.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${keys.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
 };
-const lookup = (terms, m) => terms[m] ?? terms[Object.keys(terms).find((k) => k.toLowerCase() === m.toLowerCase())];
+// Từ khóa viết HOA toàn bộ (AI, RAM, ARM…) chỉ khớp khi viết hoa đúng y vậy: tránh ăn chữ "ai" tiếng Việt
+const caps = (k) => /[A-Z]/.test(k) && !/[a-z]/.test(k);
+const lookup = (terms, m) => {
+  if (terms[m] != null) return terms[m];
+  const k = Object.keys(terms).find((x) => x.toLowerCase() === m.toLowerCase() && !caps(x));
+  return k != null ? terms[k] : m;
+};
 
 /** Chia một câu thành các phần cần đọc, theo chế độ giọng */
 export function speechParts(text, terms, cfg) {
