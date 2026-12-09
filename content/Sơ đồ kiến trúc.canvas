@@ -1,0 +1,37 @@
+{
+	"nodes":[
+		{"id":"g-vps","type":"group","x":1680,"y":-560,"width":800,"height":1440,"label":"VPS Ubuntu 24.04"},
+		{"id":"g-gh","type":"group","x":520,"y":-120,"width":440,"height":720,"label":"GitHub"},
+		{"id":"g-dev","type":"group","x":-40,"y":-40,"width":420,"height":520,"label":"Máy cá nhân"},
+		{"id":"g-user","type":"group","x":-40,"y":560,"width":420,"height":240,"label":"Người dùng"},
+		{"id":"dev-code","type":"text","text":"**Source Ondo-Shop**\nReact/Vite + ASP.NET Core .NET 10\n`git push` nhánh → PR\n[[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]]","x":0,"y":0,"width":340,"height":120},
+		{"id":"dev-compose","type":"text","text":"**Docker Desktop**\n`compose.yaml`: db + api + migrate\nChạy thử trước khi đẩy lên\n[[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]","x":0,"y":160,"width":340,"height":140},
+		{"id":"dev-ssh","type":"text","text":"**Khóa SSH quản trị** (có passphrase)\n[[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]]","x":0,"y":340,"width":340,"height":100},
+		{"id":"user-browser","type":"text","text":"**Trình duyệt**\nDNS `shop.example.com` → IP VPS\nHTTPS 443\n[[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]","x":0,"y":600,"width":340,"height":160},
+		{"id":"vps-fe","type":"text","text":"**web** (container)\nNginx + dist React\nSPA fallback","x":1700,"y":-120,"width":220,"height":120},
+		{"id":"vps-deploy","type":"text","text":"**Wrapper deploy** (root, flock)\npull digest → backup → migrate → rollout → verify\n`current-release.json`","x":1700,"y":230,"width":220,"height":200},
+		{"id":"vps-backup","type":"text","text":"**Backup** `pg_dump -Fc` → mã hóa → ngoài VPS · restore thử\n[[Bài 13 - Rollback, backup và khôi phục|Bài 13]]","x":1810,"y":640,"width":480,"height":100},
+		{"id":"vps-api","type":"text","text":"**api** (container)\nuser `ondo_app`\n/health/live · /health/ready","x":2240,"y":-120,"width":220,"height":120},
+		{"id":"vps-db","type":"text","text":"**db** pgvector:pg17\nkhông có `ports:`\nvolume `pgdata`\n[[Bài 8 - Database, migration và seed|Bài 8]]","x":2240,"y":260,"width":220,"height":140},
+		{"id":"vps-nginx","type":"text","text":"**Nginx (host)** :80 → :443\nTLS Let's Encrypt · `/` → web :8081 · `/api` `/hubs` → api :8080\n[[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]","x":1870,"y":-440,"width":480,"height":140},
+		{"id":"3e16f4765050e301","x":2184,"y":-410,"width":250,"height":60,"type":"text","text":""},
+		{"id":"gh-ci","type":"text","text":"**CI** (pull_request + push main)\nbackend · frontend · secrets → publish\nĐỏ → branch protection chặn merge\n[[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]]","x":560,"y":-80,"width":360,"height":140},
+		{"id":"gh-ghcr","type":"text","text":"**GHCR**\nondo-shop-api@sha256:… · ondo-shop-web@sha256:…\n[[Tag và digest]]","x":560,"y":120,"width":360,"height":120},
+		{"id":"gh-env","type":"text","text":"**Environment production**\nreviewer duyệt · secret khóa CI · known_hosts\n[[Bài 12 - CD tự động qua SSH|Bài 12]]","x":560,"y":430,"width":360,"height":120}
+	],
+	"edges":[
+		{"id":"e1","fromNode":"dev-code","fromSide":"right","toNode":"gh-ci","toSide":"left","label":"push / PR"},
+		{"id":"e2","fromNode":"gh-ci","fromSide":"bottom","toNode":"gh-ghcr","toSide":"top","label":"merge main → publish api + web"},
+		{"id":"e3","fromNode":"gh-ghcr","fromSide":"bottom","toNode":"gh-env","toSide":"top","label":"digest"},
+		{"id":"e4","fromNode":"gh-env","fromSide":"right","toNode":"vps-deploy","toSide":"left","label":"SSH khóa CI (command=)"},
+		{"id":"e5","fromNode":"vps-deploy","fromSide":"top","toNode":"vps-api","toSide":"left","label":"up -d api web theo digest"},
+		{"id":"e6","fromNode":"vps-deploy","fromSide":"right","toNode":"vps-db","toSide":"left","label":"backup + migrate"},
+		{"id":"e7","fromNode":"user-browser","fromSide":"right","toNode":"vps-nginx","toSide":"left","label":"HTTPS"},
+		{"id":"e8","fromNode":"vps-nginx","fromSide":"bottom","toNode":"vps-fe","toSide":"top"},
+		{"id":"e9","fromNode":"vps-nginx","fromSide":"bottom","toNode":"vps-api","toSide":"top","label":"/api /hubs"},
+		{"id":"e10","fromNode":"vps-api","fromSide":"bottom","toNode":"vps-db","toSide":"top","label":"db:5432"},
+		{"id":"e11","fromNode":"vps-db","fromSide":"bottom","toNode":"vps-backup","toSide":"top"},
+		{"id":"e13","fromNode":"gh-ghcr","fromSide":"right","toNode":"vps-deploy","toSide":"left","label":"docker compose pull (token read:packages)"},
+		{"id":"e12","fromNode":"dev-ssh","fromSide":"right","toNode":"vps-deploy","toSide":"left","color":"5","label":"quản trị"}
+	]
+}

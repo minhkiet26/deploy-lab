@@ -1,0 +1,19 @@
+# Chạy trên VPS ở /opt/deploy-lab/compose.yaml
+# WEB_IMAGE nằm trong .env cạnh file này, dạng: ghcr.io/OWNER/deploy-lab@sha256:<64 hex>
+name: deploy-lab
+
+services:
+  web:
+    image: ${WEB_IMAGE:?Set WEB_IMAGE in .env}
+    restart: unless-stopped
+    # Chỉ mở cho Nginx trên host. 8090 để không đụng 8080/8081 của Ondo-Shop nếu chung VPS.
+    ports: ["127.0.0.1:8090:80"]
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          memory: 64m
