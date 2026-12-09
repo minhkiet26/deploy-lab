@@ -64,6 +64,12 @@ export function term(x, y, w, h, lines, o = {}) {
   return `<div class="v-term"${attrs(o)} style="${pos(x, y, w, h)}"><div class="v-term-bar"><i></i><i></i><i></i><span>${o.title || 'PowerShell'}</span></div><div class="v-term-body">${body}</div></div>`;
 }
 
+/** Khối code; mỗi dòng có thể hiện/tô sáng theo nhịp. lines: [{t:'html', in, hl}] */
+export const code = (x, y, w, lines, o = {}) =>
+  `<div class="v-code"${attrs(o)} style="${pos(x, y, w)}"><div class="v-term-bar"><i></i><i></i><i></i><span>${o.title || 'Dockerfile'}</span></div><div class="v-code-body">${lines.map((l) => `<div class="v-cl"${attrs(l)}>${l.t || '&nbsp;'}</div>`).join('')}</div></div>`;
+/** Tô màu từ khóa trong khối code */
+export const kw = (s) => `<span class="k">${s}</span>`;
+
 /** Danh sách gạch đầu dòng, mỗi ý hiện ở một nhịp. items: [[nhịp, 'html'], ...] */
 export const bullets = (x, y, w, items, o = {}) =>
   `<ul class="v-bullets${toneCls(o)}"${attrs(o)} style="${pos(x, y, w)}font-size:${o.size || 26}px">${items.map(([k, h, t]) => `<li data-in="${k}"${t ? ` class="t-${t}"` : ''}>${h}</li>`).join('')}</ul>`;

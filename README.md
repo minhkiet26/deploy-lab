@@ -38,9 +38,10 @@ npm run voice -- bai-0         # chỉ một bài
 npm run build
 ```
 
-- Giọng mặc định `vi-VN-HoaiMyNeural`; đổi bằng biến `VOICE=vi-VN-NamMinhNeural`, tốc độ bằng `RATE=+10%`.
+- Giọng, tốc độ và cách đọc thuật ngữ đặt trong `videos/giong.json` (đang dùng `vi-VN-HoaiMyNeural`, chế độ `phien-am`).
 - Văn bản lời giảng được gửi tới dịch vụ đọc của Microsoft (qua edge-tts, cách dùng không chính thức). Dịch vụ đôi khi từ chối khi gọi dồn dập: chạy lại `npm run voice` là nó thử tiếp phần còn thiếu.
-- Đọc sai từ nào thì thêm cách đọc vào `videos/phat-am.json` (phụ đề vẫn giữ chữ gốc).
+- Đọc sai từ nào thì sửa cách đọc trong `videos/thuat-ngu.json` (phụ đề vẫn giữ chữ gốc); chỉ câu chứa từ đó được đọc lại.
+- Xem trước hình khi chưa có âm thanh: `PREVIEW=1 node scripts/build.mjs`.
 - Chỉ sửa hình thì không cần đọc lại; sửa lời thì chỉ câu đó được đọc lại.
 
 Thứ tự bài lấy từ mục "Thứ tự nên đọc" trong `00 - Mục lục.md`. Tiến độ học lưu trong localStorage của trình duyệt; xuất/nhập ở trang chủ.

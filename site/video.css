@@ -42,7 +42,7 @@
 .v-box .big { display: block; }
 .v-box.dashed { border-style: dashed; }
 .v-box b { font-weight: 700; color: #fff; }
-.v-box small { display: block; font-size: 18px; color: #aab6c4; }
+.v-box small { display: block; font-size: 19px; line-height: 1.35; color: #c3ced9; }
 .v-box small.t-red { color: #f87171; }
 .v-box .big { font-size: 46px; line-height: 1.1; }
 .v-text { position: absolute; line-height: 1.4; color: #e6edf3; }
@@ -80,6 +80,13 @@
 .v-line.out.t-green { color: #4ade80; } .v-line.out.t-red { color: #f87171; }
 .v-line .type.typing::after { content: "▌"; color: #2dd4bf; }
 
+.v-code { position: absolute; border-radius: 14px; background: #070b10; border: 1px solid #263241; overflow: hidden; box-shadow: 0 20px 50px #0008; }
+.v-code-body { padding: 12px 0; font: 21px/1.7 var(--mono); }
+.v-cl { padding: 0 20px; white-space: pre; color: #cbd5e1; border-left: 4px solid transparent; }
+.vs .v-cl.hl { transform: none; box-shadow: none !important; background: #2dd4bf1f; border-left-color: #2dd4bf; color: #fff; }
+.v-cl .k { color: #c792ea; font-weight: 700; }
+.v-cl .c { color: #6b7b8f; font-style: italic; }
+.v-cl .s { color: #c3e88d; }
 .v-bullets { position: absolute; margin: 0; padding: 0; list-style: none; line-height: 1.4; color: #e6edf3; }
 .v-bullets li { position: relative; padding-left: 34px; margin-bottom: 18px; }
 .v-bullets li::before { content: "▸"; position: absolute; left: 4px; color: var(--tc, #2dd4bf); }

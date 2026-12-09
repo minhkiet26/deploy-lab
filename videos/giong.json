@@ -1,0 +1,7 @@
+{
+  "_ghi_chu": "che_do: 'phien-am' = thay thuật ngữ bằng cách đọc trong thuat-ngu.json | 'ghep' = giọng Việt đọc câu, giong_thuat_ngu đọc thuật ngữ gốc | 'nguyen-van' = đọc nguyên câu (hợp với giọng Multilingual). Đổi xong chạy npm run voice.",
+  "che_do": "phien-am",
+  "giong": "vi-VN-HoaiMyNeural",
+  "giong_thuat_ngu": "en-US-AvaNeural",
+  "toc_do": "+0%"
+}

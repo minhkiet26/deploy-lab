@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import YAML from 'yaml';
 import hljs from 'highlight.js';
-import { loadVideos, segmentsOf, audioName, mp3Duration } from './video-lib.mjs';
+import { loadVideos, segmentsOf, mp3Duration } from './video-lib.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SOURCES = [join(ROOT, 'content'), join(ROOT, 'extra')];
@@ -362,15 +362,18 @@ for (const v of await loadVideos(ROOT)) {
   const page = pages.find((p) => p.slug === v.slug);
   if (!page) { console.warn(`Video "${v.slug}" không khớp trang nào (tên file phải là slug của bài).`); continue; }
   const segs = segmentsOf(v);
-  const missing = segs.filter((s) => !existsSync(join(AUDIO_SRC, audioName(s.spoken))));
-  if (missing.length) { console.warn(`Video "${v.slug}": thiếu ${missing.length}/${segs.length} file âm thanh, bỏ qua. Chạy npm run voice.`); continue; }
+  const missing = segs.filter((s) => !existsSync(join(AUDIO_SRC, s.file)));
+  const preview = !!process.env.PREVIEW; // xem trước hình khi chưa có âm thanh (thời lượng ước lượng)
+  if (missing.length && !preview) { console.warn(`Video "${v.slug}": thiếu ${missing.length}/${segs.length} file âm thanh, bỏ qua. Chạy npm run voice.`); continue; }
   const data = {
     base: 'assets/audio/',
     chapters: v.scenes.map((s) => s.title),
     segs: segs.map((s) => {
-      const a = audioName(s.spoken);
-      usedAudio.add(a);
-      return { s: s.scene, c: s.cue, a, d: +mp3Duration(readFileSync(join(AUDIO_SRC, a))).toFixed(3), t: s.text, ...(s.pause ? { p: s.pause } : {}) };
+      const a = s.file;
+      const has = existsSync(join(AUDIO_SRC, a));
+      if (has) usedAudio.add(a);
+      const d = has ? mp3Duration(readFileSync(join(AUDIO_SRC, a))) : s.text.length / 14;
+      return { s: s.scene, c: s.cue, a, d: +d.toFixed(3), t: s.text, ...(s.pause ? { p: s.pause } : {}) };
     }),
   };
   const mins = Math.round(data.segs.reduce((n, s) => n + s.d + 0.45, 0) / 60);
@@ -529,6 +532,9 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'assets'), { recursive: true });
 cpSync(SITE, join(OUT, 'assets'), { recursive: true });
 cpSync(join(ROOT, 'node_modules/mermaid/dist/mermaid.min.js'), join(OUT, 'assets/mermaid.min.js'));
+// trang nghe thử giọng đọc (chỉ có khi đã chạy scripts/voice-test.mjs)
+const SAMPLES = join(ROOT, 'videos', 'thu-giong');
+if (existsSync(SAMPLES)) cpSync(SAMPLES, join(OUT, 'thu-giong'), { recursive: true, filter: (p) => !/[\\/]_tmp_/.test(p) });
 if (usedAudio.size) {
   mkdirSync(join(OUT, 'assets/audio'), { recursive: true });
   for (const a of usedAudio) cpSync(join(AUDIO_SRC, a), join(OUT, 'assets/audio', a));

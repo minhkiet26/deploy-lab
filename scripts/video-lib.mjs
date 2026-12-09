@@ -1,34 +1,93 @@
 // Dùng chung cho voice.mjs (tạo âm thanh) và build.mjs (nhúng trình phát).
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 
-export const VOICE = process.env.VOICE || 'vi-VN-HoaiMyNeural';
-export const RATE = process.env.RATE || '+0%';
+/** Đọc text thành mp3 bằng edge-tts; thử lại vì dịch vụ hay từ chối khi gọi dồn dập */
+export async function synth(text, voice, file, rate = '+0%', tries = 6) {
+  for (let attempt = 1; ; attempt++) {
+    try { await synthOnce(text, voice, file, rate); return; }
+    catch (e) {
+      if (attempt >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 4000 * attempt));
+    }
+  }
+}
+function synthOnce(text, voice, file, rate) {
+  return new Promise((ok, fail) => {
+    const txt = join(tmpdir(), `dl-tts-${process.pid}-${Math.random().toString(36).slice(2)}.txt`);
+    writeFileSync(txt, text, 'utf8');
+    const p = spawn('python', ['-m', 'edge_tts', '--voice', voice, `--rate=${rate}`, '--file', txt, '--write-media', file], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d) => (err += d));
+    p.on('close', (code) => {
+      rmSync(txt, { force: true });
+      if (code === 0 && existsSync(file) && statSync(file).size > 0) ok();
+      else { rmSync(file, { force: true }); fail(new Error(`edge-tts lỗi (${code}) với: "${text.slice(0, 60)}…" ${err.trim().split('\n').pop()}`)); }
+    });
+  });
+}
+
+const readJson = (p, d) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : d);
+
+/** Cấu hình giọng (videos/giong.json, có thể ghi đè bằng biến môi trường VOICE / RATE / MODE) */
+export function voiceConfig(root) {
+  const c = readJson(join(root, 'videos', 'giong.json'), {});
+  return {
+    mode: process.env.MODE || c.che_do || 'phien-am',
+    voice: process.env.VOICE || c.giong || 'vi-VN-HoaiMyNeural',
+    termVoice: c.giong_thuat_ngu || 'en-US-AvaNeural',
+    rate: process.env.RATE || c.toc_do || '+0%',
+  };
+}
 
 /** Nạp videos/<slug>.mjs (bỏ lib.mjs và file bắt đầu bằng _) */
 export async function loadVideos(root) {
   const dir = join(root, 'videos');
   if (!existsSync(dir)) return [];
-  const dict = existsSync(join(dir, 'phat-am.json')) ? JSON.parse(readFileSync(join(dir, 'phat-am.json'), 'utf8')) : {};
+  const terms = Object.fromEntries(Object.entries(readJson(join(dir, 'thuat-ngu.json'), {})).filter(([k]) => !k.startsWith('_')));
+  const cfg = voiceConfig(root);
   const files = readdirSync(dir).filter((f) => f.endsWith('.mjs') && f !== 'lib.mjs' && !f.startsWith('_'));
   const out = [];
   for (const f of files) {
     const mod = await import(pathToFileURL(join(dir, f)).href + `?t=${Date.now()}`);
-    out.push({ slug: f.replace(/\.mjs$/, ''), ...mod.default, dict });
+    out.push({ slug: f.replace(/\.mjs$/, ''), ...mod.default, terms, cfg });
   }
   return out;
 }
 
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-export function pronounce(text, dict) {
-  let t = text;
-  // từ dài trước để "ASP.NET" không bị ".NET" ăn mất
-  for (const k of Object.keys(dict).filter((k) => !k.startsWith('_')).sort((a, b) => b.length - a.length)) {
-    t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escRe(k)}(?![\\p{L}\\p{N}])`, 'gu'), dict[k]);
+// cụm dài trước để "Docker Desktop" không bị "Docker" ăn mất; khớp nguyên từ, không phân biệt hoa thường
+const termRegex = (terms) => {
+  const keys = Object.keys(terms).sort((a, b) => b.length - a.length).map(escRe);
+  return keys.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${keys.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
+};
+const lookup = (terms, m) => terms[m] ?? terms[Object.keys(terms).find((k) => k.toLowerCase() === m.toLowerCase())];
+
+/** Chia một câu thành các phần cần đọc, theo chế độ giọng */
+export function speechParts(text, terms, cfg) {
+  const re = termRegex(terms);
+  if (cfg.mode === 'phien-am' && re) return [{ voice: cfg.voice, text: text.replace(re, (m) => lookup(terms, m)) }];
+  if (cfg.mode === 'ghep' && re) {
+    const parts = [];
+    let last = 0;
+    for (const m of text.matchAll(re)) {
+      if (m.index > last) parts.push({ voice: cfg.voice, text: text.slice(last, m.index) });
+      parts.push({ voice: cfg.termVoice, text: m[0] });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) parts.push({ voice: cfg.voice, text: text.slice(last) });
+    // gộp phần chỉ có dấu câu vào phần trước, bỏ phần rỗng
+    return parts.reduce((acc, p) => {
+      if (!/[\p{L}\p{N}]/u.test(p.text)) { if (acc.length) acc[acc.length - 1].text += p.text; return acc; }
+      acc.push({ ...p, text: p.text.trim() });
+      return acc;
+    }, []);
   }
-  return t;
+  return [{ voice: cfg.voice, text }];
 }
 
 /** Trải phẳng mọi câu thoại của một video */
@@ -36,12 +95,13 @@ export function segmentsOf(v) {
   const segs = [];
   v.scenes.forEach((sc, si) => sc.say.forEach((item, cue) => {
     const s = typeof item === 'string' ? { t: item } : item;
-    segs.push({ scene: si, cue, text: s.t, pause: s.pause || null, spoken: pronounce(s.t, v.dict) });
+    // s: câu đọc khác phụ đề (vd. phụ đề "v1", đọc "vê một")
+    const parts = speechParts(s.s ?? s.t, v.terms, v.cfg);
+    const file = createHash('sha1').update(JSON.stringify([v.cfg.rate, parts])).digest('hex').slice(0, 16) + '.mp3';
+    segs.push({ scene: si, cue, text: s.t, pause: s.pause || null, parts, file, rate: v.cfg.rate });
   }));
   return segs;
 }
-
-export const audioName = (spoken) => createHash('sha1').update(`${VOICE}|${RATE}|${spoken}`).digest('hex').slice(0, 16) + '.mp3';
 
 /** Độ dài file MP3 (giây) bằng cách đếm frame: đúng cho cả CBR lẫn VBR */
 export function mp3Duration(buf) {
