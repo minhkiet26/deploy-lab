@@ -10,6 +10,9 @@ import YAML from 'yaml';
 import hljs from 'highlight.js';
 import { loadVideos, segmentsOf, mp3Duration } from './video-lib.mjs';
 
+// Phần tử gán vào nhịp lớn hơn số câu của cảnh sẽ không bao giờ hiện: kéo về câu cuối
+const clampCues = (html, n) => html.replace(/data-in="(\d+)"/g, (m, d) => (+d >= n ? `data-in="${n - 1}"` : m));
+
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SOURCES = [join(ROOT, 'content'), join(ROOT, 'extra')];
 const OUT = join(ROOT, 'dist');
@@ -380,7 +383,7 @@ for (const v of await loadVideos(ROOT)) {
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   page.video = `<section class="vplayer" data-video="${v.slug}" tabindex="0" aria-label="Video bài giảng">
 <div class="vp-head"><b>▶ Video bài giảng</b><span>${mins} phút · ${v.scenes.length} chương · giọng đọc tự động, có phụ đề</span><span class="vp-resume"></span></div>
-<div class="vp-frame"><div class="vs">${v.scenes.map((sc, i) => `<div class="scene" data-i="${i}">${sc.html}</div>`).join('')}</div>
+<div class="vp-frame"><div class="vs">${v.scenes.map((sc, i) => `<div class="scene" data-i="${i}">${clampCues(sc.html, sc.say.length)}</div>`).join('')}</div>
 <div class="vp-pause" hidden><small>Dừng lại suy nghĩ</small><p></p><button type="button">Mình đã có câu trả lời, xem tiếp</button></div>
 <button class="vp-big" type="button" aria-label="Phát">▶</button></div>
 <div class="vp-sub" aria-live="polite"></div>

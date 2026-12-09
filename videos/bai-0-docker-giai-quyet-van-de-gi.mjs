@@ -18,13 +18,13 @@ ${box(80, 410, 560, 250, '', { in: 3, tone: 'muted', center: false })}
 ${text(105, 425, 'Hôm nay bạn sẽ nắm được', { in: 3, size: 22, tone: 'teal', style: 'font-weight:700' })}
 ${bullets(105, 470, 520, [[3, '<b>Dockerfile · Image · Container · Volume</b>'], [3, 'Docker chạy ở đâu, ai điều khiển'], [3, 'Những hiểu lầm gần như ai cũng dính']], { size: 21 })}
 ${text(760, 120, 'Lộ trình khóa học', { in: 1, size: 20, tone: 'muted', style: 'font-weight:700' })}
-${box(760, 160, 440, 70, '<b>1 · Docker nền tảng</b>', { in: 1, tone: 'teal', hl: '1+' })}
-${box(760, 245, 440, 70, '2 · VPS và mạng', { in: 1, tone: 'muted' })}
-${box(760, 330, 440, 70, '3 · Sẵn sàng phát hành (CI)', { in: 1, tone: 'muted' })}
-${box(760, 415, 440, 70, '4 · Deploy từ registry (CD)', { in: 1, tone: 'muted' })}
-${box(760, 500, 440, 70, '5 · Vận hành: backup, rollback', { in: 1, tone: 'muted' })}
+${box(760, 160, 360, 70, '<b>1 · Docker nền tảng</b>', { in: 1, tone: 'teal', hl: '1+' })}
+${box(760, 245, 360, 70, '2 · VPS và mạng', { in: 1, tone: 'muted' })}
+${box(760, 330, 360, 70, '3 · Sẵn sàng phát hành (CI)', { in: 1, tone: 'muted' })}
+${box(760, 415, 360, 70, '4 · Deploy từ registry (CD)', { in: 1, tone: 'muted' })}
+${box(760, 500, 360, 70, '5 · Vận hành: backup, rollback', { in: 1, tone: 'muted' })}
 ${pill(760, 595, '🎯 Đích: shop của bạn chạy HTTPS, tự deploy', { in: 0, tone: 'amber', style: 'font-size:17px' })}
-${text(1120, 182, '◀ bạn ở đây', { in: 1, size: 16, tone: 'teal', style: 'font-weight:700' })}`,
+${text(1130, 182, '◀ bạn<br>ở đây', { in: 1, size: 16, tone: 'teal', style: 'font-weight:700' })}`,
       say: [
         'Chào bạn, mình sẽ đồng hành cùng bạn trong suốt khóa học này. Đích đến cuối cùng: tự tay đưa một dự án thật như Ondo-Shop lên mạng, có tên miền, có HTTPS, push code lên là tự deploy.',
         'Con đường đó có năm chặng. Hôm nay mình bắt đầu ở chặng một, viên gạch đầu tiên: Docker.',
@@ -37,17 +37,17 @@ ${text(1120, 182, '◀ bạn ở đây', { in: 1, size: 16, tone: 'teal', style:
       title: 'Máy tôi chạy được mà!',
       html: `
 ${head('Chuyện quen thuộc', '“Máy tôi chạy được mà!”')}
-${box(70, 160, 360, 250, '', { in: 0, tone: 'blue', center: false })}
+${box(70, 160, 360, 300, '', { in: 0, tone: 'blue', center: false })}
 ${text(92, 172, '💻 Máy bạn', { in: 0, size: 24, style: 'font-weight:700' })}
-${table(92, 215, 320, [['', ''], ['.NET', '10'], ['PostgreSQL', '17 + pgvector'], ['Node', '22']], { in: 0, size: 20 })}
-${pill(130, 365, '✅ chạy ngon', { in: 0, tone: 'green', style: 'font-size:18px' })}
+${table(92, 215, 320, [['', ''], ['.NET', '10'], ['PostgreSQL', '17 + pgvector'], ['Node', '22']], { in: 0, size: 18 })}
+${pill(130, 405, '✅ chạy ngon', { in: 0, tone: 'green', style: 'font-size:18px' })}
 ${arrow(435, 285, 520, 285, { in: 0, label: 'gửi code' })}
-${box(525, 160, 360, 250, '', { in: 0, tone: 'red', center: false })}
+${box(525, 160, 360, 300, '', { in: 0, tone: 'red', center: false })}
 ${text(547, 172, '💻 Máy đồng nghiệp', { in: 0, size: 24, style: 'font-weight:700' })}
-${table(547, 215, 320, [['', ''], ['.NET', '<span class="t-red" style="color:#f87171">8 ✗</span>'], ['PostgreSQL', '<span style="color:#f87171">15 ✗</span>'], ['Node', '<span style="color:#f87171">18 ✗</span>']], { in: 1, size: 20 })}
-${pill(585, 365, '❌ lỗi đỏ màn hình', { in: 0, tone: 'red', style: 'font-size:18px' })}
-${box(70, 440, 815, 110, '📄 README 10 trang: cài cái này, gỡ cái kia… gỡ PostgreSQL 15 thì <b>dự án khác của đồng nghiệp chết</b>. Mất cả buổi chiều chỉ để chạy được code.', { in: 2, tone: 'amber', style: 'font-size:20px' })}
-${box(930, 160, 290, 250, '<span class="big">🖥️</span><b>Server mới thuê</b><small>Ubuntu trắng trơn</small><small style="margin-top:10px">chép <code>publish/</code> lên…</small><small style="color:#f87171;margin-top:6px">❌ You must install .NET</small>', { in: 3, tone: 'muted' })}
+${table(547, 215, 320, [['', ''], ['.NET', '<span class="t-red" style="color:#f87171">8 ✗</span>'], ['PostgreSQL', '<span style="color:#f87171">15 ✗</span>'], ['Node', '<span style="color:#f87171">18 ✗</span>']], { in: 1, size: 18 })}
+${pill(585, 405, '❌ lỗi đỏ màn hình', { in: 0, tone: 'red', style: 'font-size:18px' })}
+${box(70, 478, 815, 100, '📄 README 10 trang: cài cái này, gỡ cái kia… gỡ PostgreSQL 15 thì <b>dự án khác của đồng nghiệp chết</b>. Mất cả buổi chiều chỉ để chạy được code.', { in: 2, tone: 'amber', style: 'font-size:20px' })}
+${box(930, 160, 290, 300, '<span class="big">🖥️</span><b>Server mới thuê</b><small>Ubuntu trắng trơn</small><small style="margin-top:10px">chép <code>publish/</code> lên…</small><small style="color:#f87171;margin-top:6px">❌ You must install .NET</small>', { in: 3, tone: 'muted' })}
 ${pill(120, 590, '😩 “Máy tôi chạy được mà!”', { in: 4, tone: 'amber', style: 'font-size:23px' })}
 ${pill(640, 590, '😩 “Mấy dự án giành nhau một máy”', { in: 4, tone: 'amber', style: 'font-size:23px' })}`,
       say: [

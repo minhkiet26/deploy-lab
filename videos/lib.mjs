@@ -66,7 +66,7 @@ export function term(x, y, w, h, lines, o = {}) {
 
 /** Khối code; mỗi dòng có thể hiện/tô sáng theo nhịp. lines: [{t:'html', in, hl}] */
 export const code = (x, y, w, lines, o = {}) =>
-  `<div class="v-code"${attrs(o)} style="${pos(x, y, w)}"><div class="v-term-bar"><i></i><i></i><i></i><span>${o.title || 'Dockerfile'}</span></div><div class="v-code-body">${lines.map((l) => `<div class="v-cl"${attrs(l)}>${l.t || '&nbsp;'}</div>`).join('')}</div></div>`;
+  `<div class="v-code"${attrs(o)} style="${pos(x, y, w)}"><div class="v-term-bar"><i></i><i></i><i></i><span>${o.title || 'Dockerfile'}</span></div><div class="v-code-body"${o.size ? ` style="font-size:${o.size}px"` : ''}>${lines.map((l) => `<div class="v-cl"${attrs(l)}>${l.t || '&nbsp;'}</div>`).join('')}</div></div>`;
 /** Tô màu từ khóa trong khối code */
 export const kw = (s) => `<span class="k">${s}</span>`;
 
