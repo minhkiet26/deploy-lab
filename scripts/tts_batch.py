@@ -85,6 +85,20 @@ async def run(job):
     while len(edges) < len(items) - 1:
         edges.append(len(audio))
     bounds_b = [0] + edges + [len(audio)]
+    # kiểm tra: mỗi đoạn phải có độ dài hợp lý so với số chữ, không thì báo lỗi để đọc từng câu
+    starts_t = [0.0]
+    t = 0.0
+    fi = 0
+    for b in bounds_b[1:]:
+        while fi < len(fr) and fr[fi][0] < b:
+            t += fr[fi][2]
+            fi += 1
+        starts_t.append(t)
+    for k, it in enumerate(items):
+        dur = starts_t[k + 1] - starts_t[k]
+        chars = max(1, len(norm(it["text"])))
+        if dur < 0.4 or not (4 <= chars / dur <= 25):
+            raise RuntimeError(f"đoạn {k} bất thường ({dur:.2f}s cho {chars} chữ)")
     for k, it in enumerate(items):
         with open(it["out"], "wb") as f:
             f.write(bytes(audio[bounds_b[k]:bounds_b[k + 1]]))

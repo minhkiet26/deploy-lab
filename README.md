@@ -35,10 +35,12 @@ Mỗi video là một file `videos/<slug-của-bài>.mjs`: danh sách cảnh, m�
 pip install edge-tts           # lần đầu
 npm run voice                  # đọc lời giảng thành mp3 (chỉ câu mới/đã sửa)
 npm run voice -- bai-0         # chỉ một bài
+node scripts/audio-check.mjs   # rà câu có độ dài bất thường (cắt lệch)
 npm run build
 ```
 
 - Giọng, tốc độ và cách đọc thuật ngữ đặt trong `videos/giong.json` (đang dùng `vi-VN-HoaiMyNeural`, chế độ `phien-am`).
+- Mỗi cảnh được đọc trong **một** lần gọi (`scripts/tts_batch.py`) rồi cắt thành từng câu theo mốc câu của dịch vụ. Đoạn cắt nào có độ dài bất thường thì cảnh đó tự chuyển sang đọc từng câu. Biến môi trường: `WORKERS` (mặc định 2), `PAUSE` (ms), `MAX` (số cảnh mỗi lượt).
 - Văn bản lời giảng được gửi tới dịch vụ đọc của Microsoft (qua edge-tts, cách dùng không chính thức). Dịch vụ đôi khi từ chối khi gọi dồn dập: chạy lại `npm run voice` là nó thử tiếp phần còn thiếu.
 - Đọc sai từ nào thì sửa cách đọc trong `videos/thuat-ngu.json` (phụ đề vẫn giữ chữ gốc); chỉ câu chứa từ đó được đọc lại.
 - Xem trước hình khi chưa có âm thanh: `PREVIEW=1 node scripts/build.mjs`.
