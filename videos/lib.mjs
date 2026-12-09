@@ -59,7 +59,7 @@ export function term(x, y, w, h, lines, o = {}) {
   // l.out là NỘI DUNG dòng kết quả, không phải nhịp ẩn: chỉ lấy in/hl/cls (ẩn dòng thì dùng hide)
   const la = (l) => attrs({ in: l.in, out: l.hide, hl: l.hl, cls: l.cls });
   const body = lines.map((l) => l.cmd != null
-    ? `<div class="v-line cmd"${la(l)}><span class="ps">${l.prompt || 'PS&gt;'}</span> <span class="type">${l.cmd}</span></div>`
+    ? `<div class="v-line cmd"${la(l)}><span class="ps">${l.prompt || o.prompt || (/VPS|Bash/.test(o.title || '') ? '$' : 'PS&gt;')}</span> <span class="type">${l.cmd}</span></div>`
     : `<div class="v-line out${toneCls(l)}"${la(l)}>${l.out}</div>`).join('');
   return `<div class="v-term"${attrs(o)} style="${pos(x, y, w, h)}"><div class="v-term-bar"><i></i><i></i><i></i><span>${o.title || 'PowerShell'}</span></div><div class="v-term-body">${body}</div></div>`;
 }

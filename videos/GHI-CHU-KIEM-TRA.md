@@ -17,3 +17,6 @@ Với mỗi bài, ghi ra: `Bài N · cảnh X · vấn đề`. Ba loại vấn �
 
 | # | Bài · cảnh | Cần bạn làm gì |
 |---|---|---|
+| 1 | Mọi bài, đầu/cuối mỗi câu | Để thu âm kịp trong đêm, mình cho máy đọc **cả cảnh một lần rồi tự cắt ra từng câu** theo mốc thời gian. Nghe xem có câu nào **bị cụt chữ đầu/cuối** hoặc **dính sang chữ của câu bên cạnh** không. Gặp thì ghi lại bài + cảnh, mình đọc lại riêng câu đó. |
+| 2 | Bài 0 | 25 câu Bài 0 đã được **thu lại** vì từ điển phát âm có thêm từ (app, up, db, RAM…). Nghe lại Bài 0 một lượt nhanh. |
+| 3 | Bài 1, cảnh 8 ".dockerignore" | Từ **"bin"** (thư mục bin) và **"build"** đều được đọc là "bin". Nghe có gây hiểu nhầm không; nếu có, mình đổi "build" thành "biu". |
