@@ -27,4 +27,20 @@ npm run check        # kiểm tra liên kết, anchor, đáp án quiz (CI chạy
 | `site/` | CSS và JS phía trình duyệt (tiến độ, quiz, ôn tập ngắt quãng, tìm kiếm) |
 | `Dockerfile`, `deploy/`, `.github/workflows/ci.yml` | Dùng cho Dự án tốt nghiệp: deploy chính trang này lên VPS |
 
+## Video bài giảng
+
+Mỗi video là một file `videos/<slug-của-bài>.mjs`: danh sách cảnh, mỗi cảnh có hình (`html`, vẽ bằng hàm trong `videos/lib.mjs`) và lời giảng (`say`). Câu thứ k là nhịp k: phần tử có `in: k` hiện ra đúng lúc đọc câu đó. Câu dạng `{ t, pause }` tự dừng video để người học trả lời.
+
+```powershell
+pip install edge-tts           # lần đầu
+npm run voice                  # đọc lời giảng thành mp3 (chỉ câu mới/đã sửa)
+npm run voice -- bai-0         # chỉ một bài
+npm run build
+```
+
+- Giọng mặc định `vi-VN-HoaiMyNeural`; đổi bằng biến `VOICE=vi-VN-NamMinhNeural`, tốc độ bằng `RATE=+10%`.
+- Văn bản lời giảng được gửi tới dịch vụ đọc của Microsoft (qua edge-tts, cách dùng không chính thức). Dịch vụ đôi khi từ chối khi gọi dồn dập: chạy lại `npm run voice` là nó thử tiếp phần còn thiếu.
+- Đọc sai từ nào thì thêm cách đọc vào `videos/phat-am.json` (phụ đề vẫn giữ chữ gốc).
+- Chỉ sửa hình thì không cần đọc lại; sửa lời thì chỉ câu đó được đọc lại.
+
 Thứ tự bài lấy từ mục "Thứ tự nên đọc" trong `00 - Mục lục.md`. Tiến độ học lưu trong localStorage của trình duyệt; xuất/nhập ở trang chủ.

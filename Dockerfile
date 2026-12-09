@@ -10,6 +10,7 @@ COPY scripts ./scripts
 COPY site ./site
 COPY content ./content
 COPY extra ./extra
+COPY videos ./videos
 RUN npm run build && npm run check
 
 FROM nginx:1.29-alpine AS final

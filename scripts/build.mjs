@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import YAML from 'yaml';
 import hljs from 'highlight.js';
+import { loadVideos, segmentsOf, audioName, mp3Duration } from './video-lib.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SOURCES = [join(ROOT, 'content'), join(ROOT, 'extra')];
@@ -354,6 +355,41 @@ for (const page of pages) {
   }
 }
 
+// ---------- video bài giảng ----------
+const AUDIO_SRC = join(ROOT, 'videos', 'audio');
+const usedAudio = new Set();
+for (const v of await loadVideos(ROOT)) {
+  const page = pages.find((p) => p.slug === v.slug);
+  if (!page) { console.warn(`Video "${v.slug}" không khớp trang nào (tên file phải là slug của bài).`); continue; }
+  const segs = segmentsOf(v);
+  const missing = segs.filter((s) => !existsSync(join(AUDIO_SRC, audioName(s.spoken))));
+  if (missing.length) { console.warn(`Video "${v.slug}": thiếu ${missing.length}/${segs.length} file âm thanh, bỏ qua. Chạy npm run voice.`); continue; }
+  const data = {
+    base: 'assets/audio/',
+    chapters: v.scenes.map((s) => s.title),
+    segs: segs.map((s) => {
+      const a = audioName(s.spoken);
+      usedAudio.add(a);
+      return { s: s.scene, c: s.cue, a, d: +mp3Duration(readFileSync(join(AUDIO_SRC, a))).toFixed(3), t: s.text, ...(s.pause ? { p: s.pause } : {}) };
+    }),
+  };
+  const mins = Math.round(data.segs.reduce((n, s) => n + s.d + 0.45, 0) / 60);
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  page.video = `<section class="vplayer" data-video="${v.slug}" tabindex="0" aria-label="Video bài giảng">
+<div class="vp-head"><b>▶ Video bài giảng</b><span>${mins} phút · ${v.scenes.length} chương · giọng đọc tự động, có phụ đề</span><span class="vp-resume"></span></div>
+<div class="vp-frame"><div class="vs">${v.scenes.map((sc, i) => `<div class="scene" data-i="${i}">${sc.html}</div>`).join('')}</div>
+<div class="vp-pause" hidden><small>Dừng lại suy nghĩ</small><p></p><button type="button">Mình đã có câu trả lời, xem tiếp</button></div>
+<button class="vp-big" type="button" aria-label="Phát">▶</button></div>
+<div class="vp-sub" aria-live="polite"></div>
+<div class="vp-bar"><button class="vp-play" type="button" aria-label="Phát">▶</button><button class="vp-back vp-hide-sm" type="button" title="Câu trước (←)">↺</button><button class="vp-prev" type="button" title="Chương trước">⏮</button><button class="vp-next" type="button" title="Chương sau">⏭</button>
+<div class="vp-track"><div class="vp-fill"></div></div><span class="vp-time"></span>
+<select class="vp-rate" aria-label="Tốc độ"><option value="0.85">0.85×</option><option value="1">1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option></select>
+<button class="vp-cc" type="button" title="Phụ đề (c)">CC</button><button class="vp-fs" type="button" title="Toàn màn hình (f)">⛶</button></div>
+<div class="vp-chapters">${v.scenes.map((s, i) => `<button type="button"><span>${i + 1}</span>${esc(s.title)}</button>`).join('')}</div>
+<script type="application/json" class="vp-data">${json}</script>
+</section>`;
+}
+
 // ---------- khung trang ----------
 function navHtml(current) {
   const item = (p) => {
@@ -401,6 +437,7 @@ ${extraHead}
 <div class="popover" hidden></div>
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
+${page?.video ? '<link rel="stylesheet" href="assets/video.css"><script src="assets/video.js"></script>' : ''}
 ${page?.mermaid ? '<script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:true,securityLevel:"strict",theme:document.documentElement.dataset.theme==="dark"?"dark":"neutral",fontFamily:"inherit"})</script>' : ''}
 </body>
 </html>`;
@@ -439,7 +476,8 @@ function pageMain(page) {
   }
 
   const reviewTools = page.kind === 'review' ? '<section id="review-tools"></section>' : '';
-  return `<article class="prose">${crumbs}${reviewTools}${page.html}${back}</article>${finish}${pager}`;
+  const body = page.video ? page.html.replace('</h1>', '</h1>\n' + page.video) : page.html;
+  return `<article class="prose">${crumbs}${reviewTools}${body}${back}</article>${finish}${pager}`;
 }
 
 // ---------- trang chủ ----------
@@ -491,6 +529,10 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'assets'), { recursive: true });
 cpSync(SITE, join(OUT, 'assets'), { recursive: true });
 cpSync(join(ROOT, 'node_modules/mermaid/dist/mermaid.min.js'), join(OUT, 'assets/mermaid.min.js'));
+if (usedAudio.size) {
+  mkdirSync(join(OUT, 'assets/audio'), { recursive: true });
+  for (const a of usedAudio) cpSync(join(AUDIO_SRC, a), join(OUT, 'assets/audio', a));
+}
 
 for (const page of pages) {
   writeFileSync(join(OUT, `${page.slug}.html`), layout({ title: page.title, page, main: pageMain(page), toc: page.toc }));
