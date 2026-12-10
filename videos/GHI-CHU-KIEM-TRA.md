@@ -39,6 +39,13 @@ Mẹo: bật tốc độ phát 1.5× để nghe nhanh. Ưu tiên nghe kỹ **Bà
 | 11 | Bài 16 · cảnh cuối | Lời chào kết khóa ("Chúc bạn deploy suôn sẻ!") do mình viết thêm. Bạn muốn giữ hay đổi? |
 | 12 | Chưa commit lên remote | Mọi thay đổi mới chỉ **commit trên máy** (Bài 4–16, cách thu âm mới). Mình **chưa push**. Bạn duyệt xong thì báo mình để push. |
 
+## ⚠️ Cập nhật: thu âm nền đã bị dừng giữa chừng
+Máy báo **thiếu RAM**, nên Claude Code tự dừng ba tiến trình nền: vòng thu âm, server xem trang (`npm run serve`) và tiến trình chờ. Đếm lại lúc 10/12 sáng: đã có **629/887 câu**. Đủ: Bài 0–3, 10–16. Còn thiếu: Bài 4 (20/56), Bài 5–9 (gần như chưa có). Sau đó terminal của mình cũng không chạy được lệnh nữa. Mình **không** tự bật lại khi máy đang thiếu RAM. Sáng mai, trước Bước 0, bạn làm như sau:
+1. Đóng bớt ứng dụng nặng (trình duyệt nhiều tab…).
+2. Mở terminal ở thư mục dự án, chạy `npm run voice`. Lệnh này chỉ đọc những câu còn thiếu, mất khoảng 2 giờ. Đọc lỗi giữa chừng thì cứ chạy lại.
+3. Chạy `npm run build`, rồi `npm run serve`, sau đó làm tiếp từ Bước 0.
+Trong lúc chờ thu âm, bạn vẫn xem được **Bài 0–3 và Bài 10–16**: các bài này đã có đủ âm thanh.
+
 ## Tình trạng lúc mình viết file này (01:35)
 - Kịch bản: đủ 17 bài (0–16), cả 17 đều qua kiểm tra bố cục tự động, `npm run check` báo hợp lệ.
 - Âm thanh: Bài 0, 1 đủ; các bài còn lại đang được thu nền (khoảng 5 câu/phút, tổng khoảng 890 câu). Xem Bước 0.2 để biết số mới nhất.
