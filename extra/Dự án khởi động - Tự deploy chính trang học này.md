@@ -209,7 +209,7 @@ Viết xong, so với lời giải bên dưới. Khác nhau không sao, miễn b
 >     steps:
 >       - name: Deploy over SSH
 >         env:
->           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+>           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
 >           KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
 >           VPS_HOST: ${{ vars.VPS_HOST }}
 >           SHA: ${{ github.sha }}

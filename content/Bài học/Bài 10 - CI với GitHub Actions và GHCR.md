@@ -100,7 +100,7 @@ server {
 | Cách gọi image | Ví dụ | Đặc điểm |
 |---|---|---|
 | **Tag** | `ghcr.io/owner/ondo-shop-api:a1b2c3d…` | Tên dễ đọc, **có thể bị đẩy đè** |
-| **Digest** | `ghcr.io/owner/ondo-shop-api@sha256:9f…` | Mã băm nội dung, **không đổi** |
+| **Digest** | `ghcr.io/owner/ondo-shop/api@sha256:9f…` | Mã băm nội dung, **không đổi** |
 
 Tag `latest` không có nghĩa "mới nhất", chỉ là tag mặc định. VPS chạy image theo **digest**: thứ CI đã test chính xác là thứ VPS chạy **[Chính thức]** ([docker pull: by digest](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)).
 

@@ -18,7 +18,7 @@ aliases: ["digest", "sha256"]
 Deploy production theo digest để thứ CI đã test chính là thứ chạy. `latest` chỉ là tag mặc định, không có nghĩa "mới nhất".
 
 ## Ví dụ Ondo-Shop
-`API_IMAGE=ghcr.io/owner/ondo-shop-api@sha256:9f…`.
+`API_IMAGE=ghcr.io/owner/ondo-shop/api@sha256:9f…`.
 
 > [!warning] Hiểu sai hay gặp
 > Deploy theo `:main` thì hai lần pull có thể ra hai image khác nhau.
