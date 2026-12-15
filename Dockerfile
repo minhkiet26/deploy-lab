@@ -11,6 +11,8 @@ COPY site ./site
 COPY content ./content
 COPY extra ./extra
 COPY videos ./videos
+# dự án mẫu, được đóng gói thành du-an-mau.zip để học viên tải
+COPY ondo-shop-mau ./ondo-shop-mau
 RUN npm run build && npm run check
 
 FROM nginx:1.29-alpine AS final

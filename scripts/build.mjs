@@ -3,6 +3,7 @@
 // quiz trắc nghiệm -> câu hỏi tương tác, callout question- -> thẻ ôn tập lặp lại ngắt quãng,
 // - [ ] -> checklist lưu tiến độ.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { zipSample } from './zip-sample.mjs';
 import { join, basename, extname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
@@ -35,11 +36,11 @@ function walk(dir) {
 
 const KIND = {
   'bài học': 'lesson', lab: 'lab', 'khái niệm': 'concept', 'ôn tập': 'review',
-  'mục lục': 'index', 'lộ trình': 'roadmap', 'dự án': 'project',
+  'mục lục': 'index', 'lộ trình': 'roadmap', 'dự án': 'project', 'hướng dẫn': 'guide',
 };
 const KIND_LABEL = {
   lesson: 'Bài học', lab: 'Lab thực hành', concept: 'Khái niệm', review: 'Ôn tập', index: 'Mục lục',
-  roadmap: 'Lộ trình', project: 'Dự án tốt nghiệp', canvas: 'Sơ đồ', ref: 'Tham khảo',
+  roadmap: 'Lộ trình', project: 'Dự án', guide: 'Hướng dẫn', canvas: 'Sơ đồ', ref: 'Tham khảo',
 };
 
 // ---------- nạp trang ----------
@@ -94,7 +95,8 @@ const groups = [];
   }
 }
 // Chặng 6: dự án tốt nghiệp (thư mục extra/) chèn trước nhóm tham khảo
-const projects = pages.filter((p) => p.kind === 'project');
+const listed = new Set(groups.flatMap((g) => g.items));
+const projects = pages.filter((p) => p.kind === 'project' && !listed.has(p));
 if (projects.length) {
   const refIdx = groups.findIndex((g) => !/Chặng|Bắt đầu/.test(g.title));
   groups.splice(refIdx < 0 ? groups.length : refIdx, 0, { title: 'Chặng 6: Dự án tốt nghiệp', items: projects });
@@ -538,6 +540,9 @@ cpSync(join(ROOT, 'node_modules/mermaid/dist/mermaid.min.js'), join(OUT, 'assets
 // trang nghe thử giọng đọc (chỉ có khi đã chạy scripts/voice-test.mjs)
 const SAMPLES = join(ROOT, 'videos', 'thu-giong');
 if (existsSync(SAMPLES)) cpSync(SAMPLES, join(OUT, 'thu-giong'), { recursive: true, filter: (p) => !/[\\/]_tmp_/.test(p) });
+// dự án mẫu để học viên tải: dist/du-an-mau.zip
+const SAMPLE = join(ROOT, 'ondo-shop-mau');
+if (existsSync(SAMPLE)) console.log(`Dự án mẫu: ${zipSample(SAMPLE, join(OUT, 'du-an-mau.zip'))} file -> dist/du-an-mau.zip`);
 if (usedAudio.size) {
   mkdirSync(join(OUT, 'assets/audio'), { recursive: true });
   for (const a of usedAudio) cpSync(join(AUDIO_SRC, a), join(OUT, 'assets/audio', a));

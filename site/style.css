@@ -86,6 +86,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line-2); border-bottom-wid
 .kind-lesson { background: var(--blue-soft); color: var(--blue); }
 .kind-lab { background: var(--warn-soft); color: var(--warn); }
 .kind-project { background: var(--violet-soft); color: var(--violet); }
+.kind-guide { background: var(--violet-soft); color: var(--violet); }
 .kind-concept { background: var(--accent-soft); color: var(--accent); }
 .prose h1 { font-size: 36px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 22px; text-wrap: balance; }
 .prose h2 { font-size: 25px; line-height: 1.3; margin: 48px 0 14px; padding-top: 18px; border-top: 1px solid var(--line); letter-spacing: -.01em; }

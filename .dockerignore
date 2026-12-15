@@ -5,3 +5,8 @@ dist
 *.log
 .env*
 videos/thu-giong
+ondo-shop-mau/**/bin
+ondo-shop-mau/**/obj
+ondo-shop-mau/**/node_modules
+ondo-shop-mau/**/dist
+ondo-shop-mau/.env
