@@ -73,7 +73,7 @@ Mở PR từ `thu-ci` vào `main`, xem tab **Checks**.
 
 ## Mốc 4: Image lên GHCR
 
-Trên `thu-ci`, revert hai lỗi (biên dịch, migration), đợi 3 check xanh, rồi merge PR. Lượt chạy trên `main` có thêm job `publish`, tạo bản image **mới** (SHA của commit merge).
+Trên `thu-ci`, hai lỗi (biên dịch, migration) đã được revert ở Mốc 3, **không** revert thêm. Kiểm PR đang có 3 check xanh trên commit cuối, rồi merge PR. Lượt chạy trên `main` có thêm job `publish`, tạo bản image **mới** (SHA của commit merge).
 
 > [!success]- Xong khi
 > - Trang **Packages** của tài khoản có `ondo-shop/api` và `ondo-shop/web` với một tag **mới** `sha-` + SHA commit merge (tag của Mốc 1 vẫn còn bên cạnh).

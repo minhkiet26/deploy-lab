@@ -279,7 +279,7 @@ Dòng log request có thời gian: `rid=... POST /api/v1/ai/ask -> 200 in 299 ms
 > - D. Groq chưa biết các sản phẩm đó
 >
 > > [!success]- Đáp án: B
-> > Chỉ sản phẩm có `Embedding` mới được so. Admin bấm "Cập nhật AI".
+> > Chỉ sản phẩm có `Embedding` mới được so. Admin bấm "Cập nhật chỉ mục AI".
 
 ## Thực hành
 
@@ -298,7 +298,7 @@ curl.exe -s http://localhost:8000/api/v1/ai/status
 Mở `http://localhost:8000`, đăng nhập admin, bấm **Cập nhật chỉ mục AI**, rồi hỏi "tôi cần đồ uống cà phê" ở ô trợ lý.
 
 > [!success]- Kết quả [Đã chạy]
-> `status`: `{"enabled":true,"chatProvider":"none"}`. Cập nhật AI: "Đã cập nhật 6 sản phẩm." Hỏi: "Cà phê phin nhôm" đứng đầu, kèm câu "Đây là các sản phẩm gần với câu hỏi của bạn nhất. (none)". `docker stats --no-stream`: ollama khoảng 870 MB / 1 GB.
+> `status`: `{"enabled":true,"chatProvider":"none"}`. Bấm **Cập nhật chỉ mục AI**: "Đã cập nhật 6 sản phẩm." Hỏi: "Cà phê phin nhôm" đứng đầu, kèm câu "Đây là các sản phẩm gần với câu hỏi của bạn nhất. (none)". `docker stats --no-stream`: ollama khoảng 870 MB / 1 GB.
 
 ### Bài tập 2: AI hỏng, shop vẫn sống
 ```powershell

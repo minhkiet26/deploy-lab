@@ -68,27 +68,29 @@ ${box(640, 540, 590, 95, '🛎️ Subnet cố định → gateway <code>172.30.7
     {
       title: 'Kéo image, khởi động đúng thứ tự',
       html: `
-${head('Phần 3 · Khởi động', 'Chuỗi của Bài 3, thay build bằng pull')}
+${head('Phần 3 · Khởi động', 'Chuỗi của Bài 3: thay build bằng pull, bỏ seed')}
 ${term(50, 145, 760, 490, [
   { cmd: 'docker compose config --quiet', in: 0 },
   { cmd: 'docker compose pull api web', in: 1 },
   { cmd: 'docker compose up -d --wait db', in: 2 },
-  { cmd: 'docker compose run --rm migrate', in: 2 },
-  { out: '… exit 0 mới đi tiếp', in: 2, tone: 'green' },
-  { cmd: 'docker compose up -d --no-deps api web', in: 3 },
-  { cmd: 'curl -fsS http://127.0.0.1:8080/health/ready', in: 4 },
-  { out: '{"status":"ready"}', in: 4, tone: 'green' },
-  { cmd: 'curl -fsSI http://127.0.0.1:8081/ | head -n 1', in: 4 },
-  { out: 'HTTP/1.1 200 OK', in: 4, tone: 'green' },
-  { cmd: 'docker inspect --format \'{{index .Config.Labels "…revision"}}\' …', in: 5 },
-  { out: 'a1b2c3d… ← đúng SHA commit của Lab 2', in: 5, tone: 'amber' },
+  { cmd: 'docker compose run --rm migrate  <span style="color:#86efac"># exit 0 mới đi tiếp</span>', in: 2 },
+  { cmd: 'docker compose run --rm admin', in: 3 },
+  { cmd: 'nano .env  <span style="color:#fbbf24"># xóa giá trị ADMIN_PASSWORD</span>', in: 3 },
+  { cmd: 'docker compose up -d --no-deps api web', in: 4 },
+  { cmd: 'curl -fsS http://127.0.0.1:8080/health/ready', in: 5 },
+  { out: '{"status":"ready"}', in: 5, tone: 'green' },
+  { cmd: 'curl -fsSI http://127.0.0.1:8081/ | head -n 1', in: 5 },
+  { out: 'HTTP/1.1 200 OK', in: 5, tone: 'green' },
+  { cmd: 'docker inspect --format \'{{index .Config.Labels "…revision"}}\' …', in: 6 },
+  { out: 'a1b2c3d… ← đúng SHA commit của Lab 2', in: 6, tone: 'amber' },
 ], { title: 'VPS · deploy' })}
 ${box(840, 150, 390, 190, '<b>🔐 Đăng nhập GHCR một lần</b><small>token chỉ <code>read:packages</code> (Bài 6)</small>', { in: 1, tone: 'blue' })}
-${box(840, 360, 390, 190, '<b>🏠 Kiểm tra từ trong VPS trước</b><small>8080, 8081 chưa trả đúng thì Nginx, DNS, HTTPS đều <b>chưa liên quan</b></small>', { in: 4, tone: 'green' })}`,
+${box(840, 360, 390, 190, '<b>🏠 Kiểm tra từ trong VPS trước</b><small>8080, 8081 chưa trả đúng thì Nginx, DNS, HTTPS đều <b>chưa liên quan</b></small>', { in: 5, tone: 'green' })}`,
       say: [
         'Phần ba. Đầu tiên kiểm tra cú pháp compose với config quiet.',
         'Rồi pull hai image api và web. Docker kéo đúng digest ghi trong file env, nhờ VPS đã đăng nhập GHCR bằng token chỉ đọc ở bài 6.',
         'Phần còn lại đúng chuỗi bài 3: bật database và chờ healthy. Chạy migrate, phải thoát mã không mới đi tiếp.',
+        'Rồi tạo tài khoản admin đầu tiên bằng run admin, đọc email và mật khẩu từ file env. Tạo xong, mở nano xóa giá trị ADMIN PASSWORD khỏi file env, như bài 8 dặn. Production không chạy seed: không có sản phẩm demo, bạn tự thêm bằng tài khoản admin này.',
         'Rồi bật api và web, với no deps để không đụng lại database.',
         'Giờ kiểm tra từ bên trong VPS: curl tới health ready của API phải ra status ready, curl tới web phải ra 200. Nếu hai cái này chưa đúng thì Nginx, DNS hay HTTPS đều chưa liên quan, đừng sửa lung tung ở ngoài.',
         'Dòng cuối đọc nhãn revision trên container api. Nó phải in đúng mã commit đã sinh ra image ở bài 10. Đây là bằng chứng bạn đang chạy đúng thứ CI đã test.',

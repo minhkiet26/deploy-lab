@@ -13,7 +13,7 @@ export default {
       html: `
 ${head('Chặng 1 · Bài 2', 'Cổng, mạng, dữ liệu và bí mật')}
 ${box(70, 165, 1140, 95, '💬 “<code>ports: 8080:8080</code> rồi, sao gọi <code>localhost:8080</code> vẫn không được?”', { in: 1, tone: 'blue', style: 'font-size:21px' })}
-${box(70, 275, 1140, 95, '💬 “Em sửa <code>POSTGRES_PASSWORD</code> trong .env, tạo lại container, giờ API báo <b>password authentication failed</b>.”', { in: 2, tone: 'blue', style: 'font-size:21px' })}
+${box(70, 275, 1140, 95, '💬 “Em sửa <code>APP_DB_PASSWORD</code> trong .env, tạo lại container, giờ API báo <b>password authentication failed</b>.”', { in: 2, tone: 'blue', style: 'font-size:21px' })}
 ${box(70, 385, 1140, 95, '💬 “Copy Compose sang thư mục mới chạy lại, database <b>trống trơn</b>. Mất hết rồi à?”', { in: 3, tone: 'blue', style: 'font-size:21px' })}
 ${pill(70, 520, '🚪 Ai nghe ở đâu?', { in: 4, tone: 'violet', style: 'font-size:22px' })}
 ${pill(400, 520, '🗄️ Dữ liệu sống bao lâu?', { in: 4, tone: 'violet', style: 'font-size:22px' })}
@@ -21,7 +21,7 @@ ${pill(790, 520, '🔑 Bí mật đi đường nào?', { in: 5, tone: 'violet', 
       say: [
         'Chào bạn. Bài này mở đầu bằng ba tin nhắn rất thật, trong cùng một tuần, trong nhóm chat của dự án.',
         { t: 'Tin thứ nhất: em đã ghi ports 8080 rồi, sao gọi localhost 8080 vẫn không được?', s: 'Tin thứ nhất: em đã ghi ports tám không tám không rồi, sao gọi localhost tám không tám không vẫn không được?' },
-        'Tin thứ hai: em sửa mật khẩu PostgreSQL trong file env, tạo lại container, giờ API báo sai mật khẩu.',
+        'Tin thứ hai: em sửa APP DB PASSWORD, mật khẩu database của API, trong file env, tạo lại container, giờ API báo sai mật khẩu.',
         'Tin thứ ba: em chép file Compose sang thư mục mới chạy lại, database trống trơn. Mất hết dữ liệu rồi hả anh?',
         'Cả ba đều không phải lỗi của Docker. Gốc rễ là hiểu sai hai chuyện: ai đang nghe ở đâu, và dữ liệu sống được bao lâu.',
         'Thêm một chuyện thứ ba mà bài này phải nói: mật khẩu đi vào app bằng đường nào để không bị lọt ra ngoài. Mình đi lần lượt nhé.',
@@ -178,19 +178,19 @@ ${box(650, 420, 560, 210, '<b>⚠️ Volume không phải backup</b><small>Nằm
       title: 'Mật khẩu chỉ đọc lần đầu',
       html: `
 ${head('Phần 3 · tin nhắn số 2', 'PostgreSQL chỉ đọc mật khẩu lần đầu')}
-${box(70, 175, 340, 200, '<span class="big">🆕</span><b>Lần 1: volume trống</b><small>đọc <code>POSTGRES_PASSWORD</code></small><small>chạy script init</small><small>tạo role, database</small>', { in: 1, tone: 'green' })}
+${box(70, 175, 340, 200, '<span class="big">🆕</span><b>Lần 1: volume trống</b><small><code>POSTGRES_PASSWORD</code> → role <code>postgres</code></small><small>init-db.sh: <code>APP_DB_PASSWORD</code> → role <code>ondo_app</code></small>', { in: 1, tone: 'green' })}
 ${arrow(415, 275, 510, 275, { in: 2 })}
-${box(515, 175, 340, 200, '<span class="big">✏️</span><b>Sửa .env</b><small>đổi mật khẩu mới</small><small>tạo lại container</small>', { in: 2, tone: 'muted' })}
+${box(515, 175, 340, 200, '<span class="big">✏️</span><b>Sửa .env</b><small>đổi <code>APP_DB_PASSWORD</code></small><small>tạo lại container</small>', { in: 2, tone: 'muted' })}
 ${arrow(860, 275, 955, 275, { in: 2 })}
 ${box(960, 175, 250, 200, '<span class="big">🙈</span><b>Lần 2: volume có dữ liệu</b><small style="color:#f87171">bỏ qua hết</small>', { in: 2, tone: 'red' })}
-${text(70, 400, 'Role trong DB vẫn giữ <b>mật khẩu cũ</b>, còn API dùng <b>mật khẩu mới</b> → <code>password authentication failed</code>', { in: 3, size: 20, w: 1140 })}
-${box(70, 470, 740, 170, '<b>✅ Sửa đúng</b><small>1. Vào psql: <code>\\password ondo_app</code><br>2. Cập nhật mật khẩu trong cấu hình API<br>3. Tạo lại container API</small>', { in: 4, tone: 'green', center: false })}
+${text(70, 400, 'Role <code>ondo_app</code> trong DB vẫn giữ <b>mật khẩu cũ</b>, còn API (đăng nhập bằng <code>ondo_app</code>) cầm <b>mật khẩu mới</b> → <code>password authentication failed</code>', { in: 3, size: 20, w: 1140 })}
+${box(70, 470, 740, 170, '<b>✅ Sửa đúng</b><small>1. psql bằng <code>postgres</code>: <code>ALTER ROLE ondo_app PASSWORD …</code><br>2. <code>APP_DB_PASSWORD</code> trong .env đúng mật khẩu đó<br>3. Tạo lại riêng API: <code>up -d --no-deps api</code></small>', { in: 4, tone: 'green', center: false })}
 ${box(840, 470, 370, 170, '<b>❌ Đừng</b><small>xóa volume “cho sạch”: mất luôn dữ liệu</small>', { in: 5, tone: 'red' })}`,
       say: [
-        'Còn tin nhắn số hai, chuyện mật khẩu. Image PostgreSQL chỉ đọc biến POSTGRES PASSWORD và chỉ chạy script khởi tạo một lần duy nhất: khi volume còn trống.',
+        'Còn tin nhắn số hai, chuyện mật khẩu. Ondo-Shop có hai tài khoản database. Tài khoản quản trị postgres lấy mật khẩu từ POSTGRES PASSWORD. Tài khoản ondo app, mà API dùng, do script init tạo với mật khẩu APP DB PASSWORD. Cả hai chỉ được đọc một lần duy nhất: khi volume còn trống.',
         'Lần sau, volume đã có dữ liệu, bạn có sửa file env rồi tạo lại container bao nhiêu lần, nó cũng bỏ qua hết.',
-        'Thế là trong database, tài khoản vẫn giữ mật khẩu cũ, trong khi API lại cầm mật khẩu mới đi gõ cửa. Kết quả: sai mật khẩu.',
-        'Cách sửa đúng là đổi mật khẩu ngay trong PostgreSQL, bằng lệnh password trong psql. Rồi cập nhật mật khẩu bên cấu hình API, và tạo lại container API.',
+        'Thế là trong database, tài khoản ondo app vẫn giữ mật khẩu cũ, trong khi API lại cầm mật khẩu mới đi gõ cửa. Kết quả: sai mật khẩu. Nếu đổi POSTGRES PASSWORD thì người hỏng là service migrate, vì chỉ migrate dùng tài khoản postgres.',
+        'Cách sửa đúng là đổi mật khẩu ngay trong PostgreSQL trước: vào psql bằng tài khoản postgres, chạy ALTER ROLE ondo app với mật khẩu mới. Rồi để APP DB PASSWORD trong file env đúng mật khẩu đó, và tạo lại riêng container API, cờ no deps để khỏi đụng database.',
         'Còn cách sai, mà nhiều người làm: xóa volume cho sạch để nó khởi tạo lại. Làm vậy là mất luôn dữ liệu. Với máy lab thì không sao, với production thì thảm họa.',
       ],
     },
@@ -282,7 +282,7 @@ ${bullets(70, 160, 1140, [
   [2, '🏠 <b>localhost = nhà người đang nói</b> · trong Compose gọi nhau bằng tên service'],
   [3, '🐘 Database <b>không có</b> <code>ports:</code> · Docker có thể vượt UFW'],
   [4, '🗄️ Volume sống qua <code>down</code>, <code>down -v</code> xóa nó · volume ≠ backup'],
-  [5, '🔑 <code>POSTGRES_PASSWORD</code> và script init chỉ chạy khi volume trống'],
+  [5, '🔑 <code>POSTGRES_PASSWORD</code>, <code>APP_DB_PASSWORD</code>, script init: chỉ đọc khi volume trống'],
   [6, '📋 <code>.env</code> để điền · <code>environment</code> vào container · <code>VITE_*</code> là công khai'],
 ], { size: 22 })}
 ${box(70, 560, 1140, 85, '📝 Quiz dưới video → vẽ sơ đồ 3 nghĩa của localhost → thử volume qua down → <b>Bài 3:</b> Docker Compose', { in: 7, tone: 'teal', style: 'font-size:20px' })}`,
@@ -292,7 +292,7 @@ ${box(70, 560, 1140, 85, '📝 Quiz dưới video → vẽ sơ đồ 3 nghĩa c�
         'Hai: localhost là nhà của người đang nói. Trong Compose, các service gọi nhau bằng tên.',
         'Ba: database không có mục ports. Và nhớ, Docker có thể vượt qua UFW.',
         'Bốn: volume sống qua lệnh down, nhưng down trừ v thì xóa nó. Và volume không phải backup.',
-        'Năm: mật khẩu PostgreSQL và script init chỉ được đọc khi volume còn trống.',
+        'Năm: hai mật khẩu database và script init chỉ được đọc khi volume còn trống.',
         'Sáu: file env để điền vào compose, environment mới vào container, còn biến VITE là công khai. Làm quiz và bài tập nhé, hẹn bạn ở bài 3 với Docker Compose.',
       ],
     },

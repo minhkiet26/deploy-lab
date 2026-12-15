@@ -104,7 +104,14 @@ sudo ondo-rollback 0          # gõ yes
 
 ## Mốc 5: Hai deploy chồng nhau
 
-Merge hai PR cách nhau vài giây. Tab Actions: **cả lượt chạy** thứ hai hiện **Pending** (kể cả `backend`), vì `concurrency` cấp workflow xếp các lượt trên `main` theo thứ tự ([[Bài 12 - CD tự động qua SSH|Bài 12]] hộp "Đang chờ duyệt…"). Lượt 1 deploy xong (bạn duyệt), lượt 2 mới bắt đầu. Không có hai deploy song song; `concurrency: deploy-production` là lớp chặn thứ hai ở cấp job. Trong lúc một deploy đang chạy, gõ trên VPS `sudo /usr/local/sbin/ondo-deploy-release ...`: `flock` từ chối với `Another deploy is running` (mã 75).
+Cần **hai lượt chạy trên `main` nối nhau**:
+1. Merge một PR. Lượt 1 chạy tới job `deploy-production` rồi dừng chờ duyệt. **Đừng duyệt vội.**
+2. Trong lúc đó tạo lượt 2: tab **Actions** → workflow `ci` → **Run workflow** → nhánh `main` → **Run workflow** (`ci.yml` có `workflow_dispatch` nên nút này có sẵn).
+
+> [!info] Vì sao không "merge hai PR cách nhau vài giây"?
+> Từ Lab 2 bạn đã bật **Require branches to be up to date**. PR 1 vừa merge là PR 2 thành out-of-date: phải bấm **Update branch** và chờ ba check chạy lại vài phút mới merge được. Làm cách đó vẫn ra đúng kết quả dưới đây, chỉ lâu hơn. Nút Run workflow cho bạn lượt thứ hai ngay.
+
+Tab Actions: **cả lượt chạy** thứ hai hiện **Pending** (kể cả `backend`), vì `concurrency` cấp workflow xếp các lượt trên `main` theo thứ tự ([[Bài 12 - CD tự động qua SSH|Bài 12]] hộp "Đang chờ duyệt…"). Lượt 1 deploy xong (bạn duyệt), lượt 2 mới bắt đầu. Không có hai deploy song song; `concurrency: deploy-production` là lớp chặn thứ hai ở cấp job. Trong lúc một deploy đang chạy, gõ trên VPS `sudo /usr/local/sbin/ondo-deploy-release ...`: `flock` từ chối với `Another deploy is running` (mã 75).
 
 > [!todo] Tiêu chí hoàn thành
 > - [ ] Script đổi được sang một digest **khác** và trở lại.

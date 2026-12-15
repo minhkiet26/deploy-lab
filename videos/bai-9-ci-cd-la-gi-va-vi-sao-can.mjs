@@ -44,7 +44,7 @@ ${box(850, 440, 360, 190, '❓ <b>Không ai biết</b><small>production đang ch
       title: 'CI: không conflict mà vẫn vỡ',
       html: `
 ${head('Phần 2 · CI', 'Hai mảnh ghép đúng, ghép lại sai')}
-${code(50, 150, 580, [{ t: c('// PR #1 · ProductService.cs'), in: 0 }, { t: 'Task&lt;List&lt;Product&gt;&gt; <b>GetAllAsync(int page, int size)</b>', in: 0, hl: '0' }], { title: 'Bạn A refactor', size: 16 })}
+${code(50, 150, 580, [{ t: c('// PR #1 · ProductService.cs (Ondo-Shop thật)'), in: 0 }, { t: 'Task&lt;List&lt;Product&gt;&gt; <b>GetAllAsync(int page, int size)</b>', in: 0, hl: '0' }], { title: 'Bạn A refactor', size: 16 })}
 ${code(650, 150, 580, [{ t: c('// PR #2 · ProductController.cs'), in: 0 }, { t: 'var products = _productService.<b>GetAll()</b>;', in: 0, hl: '0' }], { title: 'Bạn B viết theo bản cũ', size: 16 })}
 ${box(50, 290, 1180, 100, '🔀 Sửa <b>hai file khác nhau</b> → Git <b>không</b> báo conflict → merge xong <code>main</code> không build được', { in: 1, tone: 'red', style: 'font-size:20px' })}
 ${pill(50, 420, '9h B pull, test ổn', { in: 2, tone: 'blue', style: 'font-size:20px' })}
@@ -54,7 +54,7 @@ ${arrow(520, 442, 570, 442, { in: 2 })}
 ${pill(580, 420, '11h B merge dựa trên kết quả lúc 9h 💥', { in: 2, tone: 'red', style: 'font-size:20px' })}
 ${box(50, 500, 1180, 130, '<b>✅ CI: kiểm tra ngay trên kết quả ghép, mỗi lần, tự động</b><small style="font-size:19px">Git chỉ biết “hai người có sửa cùng dòng không”, không biết “ghép xong có chạy không”</small>', { in: 3, tone: 'green' })}`,
       say: [
-        'Phần hai, CI, viết tắt của Continuous Integration, tích hợp liên tục. Xem ví dụ này. Bạn A refactor hàm GetAll thành GetAllAsync có phân trang, trong file ProductService. Bạn B, cùng lúc, viết controller gọi hàm GetAll cũ.',
+        'Phần hai, CI, viết tắt của Continuous Integration, tích hợp liên tục. Xem ví dụ này. Bạn A refactor hàm GetAll thành GetAllAsync có phân trang, trong file ProductService của Ondo-Shop thật. Bạn B, cùng lúc, viết controller gọi hàm GetAll cũ.',
         'Hai người sửa hai file khác nhau, nên Git không hề báo conflict. Merge xong, nhánh main không build được nữa. Không ai sai, nhưng kết quả ghép lại thì sai.',
         'Bạn nói: thì pull main trước khi merge là xong. Vẫn lệch thời gian: chín giờ B pull và test ổn. Mười giờ A merge. Mười một giờ B merge, dựa trên kết quả kiểm tra lúc chín giờ, đã cũ rồi.',
         'Git chỉ biết hai người có sửa cùng dòng không, chứ không biết ghép xong có chạy không. Nên kiểm tra phải chạy ngay trên kết quả ghép, mỗi lần, tự động, không dựa vào trí nhớ con người. Đó là việc của CI.',

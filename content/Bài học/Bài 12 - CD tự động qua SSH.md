@@ -318,14 +318,14 @@ Job cuối trong `.github/workflows/ci.yml` của dự án mẫu ([[Bài 10 - CI
 | `if: vars.DEPLOY_ENABLED == 'true'` | Job chỉ chạy khi bạn bật biến repo này ([[Lab 4 - CD tự động và diễn tập rollback\|Lab 4]]); trước đó merge chỉ tạo image |
 | `environment: production` | Secret `VPS_SSH_KEY` chỉ job này đọc được; nếu Environment có **required reviewers** thì job dừng chờ người duyệt bấm nút **[Chính thức]** ([Managing environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)). Với gói Free, required reviewers chỉ có cho **repo công khai**. Bỏ reviewer thì thành Continuous Deployment |
 | `concurrency` riêng, `cancel-in-progress: false` | Tối đa **một** đang chạy và **một** đang chờ; lần mới hơn **thay** lần đang chờ cũ (không phải hàng đợi) **[Chính thức]** ([Control concurrency](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)). Không bao giờ hủy giữa pha migration |
+| `VPS_KNOWN_HOSTS` + `StrictHostKeyChecking=yes` | Runner kiểm host key của VPS thay vì tin mù; giá trị lấy bằng `ssh-keyscan` và **đối chiếu** fingerprint như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu\|Bài 6]] |
+| Dòng gửi lên: `SHA API WEB actor` | Đúng 4 phần wrapper chờ. `github.actor` là tên GitHub người kích hoạt |
+| Smoke test từ Internet | Kiểm cả DNS, TLS, Nginx, không chỉ trên VPS. Thử 10 lần cách 3 giây |
 
 > [!warning] Đang chờ duyệt thì cả lượt chạy sau trên `main` cũng chờ
 > `ci.yml` còn một `concurrency` ở **cấp workflow** (`ci-refs/heads/main`, không hủy trên `main`). Lượt 1 đang chờ bạn duyệt job deploy vẫn tính là **đang chạy**. Vì vậy lần merge thứ hai hiện **Pending** ở cả lượt chạy, kể cả `backend` cũng chưa chạy; lần merge thứ ba **thay** lượt thứ hai đang chờ. Lượt build lại hằng tháng (`schedule`, cũng chạy trên `main`) cũng đứng chờ.
 >
 > Cố ý như vậy: các lượt trên `main` đi **đúng thứ tự merge**, nên không bao giờ có chuyện bản cũ deploy đè lên bản mới. Hệ quả cho bạn: **đừng để một lượt chờ duyệt qua đêm**. Không muốn deploy bản đó thì vào lượt chạy, bấm **Review deployments → Reject**: job deploy kết thúc, hàng chờ được giải phóng.
-| `VPS_KNOWN_HOSTS` + `StrictHostKeyChecking=yes` | Runner kiểm host key của VPS thay vì tin mù; giá trị lấy bằng `ssh-keyscan` và **đối chiếu** fingerprint như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu\|Bài 6]] |
-| Dòng gửi lên: `SHA API WEB actor` | Đúng 4 phần wrapper chờ. `github.actor` là tên GitHub người kích hoạt |
-| Smoke test từ Internet | Kiểm cả DNS, TLS, Nginx, không chỉ trên VPS. Thử 10 lần cách 3 giây |
 
 Nơi đặt từng giá trị (Settings của repo):
 

@@ -50,7 +50,7 @@ Với Docker, bước 3–8 gọn lại: thay vì chép file và ghi đè, ta bu
 
 **[[Continuous Integration]]** bảo đảm code của mọi người khi ghép vào nhau luôn build được và chạy đúng, được kiểm tra **tự động** mỗi lần thay đổi **[Chính thức]** ([Martin Fowler: Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html)).
 
-Ví dụ không có conflict mà vẫn vỡ:
+Ví dụ không có conflict mà vẫn vỡ. Đây là code kiểu **Ondo-Shop thật** (có lớp service riêng); dự án mẫu gom vào `Features/Products.cs` nên bạn sẽ không tìm thấy hai file này:
 
 ```csharp
 // A refactor (PR #1, file ProductService.cs)

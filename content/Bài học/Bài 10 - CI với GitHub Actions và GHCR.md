@@ -416,7 +416,7 @@ Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `e
 > > [!success]- Đáp án: B
 > > `dotnet ef` là công cụ cài thêm, runner mới không có. `dotnet tool restore` cài nó theo `dotnet-tools.json`.
 
-> [!question] 6. Bạn đặt `cancel-in-progress: true` cho cả workflow. Merge hai PR cách nhau một phút. Rủi ro?
+> [!question] 6. Bạn đặt `cancel-in-progress: true` cho cả workflow. Lượt chạy trên `main` của lần merge trước đang deploy thì một lượt mới trên `main` bắt đầu (merge tiếp, hoặc bấm Run workflow). Rủi ro?
 > - A. Lượt thứ hai bị chặn vĩnh viễn
 > - B. GHCR từ chối image thứ hai
 > - C. Lượt đầu bị hủy khi đang deploy dở

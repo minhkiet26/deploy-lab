@@ -82,7 +82,7 @@ docker compose exec -T db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FR
 
 `deploy-history.log` và `release.json` nằm trên VPS cũ nên mất theo. Trên VPS mới, `sudo ondo-rollback` báo `No /opt/ondo-shop/run/deploy-history.log yet.` cho tới khi pipeline deploy xong lần đầu. Hai việc nên làm:
 - **Từ giờ:** sau mỗi lần deploy thành công, chép dòng cuối của `deploy-history.log` (SHA, hai digest, `by=`) vào [[Sổ vận hành mẫu|sổ vận hành]]. Sổ nằm ngoài VPS nên còn khi VPS mất.
-- **Cần quay về một bản cũ hơn** khi chưa có lịch sử: lấy SHA và hai digest của bản đó (sổ vận hành, hoặc trang tóm tắt job `publish` trên GitHub), rồi chạy thẳng script mà `ondo-rollback` vẫn gọi: `sudo /usr/local/sbin/ondo-deploy-release SHA sha256:API sha256:WEB rebuild`.
+- **Cần quay về một bản cũ hơn** khi chưa có lịch sử: lấy SHA và hai digest của bản đó (sổ vận hành, hoặc trang tóm tắt job `publish` trên GitHub), rồi chạy thẳng script mà `ondo-rollback` vẫn gọi: `sudo /usr/local/sbin/ondo-deploy-release SHA sha256:API sha256:WEB rebuild`. Chữ `rebuild` cuối lệnh là tham số **ACTOR**: tên ghi vào lịch sử (`by=rebuild`), để sau này đọc `deploy-history.log` biết bản này do bạn chạy tay lúc dựng lại. Chạy thành công thì script ghi dòng `success` như mọi lần deploy, nên `sudo ondo-rollback` thấy bản này ở vị trí `0` và từ đó lịch sử bắt đầu lại.
 
 ## Liên quan
 - [[Sổ vận hành mẫu]] · [[Bản đồ tra nhanh]] · [[RPO và RTO]] · [[Lab 5 - Backup tự động và diễn tập khôi phục]]

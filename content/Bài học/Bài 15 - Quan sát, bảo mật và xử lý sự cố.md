@@ -205,6 +205,11 @@ updates:
 
 GitHub đọc file này ngay khi nó nằm trên `main`; không cần bật gì thêm cho repo công khai **[Chính thức]** ([Dependabot version updates](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuring-dependabot-version-updates)). Mỗi PR của Dependabot đi qua CI như mọi PR: xanh thì đọc ghi chú phát hành rồi merge, pipeline deploy như thường.
 
+> [!info] Ba bốn PR của Dependabot cùng lúc, mà `main` bắt "up to date"
+> Merge **từng cái một**. Mỗi lần merge xong, các PR còn lại thành out-of-date. Với PR bạn định merge tiếp, bấm **Update branch**, hoặc comment `@dependabot rebase` để Dependabot tự cập nhật nhánh, rồi chờ CI xanh **[Chính thức]** ([Dependabot comment commands](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands)). Dependabot chỉ tự rebase khi có **xung đột**, nên PR chỉ out-of-date thì phải bạn ra lệnh.
+>
+> Mỗi PR tốn thêm vài phút CI là cái giá của "up to date", như [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]] đã nói: với nhóm nhỏ, chấp nhận được. Muốn ít PR hơn thì đọc về tùy chọn `groups` trong [Dependabot options reference](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference) (gom nhiều thư viện của cùng một hệ thành một PR). Dự án mẫu chưa bật tùy chọn này.
+
 ### Build lại hằng tháng: vì sao và chuyện gì xảy ra
 
 Dockerfile dùng `FROM mcr.microsoft.com/dotnet/aspnet:10.0`. Tag `10.0` được Microsoft **đẩy đè** mỗi lần có bản vá. Image của bạn chỉ nhận bản vá khi được **build lại** với `pull: true`. Lượt `schedule` chạy y hệt một lần merge: kiểm tra → `publish` image mới → nếu `DEPLOY_ENABLED` bật thì job `deploy-production` chờ bạn duyệt rồi deploy. Không có code nào đổi, chỉ có lớp hệ điều hành và runtime mới.

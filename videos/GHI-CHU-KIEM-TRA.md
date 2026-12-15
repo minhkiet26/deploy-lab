@@ -79,3 +79,10 @@ Kiểm tra: `node scripts/audio-check.mjs`, rồi `npm run build`.
 - `scripts/tts_batch.py`: đọc cả cảnh rồi cắt ra từng câu.
 - `scripts/audio-check.mjs`: rà độ dài từng câu.
 - `scripts/terms-check.mjs`: liệt kê những từ tiếng Anh chưa có trong từ điển.
+## Cập nhật 15/12/2026 (vòng học lại lần 2)
+
+| Bài | Cảnh | Đổi gì |
+|---|---|---|
+| 2 | "Ba tin nhắn", "Mật khẩu chỉ đọc lần đầu", chốt | tin nhắn số 2 là `APP_DB_PASSWORD`; tách rõ role `postgres` (POSTGRES_PASSWORD, chỉ `migrate` dùng) và `ondo_app` (APP_DB_PASSWORD, API dùng); sửa đúng: `ALTER ROLE ondo_app` → `.env` → `up -d --no-deps api` |
+| 9 | ví dụ `GetAll` | ghi rõ `ProductService.cs` là của Ondo-Shop thật |
+| 11 | "Kéo image, khởi động đúng thứ tự" | thêm `run --rm admin` và `nano .env` xóa `ADMIN_PASSWORD`; production không chạy seed |
