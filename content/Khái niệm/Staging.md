@@ -18,10 +18,10 @@ Có staging thì phải trả thêm: một VPS nữa (hoặc chạy chung VPS v�
 
 **Khóa này không bắt buộc dựng staging.** Lab 4 chỉ có môi trường `production` với một bước người duyệt. Staging là bước nâng cấp khi dự án có người dùng thật và có nhiều người cùng merge.
 
-Vì dùng **cùng image**, staging và production khác nhau chỉ ở `.env`: chuỗi kết nối, JWT key, tên miền. Đó là lý do mọi cấu hình phải đọc từ biến môi trường.
+Vì dùng **cùng image**, staging và production khác nhau chỉ ở `.env`: mật khẩu database, tên miền (`ALLOWED_HOSTS`), key Groq. Đó là lý do mọi cấu hình phải đọc từ biến môi trường.
 
 ## Ví dụ Ondo-Shop
-Ondo-Shop chọn: merge vào `main` → tự deploy staging (nếu có) → người duyệt bấm nút → production dùng **đúng digest** đã chạy ở staging.
+Khóa này **không** dựng staging: merge vào `main` → người duyệt bấm nút → production. Khi thêm staging sau này: merge → tự deploy staging → thử → người duyệt bấm nút → production dùng **đúng digest** đã chạy ở staging.
 
 > [!warning] Hiểu sai hay gặp
 > Staging dùng chung database với production thì không còn là chỗ thử an toàn: một migration lỗi ở staging phá luôn dữ liệu thật.

@@ -18,7 +18,7 @@ aliases: ["proxy ngược"]
 Nginx chọn website theo `server_name`. `proxy_pass` **không** có URI giữ nguyên đường dẫn. WebSocket cần `proxy_http_version 1.1` + `Upgrade`/`Connection`. SPA cần `try_files ... /index.html` (với Ondo-Shop, nằm trong Nginx của image `web`). 502 = proxy không nhận được phản hồi hợp lệ từ app.
 
 ## Ví dụ Ondo-Shop
-Nginx trên host: `/` → container `web` ở `127.0.0.1:8081`, `/api/` và `/hubs/` → API ở `127.0.0.1:8080`.
+Nginx trên host: `/` → container `web` ở `127.0.0.1:8081`, `/api/` → API ở `127.0.0.1:8080` (Ondo-Shop thật thêm `/hubs/` cho SignalR). Trên máy, service `proxy` của lab đóng đúng vai này ở cổng 8000.
 
 > [!warning] Hiểu sai hay gặp
 > `proxy_pass http://upstream/;` có `/` cuối sẽ cắt tiền tố `location`.

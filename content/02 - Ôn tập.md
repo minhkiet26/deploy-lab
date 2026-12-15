@@ -13,7 +13,7 @@ status: chưa học
 
 ## Phần 1. Docker trên máy (Chặng 1, Bài 0–3)
 
-> [!question]- 1. Không nhìn bài, kể 4 giai đoạn của Dockerfile mà Rider sinh ra và giai đoạn nào thật sự đi vào image cuối.
+> [!question]- 1. Không nhìn bài, kể 4 giai đoạn của Dockerfile mẫu do IDE (Rider, Visual Studio) sinh ra ở Bài 1 và giai đoạn nào thật sự đi vào image cuối.
 > `base` (aspnet, khai báo cổng/user), `build` (sdk, restore + build), `publish` (từ `build`, publish), `final` (từ `base`, `COPY --from=publish`). Chỉ `final` thành image cuối; `build`/`publish` không phải chạy theo "đường thẳng" từ trên xuống. Ôn: [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core|Bài 1]].
 
 > [!question]- 2. Giải thích vì sao chép `*.csproj` và `dotnet restore` trước `COPY . .` lại làm build nhanh hơn.
@@ -117,9 +117,10 @@ status: chưa học
 > Embedding luôn gọi Ollama; Groq không có model embedding. Ollama không có xác thực nên chỉ mở trong mạng nội bộ. Ôn: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production|Bài 14]].
 
 > [!question]- 33. Tắt Ollama, phần nào của shop phải còn chạy, và kiểm tra bằng gì?
-> Xem hàng, giỏ hàng, đặt hàng; `/health/ready` vẫn `ready` vì readiness không gọi AI. Chat chỉ báo lỗi gọn. Ôn: [[Lab 6 - Bật chat AI trên VPS|Lab 6]].
-> [!question]- 34. Website không vào được. Kể 6 bước chẩn đoán theo tầng.
-> DNS → TCP 443 → TLS → mã HTTP → `curl 127.0.0.1:8080` trên VPS → container/log → DB/ổ đĩa. Ôn: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]].
+> Xem hàng, đăng nhập, quản trị (Ondo-Shop thật: cả giỏ hàng, đặt hàng); `/api/v1/product` vẫn `200`, `/health/ready` vẫn `ready` vì readiness không gọi AI. Trợ lý AI chỉ báo "đang tạm nghỉ" (503). Ôn: [[Lab 6 - Bật chat AI trên VPS|Lab 6]].
+
+> [!question]- 34. Website không vào được. Kể 7 bước chẩn đoán theo tầng, và bước nào chạy ở máy bạn, bước nào trên VPS.
+> Máy bạn: DNS → TCP 443 → TLS → mã HTTP. VPS: `curl 127.0.0.1:8080/health/ready` → container/log → DB/ổ đĩa. Ôn: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]].
 
 > [!question]- 35. Chạy 2 instance API, OTP thường báo sai. Nguyên nhân và hướng giải?
 > Cache trong bộ nhớ riêng từng instance. Cần cache dùng chung (Redis). Ôn: [[Bài 16 - Khi một VPS không còn đủ|Bài 16]].
@@ -127,8 +128,8 @@ status: chưa học
 > [!question]- 36. (Ôn Chặng 1) Exit code 137. Kiểm tra gì?
 > `docker inspect` trường `OOMKilled`, `free -h`, `docker stats`. Ôn: [[Bài 3 - Docker Compose và vòng đời container|Bài 3]].
 
-> [!question]- 37. (Ôn Chặng 4) Staging và production chạy cùng digest. Điều gì khác nhau giữa hai môi trường?
-> Secret, biến môi trường, VPS/thư mục, người duyệt. Image giống hệt. Ôn: [[Continuous Delivery]], [[Bài 12 - CD tự động qua SSH#Staging: có cần không?|Bài 12]].
+> [!question]- 37. (Ôn Chặng 3) Staging và production chạy cùng digest. Điều gì khác nhau giữa hai môi trường? (Khóa này không dựng staging, nhưng cần hiểu.)
+> Secret, biến môi trường, VPS/thư mục, người duyệt. Image giống hệt. Ôn: [[Bài 9 - CI-CD là gì và vì sao cần#Staging là gì, có cần thêm VPS không?|Bài 9]], [[Bài 12 - CD tự động qua SSH#Staging: có cần không?|Bài 12]].
 
 > [!question]- 38. (Ôn Chặng 3) OTP chạy trên laptop nhưng không gửi được trên VPS mới, mọi health check đều xanh. Kiểm tra gì đầu tiên?
 > Nhà cung cấp VPS có chặn cổng SMTP không (`nc -vz -w 5 smtp... 587`). Một số nơi chặn cả 587; khi đó gửi qua HTTP API của dịch vụ email. Ôn: [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật#Phần 7. Gửi email từ VPS|Bài 7 Phần 7]].

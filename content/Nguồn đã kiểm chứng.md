@@ -8,10 +8,10 @@ nguon_kiem_tra: 2026-12-09
 # Nguồn đã kiểm chứng
 
 > [!abstract] Cách dùng
-> Mọi nhận định kỹ thuật quan trọng trong bộ Docker, VPS & CI/CD đều có link gốc ở đây, nhóm theo chủ đề. Cột **Dùng ở** chỉ bài nhắc tới. Ngày đối chiếu gần nhất: **09/12/2026**. Bảng đối chiếu chi tiết nằm ở `D:\Documents\My-Learning\Docker-CICD-VPS-Deploy\docs\Research.md` (21 nhận định) và `Research-AI-backup.md` (AI, backup tự động, email).
+> Mọi nhận định kỹ thuật quan trọng trong bộ Docker, VPS & CI/CD đều có link gốc ở đây, nhóm theo chủ đề. Cột **Dùng ở** chỉ bài nhắc tới. Ngày đối chiếu gần nhất: **09/12/2026**. Ngày 15/12/2026 đối chiếu lại toàn bộ lệnh và file của dự án mẫu khi sửa khóa theo câu hỏi học viên.
 
 > [!info] Nhãn trong bài
-> **[Chính thức]**: khớp tài liệu chính thức được dẫn link. **[Đề xuất]**: lựa chọn của bộ bài cho Ondo-Shop, có lý do, không phải quy tắc chung. **[Đã chạy]**: đã chạy thật. Lúc soạn **chưa có lệnh nào được chạy** (Docker Desktop không bật, chưa có VPS), nên bộ này chưa có nhãn [Đã chạy].
+> **[Chính thức]**: khớp tài liệu chính thức được dẫn link. **[Đề xuất]**: lựa chọn của bộ bài cho Ondo-Shop, có lý do, không phải quy tắc chung. **[Đã chạy]**: đã chạy thật trên lab Docker Desktop của dự án mẫu (hoặc trong container Ubuntu cho script VPS), kết quả ghi ngay trong bài. Các bước chỉ làm được trên VPS thật hay trang web của nhà cung cấp (DNS, Certbot, GitHub, Cloudflare, Healthchecks) theo tài liệu chính thức được dẫn link.
 
 ## Docker và Compose
 
@@ -72,7 +72,7 @@ nguon_kiem_tra: 2026-12-09
 | `pg_dump` nhất quán, một database | [pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html) | Bài 13 |
 | Role/global cần `pg_dumpall --globals-only` | [pg_dumpall](https://www.postgresql.org/docs/17/app-pg-dumpall.html) | Bài 13 |
 | Biến psql `:'var'` | [psql interpolation](https://www.postgresql.org/docs/17/app-psql.html#APP-PSQL-INTERPOLATION) | Bài 8 |
-| pgvector | [pgvector](https://github.com/pgvector/pgvector) | Bài 8 |
+| pgvector (Ondo-Shop thật; dự án mẫu dùng `real[]`) | [pgvector](https://github.com/pgvector/pgvector) | Bài 8, 16 |
 
 ## GitHub Actions và GHCR
 
@@ -139,16 +139,12 @@ nguon_kiem_tra: 2026-12-09
 
 ## Tài liệu gốc
 
-Bộ bài được **soạn lại** từ tài liệu bạn tự viết trước đây ở `D:\Documents\Obsidian\Note\Docker, VPS\`. Thư mục đó **được giữ nguyên**, không sửa.
+Khóa học được soạn lại từ ghi chép cá nhân của tác giả về Docker, deploy lên VPS và CI/CD. Các ghi chép đó không đi kèm khóa học, và bạn **không cần** chúng: mọi file cần để làm bài nằm trong dự án mẫu `ondo-shop-mau` ([[Phụ lục - Bộ mẫu deploy-playbook|Phụ lục]]).
 
-| File gốc | Nội dung | Thành bài |
+| Nguồn | Phần dùng | Thành bài |
 |---|---|---|
-| `01-Docker-nguyen-ban-va-bo-sung.md` | Ghi chép Docker gốc (Notion của **bentran1vn**) + phần bổ sung A–K | Bài 0–3, Lab 1 |
-| `02-Tu-Render-den-VPS.md` | 18 chương từ Render đến VPS, thuật ngữ, nguồn | Bài 4–9, 13–15 |
-| `03-Huong-dan-deploy-VPS-va-CICD.md` | Hướng dẫn deploy VPS và CI/CD 24 mục | Bài 6–8, 10–13, 15, Lab 2–4 |
-| `CI CD/VNZ Training Camp - P1 CI CD.md` | Ghi chép buổi chia sẻ CI/CD | Bài 9 |
-| `deploy-playbook/` | Bộ mẫu triển khai tái sử dụng | Bài 12, [[Phụ lục - Bộ mẫu deploy-playbook\|Phụ lục]] |
-| `workflow-framework/` | Workflow dùng lại (`main`, `build-image`, `deploy-application`) | Bài 10 |
-
+| Ghi chép Docker, có tham khảo tài liệu chia sẻ của **bentran1vn** | Khái niệm image, container, Dockerfile, Compose | Bài 0–3, Lab 1 |
+| Ghi chép "Từ Render đến VPS" | Lý do chuyển nền tảng, các khái niệm VPS, vận hành | Bài 4–9, 13–15 |
+| Ghi chép buổi chia sẻ CI/CD của VNZ Training Camp | Ví dụ và cách giải thích CI/CD | Bài 9 |
 ## Liên quan
 - [[00 - Mục lục]]

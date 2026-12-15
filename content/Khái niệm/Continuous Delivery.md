@@ -18,7 +18,7 @@ aliases: ["CD", "Continuous Deployment"]
 Build một lần, deploy nhiều nơi (cùng digest cho staging và production). Secret theo môi trường, migration là một bước, health check rồi mới coi là xong.
 
 ## Ví dụ Ondo-Shop
-Ondo-Shop: GitHub Environment `production` có required reviewer.
+Dự án mẫu: job `deploy-production` gắn GitHub Environment `production` có required reviewer; bấm duyệt thì digest vừa build được deploy qua SSH ([[Bài 12 - CD tự động qua SSH|Bài 12]]).
 
 > [!warning] Hiểu sai hay gặp
 > `deploy.sh` chạy từ laptop vẫn để khóa production trên máy cá nhân và không có lịch sử.

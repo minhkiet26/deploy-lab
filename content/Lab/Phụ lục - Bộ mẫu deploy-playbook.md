@@ -4,97 +4,73 @@ loai: lab
 status: chưa học
 ---
 
-# Phụ lục: Bộ mẫu `deploy-playbook`
+# Phụ lục: Bộ file deploy của dự án mẫu
 
 > [!abstract] Đây là gì
-> Bạn đã soạn bộ mẫu triển khai tái sử dụng ở `D:\Documents\Obsidian\Note\Docker, VPS\deploy-playbook\` (dành cho một app mẫu tên `MyApp`, có cả API lẫn web image). Phụ lục này là **bản đồ** của bộ mẫu: file nào làm gì, ứng với bài nào, và chỗ nào phải đổi khi áp vào Ondo-Shop.
+> **Bản đồ** mọi file dùng để build, kiểm tra, deploy và vận hành trong dự án mẫu `ondo-shop-mau` (cách lấy: [[Trước khi bắt đầu#2. Ondo-Shop là gì, lấy ở đâu|Trước khi bắt đầu]]). Mỗi dòng ghi file nằm ở đâu, chạy ở đâu, và bài nào giải thích. Áp cho dự án của bạn: chép file, sửa những chỗ trong bảng cuối.
 >
 > **Dùng sau:** [[Bài 12 - CD tự động qua SSH|Bài 12]] · Đọc cùng [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]]
 
-> [!warning] Không chép nguyên
-> Bộ mẫu ghi rõ: không chép nguyên phiên bản image, tên miền/IP ví dụ hay tên cấu hình nếu khác source. Shell script dùng xuống dòng **LF**. Bí mật để ngoài Git. Mọi lệnh deploy do **bạn** chạy.
+> [!warning] Trước khi chép
+> Shell script phải dùng xuống dòng **LF** (`.gitattributes` của dự án mẫu đã ép điều này; mở bằng VS Code, góc dưới phải ghi `LF`). Bí mật để ngoài Git. Mọi lệnh deploy đầu tiên do **bạn** chạy và đọc kết quả.
 
 ## Bản đồ file
 
-| File | Vai trò | Bài liên quan |
+| File (trong `ondo-shop-mau/`) | Chạy ở đâu | Vai trò | Bài |
+|---|---|---|---|
+| `deploy/Dockerfile`, `.dockerignore` | Máy bạn, CI | Image `api` nhiều giai đoạn, có label `revision` | [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core\|1]] |
+| `frontend/Dockerfile`, `frontend/web.conf` | Máy bạn, CI | Image `web`: Nginx phục vụ file tĩnh, SPA fallback | [[Bài 10 - CI với GitHub Actions và GHCR\|10]] |
+| `compose.yaml`, `.env.example`, `deploy/lab-proxy.conf` | Máy bạn | Lab đầy đủ: db, api, web, proxy đóng vai Nginx của VPS, các tác vụ `migrate`/`admin`/`seed` | [[Bài 3 - Docker Compose và vòng đời container\|3]], [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy\|Lab 1]] |
+| `deploy/init-db.sh` | Container `db`, lần đầu | Tạo role `ondo_app` không phải superuser | [[Bài 8 - Database, migration và seed\|8]] |
+| `global.json`, `dotnet-tools.json`, `packages.lock.json`, `frontend/.nvmrc`, `frontend/package-lock.json` | CI | Ghim phiên bản SDK, công cụ, thư viện | 10 |
+| `.github/workflows/ci.yml` | GitHub Actions | `backend`, `frontend`, `secrets` → `publish` (GHCR, digest) → `deploy-production` | 10, 12 |
+| `.github/dependabot.yml` | GitHub | PR cập nhật hằng tuần | [[Bài 15 - Quan sát, bảo mật và xử lý sự cố\|15]] |
+| `deploy/vps/compose.yaml`, `deploy/vps/.env.example` | VPS, `/opt/ondo-shop/run` | Kéo image theo digest; `ollama` ở profile `ai` | [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS\|11]], [[Bài 14 - Đưa phần AI của Ondo-Shop lên production\|14]] |
+| `deploy/vps/nginx-ondo-shop.conf` | VPS, `/etc/nginx/sites-available` | Nginx host: `/api` → 8080, `/` → 8081, log có `rid=` | 11, 15 |
+| `deploy/vps/ondo-deploy-wrapper` | VPS, `/usr/local/sbin` | Lệnh bị ép của khóa CI: kiểm `SHA API WEB [ACTOR]`, gọi `sudo -n` | 12 |
+| `deploy/vps/sudoers-ondo-deploy` | VPS, `/etc/sudoers.d` | `deploy` chỉ được chạy đúng `ondo-deploy-release` bằng root | 12 |
+| `deploy/vps/ondo-deploy-release` | VPS, `/usr/local/sbin` | Bảy pha prepare → backup → pull → migrate → rollout → verify → record | 12 |
+| `deploy/vps/ondo-rollback` | VPS, `/usr/local/sbin` | Liệt kê và deploy lại một bản trong `deploy-history.log` | [[Bài 13 - Rollback, backup và khôi phục\|13]] |
+| `deploy/vps/ondo-backup`, `systemd/ondo-backup.*` | VPS, mỗi đêm | Dump → `age` → `rclone` → Healthchecks | 13, [[Lab 5 - Backup tự động và diễn tập khôi phục\|Lab 5]] |
+| `deploy/vps/ondo-disk-check`, `systemd/ondo-disk-check.*` | VPS, mỗi giờ | Cảnh báo ổ từ 80% | 15 |
+
+Danh sách đầy đủ "file nào, chủ sở hữu, quyền" trên VPS: [[Bản đồ tra nhanh]].
+
+## Áp vào dự án của bạn: những chỗ phải đổi
+
+| Chỗ | Trong dự án mẫu | Đổi thành |
 |---|---|---|
-| `.github/workflows/ci-cd.yml` | Pipeline đầy đủ: `security` → `backend` + `frontend` → `integration` → `package` (push GHCR, lấy digest) → `staging` → `production` → `summary` | [[Bài 10 - CI với GitHub Actions và GHCR\|10]], [[Bài 12 - CD tự động qua SSH\|12]] |
-| `.github/actions/deploy-vps/action.yml` | Composite action: kiểm tra tham số, SSH bằng khóa CI với `StrictHostKeyChecking=yes`, gọi wrapper qua `sudo -n`, rồi smoke test qua HTTPS | 12 |
-| `.github/dependabot.yml` | Tự mở PR cập nhật dependency | [[Bài 15 - Quan sát, bảo mật và xử lý sự cố\|15]] |
-| `.semgrep.yml` | Luật SAST tự viết | 10 |
-| `backend/src/App.Api/Dockerfile`, `backend/.dockerignore` | Image API nhiều giai đoạn | [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core\|1]] |
-| `frontend/Dockerfile`, `frontend/nginx.deploy.conf` | Frontend đóng gói thành image Nginx, giống image `web` của Ondo-Shop | [[Bài 10 - CI với GitHub Actions và GHCR\|10]] |
-| `ci/check_reports.py` | Đọc báo cáo test/coverage, fail nếu dưới ngưỡng | 10 |
-| `ci/container-smoke.sh` | Chạy thử image vừa build trong CI | 10 |
-| `ci/public_smoke.py` | Sau deploy: gọi URL công khai, so `release.json` với SHA | 12 |
-| `ci/unit.runsettings`, `Directory.Build.props.example` | Cấu hình test, bật lockfile NuGet | 10 |
-| `deploy/compose.yaml` | Compose trên VPS: db, api, web; image theo `@digest` | [[Bài 3 - Docker Compose và vòng đời container\|3]] |
-| `deploy/deploy-release.sh` | Script deploy theo pha (bên dưới) | 12, [[Bài 13 - Rollback, backup và khôi phục\|13]] |
-| `deploy/host-nginx.conf` | Nginx trên host trỏ vào container web | [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS\|11]] |
-| `deploy/production.conf.example`, `staging.conf.example` | Biến không bí mật cho từng môi trường (`IMAGE_PREFIX`, subnet, cờ backup/rollback) | 12 |
-| `deploy/backup-copy.sh.example` | Chép backup ra ngoài VPS | 13 |
-| `examples/*.cs`, `*.ts` | Ví dụ unit test, integration test với `WebApplicationFactory` | 10 |
+| `PREFIX=` trong `ondo-deploy-release` | `ghcr.io/owner/ondo-shop` | `ghcr.io/<tên GitHub, chữ thường>/<tên repo>` |
+| `server_name` trong `nginx-ondo-shop.conf`, `ALLOWED_HOSTS` trong `.env` | `shop.example.com` | Tên miền của bạn |
+| Đường dẫn project | `System/MySystem.slnx`, `System/src/MySystem.API` | Solution và project API của bạn (trong `ci.yml`, `deploy/Dockerfile`) |
+| Cờ khởi động | `--migrate`, `--bootstrap-admin`, `--seed-demo` | Cờ bạn viết theo [[Bài 8 - Database, migration và seed\|Bài 8]] |
+| Health | `/health/live`, `/health/ready` | Đường của bạn ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật\|Bài 7]]); sửa cả `ondo-deploy-release` |
+| Tên database, role | `ondo_shop`, `ondo_app` | Tên của bạn: sửa `init-db.sh`, hai file compose, `ondo-backup`, `ondo-deploy-release` |
+| Smoke test trong `ci.yml` | `/api/v1/product` có `"success":true` | Một request nghiệp vụ của bạn |
+| Tên file, lock | `ondo-*`, `/var/lock/ondo-deploy.lock` | Giữ nguyên được; đổi thì đổi **đồng loạt** (backup và deploy phải dùng chung một lock) |
 
-## `deploy-release.sh`: đọc theo pha
+## Ý tưởng từ các bộ mẫu lớn hơn, nên biết
 
-| Dòng | Làm gì | Vì sao |
+Các bộ mẫu CI/CD lớn hơn thường có thêm vài bước. Dự án mẫu bỏ đi để dễ đọc; khi dự án của bạn lớn lên thì cân nhắc:
+
+| Bước | Làm gì | Vì sao dự án mẫu chưa có |
 |---|---|---|
-| `[[ $EUID -eq 0 ]]` | Phải chạy bằng `sudo` | Wrapper cài ở `/usr/local/sbin`, chủ `root` |
-| `case "${0##*/}"` | Tên file quyết định môi trường (`myapp-staging-deploy` / `myapp-production-deploy`) | Một script, hai bản cài, không truyền môi trường qua tham số |
-| Regex SHA và digest | Từ chối mọi tham số lạ | Khóa CI lộ cũng không chèn được lệnh |
-| `flock -n 9` | Chỉ một deploy mỗi lúc | Chặn hai lần chồng nhau |
-| `source /etc/myapp-$target.conf` | Đọc biến không bí mật từ file `root` sở hữu | Workflow không đổi được cấu hình máy |
-| `phase=prepare` | `config --quiet`, `pull`, `up --wait db`, `nginx -t` trong container web | Lỗi ở đây chưa đụng production |
-| `phase=backup` | `pg_dump -Fc` → `pg_restore --list` → chép ra ngoài | Có điểm khôi phục **trước** migration |
-| `phase=migration` | `run --rm api --migrate-db` | Bước riêng, exit code quyết định |
-| `verify()` | Lặp 30 lần: `/api/health/ready` = `ready`, `release.json` khớp SHA, label `org.opencontainers.image.revision` của container khớp SHA | Chứng minh **đúng bản** đang chạy, không chỉ "có gì đó đang chạy" |
-| Ghi `current-release.json`, `previous-release.json`, `deploy-history.log` | Trả lời "đang chạy gì, trước đó là gì" | Rollback biết quay về đâu |
-| Nhánh lỗi + `ALLOW_APP_ROLLBACK` | Chỉ rollback app khi người vận hành bật cờ | Rollback app chỉ an toàn khi schema tương thích |
+| `nginx -t` trong pha prepare | Kiểm cấu hình Nginx trước khi đổi gì | Dự án mẫu không đổi Nginx khi deploy |
+| Smoke test so **phiên bản** từ Internet | Gọi URL công khai, so SHA trả về với SHA vừa deploy | Dự án mẫu so label trên VPS (pha verify), còn smoke test từ Internet chỉ kiểm "trả được sản phẩm". Muốn thêm: so header `X-App-Version` với `RELEASE_ID` |
+| Smoke test **container** trong CI | Chạy image vừa build với một DB tạm, gọi `/health/ready` trước khi push | Integration test đã chạy API thật với PostgreSQL thật |
+| Ngưỡng coverage, SAST (Semgrep) | Fail CI nếu test bao phủ thấp hoặc có mẫu code nguy hiểm | Ngoài phạm vi khóa |
+| Composite action `deploy-vps` | Gói bước SSH thành action dùng lại cho staging và production | Chỉ có một môi trường |
 
-## Áp vào Ondo-Shop: những chỗ phải đổi
+> [!danger] Composite action kiểu `sudo -n ... $SHA ...` **không** dùng chung được với `command=`
+> Nhiều bộ mẫu gửi qua SSH nguyên chuỗi `"sudo -n /usr/local/sbin/<lệnh> $SHA $API $WEB"`. Với khóa CI có `restrict,command="/usr/local/sbin/ondo-deploy-wrapper"` ([[Bài 12 - CD tự động qua SSH#Phần 1. Hai khóa SSH, hai mục đích|Bài 12]]), wrapper nhận chuỗi đó làm `SSH_ORIGINAL_COMMAND` và đọc `sha=sudo`, `api=-n`… → **từ chối** (mã 2). Muốn dùng action như vậy thì sửa nó chỉ gửi `"$SHA $API $WEB $ACTOR"`, giống bước "Gửi lệnh deploy cho wrapper" trong `ci.yml`.
 
-| Trong bộ mẫu | Ondo-Shop |
-|---|---|
-| `--migrate-db` | `--migrate` (cờ bạn tự viết ở [[Bài 8 - Database, migration và seed\|Bài 8]]) |
-| `pg_dump -U app -d app` | `-U postgres -d ondo_shop` |
-| Nginx trong `web` chuyển `/api` tới API; host chỉ trỏ vào `web` | Nginx **host** chia đường: `/api`, `/hubs` → `127.0.0.1:8080`, `/` → `web` ở `127.0.0.1:8081`; `web` chỉ phục vụ file tĩnh. `KnownProxy` vì thế là gateway mạng Docker |
-| `/api/health/ready` qua cổng web | `http://127.0.0.1:8080/health/ready` |
-| `release.json` do web phục vụ | Header `X-App-Version` hoặc label image |
-| `myapp-*` | `ondo-*` |
-
-> [!tip] Hai cách giới hạn khóa CI
-> Bộ mẫu dùng **sudoers** chỉ cho phép đúng hai wrapper, khóa CI vẫn mở được phiên SSH bình thường của user deploy. [[Bài 12 - CD tự động qua SSH#Phần 1. Hai khóa SSH, hai mục đích|Bài 12]] thêm `restrict,command=` vào `authorized_keys` để khóa CI **không** mở được shell. Kết hợp cả hai là chặt nhất.
-
-## Composite action `deploy-vps`
-
-```yaml
-runs:
-  using: composite
-  steps:
-    - shell: bash
-      run: |
-        set -Eeuo pipefail
-        [[ $SHA =~ ^[0-9a-f]{40}$ ]]
-        [[ $API_DIGEST =~ ^sha256:[0-9a-f]{64}$ && $WEB_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
-        key_dir=$(mktemp -d); trap 'rm -rf -- "$key_dir"' EXIT; chmod 700 "$key_dir"
-        printf '%s\n' "$VPS_KEY" > "$key_dir/key"
-        printf '%s\n' "$KNOWN_HOSTS" > "$key_dir/known_hosts"
-        chmod 600 "$key_dir/key" "$key_dir/known_hosts"
-        ssh -i "$key_dir/key" -p "$VPS_PORT" -o IdentitiesOnly=yes \
-          -o BatchMode=yes -o StrictHostKeyChecking=yes \
-          -o UserKnownHostsFile="$key_dir/known_hosts" -o ConnectTimeout=15 \
-          "$VPS_USER@$VPS_HOST" \
-          "sudo -n /usr/local/sbin/$DEPLOY_COMMAND $SHA $API_DIGEST $WEB_DIGEST"
-        python3 ci/public_smoke.py "$PUBLIC_URL" "$SHA"
-```
-
-Điểm đáng học: khóa ghi vào thư mục tạm **xóa khi thoát** (`trap`), `BatchMode=yes` để không bao giờ treo chờ nhập mật khẩu, và bước cuối kiểm tra **từ Internet** chứ không chỉ trên VPS.
+Các thói quen tốt đáng chép từ những action như vậy: ghi khóa vào thư mục tạm và **xóa khi thoát** (`trap 'rm -rf "$dir"' EXIT`), thêm `-o BatchMode=yes` để SSH không bao giờ treo chờ nhập mật khẩu, `-o ConnectTimeout=15` để lỗi mạng báo nhanh.
 
 > [!todo] Dùng phụ lục này
-> - [ ] Đọc `ci-cd.yml` gốc, đánh dấu từng job ứng với bước nào của [[Bài 9 - CI-CD là gì và vì sao cần|Bài 9]].
-> - [ ] Điền bảng "phải đổi" cho source Ondo-Shop hiện tại.
-> - [ ] Chỉ chép file sang repo Ondo-Shop sau khi đã sửa hết placeholder.
+> - [ ] Mở `ci.yml`, đánh dấu từng job ứng với bước nào của [[Bài 9 - CI-CD là gì và vì sao cần|Bài 9]].
+> - [ ] Điền bảng "phải đổi" cho dự án của bạn.
+> - [ ] Chỉ chép file sang repo của bạn sau khi đã sửa hết, rồi chạy `bash -n` cho từng script.
 
 ## Liên quan
-- [[Bài 12 - CD tự động qua SSH]] · [[Lab 4 - CD tự động và diễn tập rollback]] · [[Nguồn đã kiểm chứng#Tài liệu gốc]]
+- [[Bài 12 - CD tự động qua SSH]] · [[Lab 4 - CD tự động và diễn tập rollback]] · [[Bản đồ tra nhanh]] · [[Nguồn đã kiểm chứng]]
 - [[00 - Mục lục]]

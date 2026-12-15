@@ -1,37 +1,399 @@
 {
-	"nodes":[
-		{"id":"g-vps","type":"group","x":1680,"y":-560,"width":800,"height":1440,"label":"VPS Ubuntu 24.04"},
-		{"id":"g-gh","type":"group","x":520,"y":-120,"width":440,"height":720,"label":"GitHub"},
-		{"id":"g-dev","type":"group","x":-40,"y":-40,"width":420,"height":520,"label":"Máy cá nhân"},
-		{"id":"g-user","type":"group","x":-40,"y":560,"width":420,"height":240,"label":"Người dùng"},
-		{"id":"dev-code","type":"text","text":"**Source Ondo-Shop**\nReact/Vite + ASP.NET Core .NET 10\n`git push` nhánh → PR\n[[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]]","x":0,"y":0,"width":340,"height":120},
-		{"id":"dev-compose","type":"text","text":"**Docker Desktop**\n`compose.yaml`: db + api + migrate\nChạy thử trước khi đẩy lên\n[[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]","x":0,"y":160,"width":340,"height":140},
-		{"id":"dev-ssh","type":"text","text":"**Khóa SSH quản trị** (có passphrase)\n[[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]]","x":0,"y":340,"width":340,"height":100},
-		{"id":"user-browser","type":"text","text":"**Trình duyệt**\nDNS `shop.example.com` → IP VPS\nHTTPS 443\n[[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]","x":0,"y":600,"width":340,"height":160},
-		{"id":"vps-fe","type":"text","text":"**web** (container)\nNginx + dist React\nSPA fallback","x":1700,"y":-120,"width":220,"height":120},
-		{"id":"vps-deploy","type":"text","text":"**Wrapper deploy** (root, flock)\npull digest → backup → migrate → rollout → verify\n`current-release.json`","x":1700,"y":230,"width":220,"height":200},
-		{"id":"vps-backup","type":"text","text":"**Backup** `pg_dump -Fc` → mã hóa → ngoài VPS · restore thử\n[[Bài 13 - Rollback, backup và khôi phục|Bài 13]]","x":1810,"y":640,"width":480,"height":100},
-		{"id":"vps-api","type":"text","text":"**api** (container)\nuser `ondo_app`\n/health/live · /health/ready","x":2240,"y":-120,"width":220,"height":120},
-		{"id":"vps-db","type":"text","text":"**db** pgvector:pg17\nkhông có `ports:`\nvolume `pgdata`\n[[Bài 8 - Database, migration và seed|Bài 8]]","x":2240,"y":260,"width":220,"height":140},
-		{"id":"vps-nginx","type":"text","text":"**Nginx (host)** :80 → :443\nTLS Let's Encrypt · `/` → web :8081 · `/api` `/hubs` → api :8080\n[[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]","x":1870,"y":-440,"width":480,"height":140},
-		{"id":"3e16f4765050e301","x":2184,"y":-410,"width":250,"height":60,"type":"text","text":""},
-		{"id":"gh-ci","type":"text","text":"**CI** (pull_request + push main)\nbackend · frontend · secrets → publish\nĐỏ → branch protection chặn merge\n[[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]]","x":560,"y":-80,"width":360,"height":140},
-		{"id":"gh-ghcr","type":"text","text":"**GHCR**\nondo-shop-api@sha256:… · ondo-shop-web@sha256:…\n[[Tag và digest]]","x":560,"y":120,"width":360,"height":120},
-		{"id":"gh-env","type":"text","text":"**Environment production**\nreviewer duyệt · secret khóa CI · known_hosts\n[[Bài 12 - CD tự động qua SSH|Bài 12]]","x":560,"y":430,"width":360,"height":120}
+	"nodes": [
+		{
+			"id": "g-dev",
+			"type": "group",
+			"x": -40,
+			"y": -40,
+			"width": 420,
+			"height": 560,
+			"label": "Máy cá nhân"
+		},
+		{
+			"id": "g-user",
+			"type": "group",
+			"x": -40,
+			"y": 600,
+			"width": 420,
+			"height": 240,
+			"label": "Người dùng"
+		},
+		{
+			"id": "g-gh",
+			"type": "group",
+			"x": 520,
+			"y": -120,
+			"width": 440,
+			"height": 760,
+			"label": "GitHub"
+		},
+		{
+			"id": "g-vps",
+			"type": "group",
+			"x": 1680,
+			"y": -560,
+			"width": 800,
+			"height": 1480,
+			"label": "VPS Ubuntu 24.04"
+		},
+		{
+			"id": "g-ext",
+			"type": "group",
+			"x": 2600,
+			"y": -200,
+			"width": 440,
+			"height": 960,
+			"label": "Dịch vụ bên ngoài"
+		},
+		{
+			"id": "dev-code",
+			"type": "text",
+			"x": 0,
+			"y": 0,
+			"width": 340,
+			"height": 120,
+			"text": "**Source** (dự án mẫu `ondo-shop-mau` hoặc dự án của bạn)\nVite + ASP.NET Core .NET 10\n`git push` nhánh → PR\n[[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]]"
+		},
+		{
+			"id": "dev-compose",
+			"type": "text",
+			"x": 0,
+			"y": 160,
+			"width": 340,
+			"height": 160,
+			"text": "**Docker Desktop** · `compose.yaml` lab\ndb + api + web + proxy\n`migrate` · `admin` · `seed` (chạy một lần)\n[[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]"
+		},
+		{
+			"id": "dev-ssh",
+			"type": "text",
+			"x": 0,
+			"y": 360,
+			"width": 340,
+			"height": 120,
+			"text": "**Khóa SSH quản trị** (có passphrase)\nprivate key `age` (giải mã backup)\n[[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]] · [[Bài 13 - Rollback, backup và khôi phục|Bài 13]]"
+		},
+		{
+			"id": "user-browser",
+			"type": "text",
+			"x": 0,
+			"y": 640,
+			"width": 340,
+			"height": 160,
+			"text": "**Trình duyệt / điện thoại**\nDNS `shop.example.com` → IP VPS\nHTTPS 443, cookie `ondo_auth`\n[[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]"
+		},
+		{
+			"id": "gh-ci",
+			"type": "text",
+			"x": 560,
+			"y": -80,
+			"width": 360,
+			"height": 160,
+			"text": "**CI** `ci.yml` (pull_request + push main)\nbackend · frontend · secrets → publish\nĐỏ → branch protection chặn merge\n[[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]]"
+		},
+		{
+			"id": "gh-ghcr",
+			"type": "text",
+			"x": 560,
+			"y": 140,
+			"width": 360,
+			"height": 120,
+			"text": "**GHCR**\n`ondo-shop/api@sha256:…` · `ondo-shop/web@sha256:…`\n[[Tag và digest]]"
+		},
+		{
+			"id": "gh-env",
+			"type": "text",
+			"x": 560,
+			"y": 360,
+			"width": 360,
+			"height": 220,
+			"text": "**Job `deploy-production`**\nEnvironment `production`: người duyệt\nsecret `VPS_SSH_KEY`\nvariables `VPS_HOST`, `VPS_KNOWN_HOSTS`, `SITE_HOST`\nbật bằng `DEPLOY_ENABLED`\n[[Bài 12 - CD tự động qua SSH|Bài 12]]"
+		},
+		{
+			"id": "vps-nginx",
+			"type": "text",
+			"x": 1870,
+			"y": -440,
+			"width": 480,
+			"height": 140,
+			"text": "**Nginx (host)** :80 → :443, Certbot\n`/` → web :8081 · `/api` → api :8080\nlog có `rid=` (request id)\n[[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]"
+		},
+		{
+			"id": "vps-fe",
+			"type": "text",
+			"x": 1700,
+			"y": -220,
+			"width": 220,
+			"height": 140,
+			"text": "**web** (container)\nNginx + file tĩnh\nSPA fallback\n127.0.0.1:8081"
+		},
+		{
+			"id": "vps-api",
+			"type": "text",
+			"x": 2240,
+			"y": -220,
+			"width": 220,
+			"height": 160,
+			"text": "**api** (container)\nrole `ondo_app`\n`/health/live` · `/health/ready`\nvolume `dpkeys`\n127.0.0.1:8080"
+		},
+		{
+			"id": "vps-ollama",
+			"type": "text",
+			"x": 2240,
+			"y": 0,
+			"width": 220,
+			"height": 160,
+			"text": "**ollama** (profile `ai`)\nmodel embedding\n`mem_limit` 1g\n**không** `ports:`\n[[Bài 14 - Đưa phần AI của Ondo-Shop lên production|Bài 14]]"
+		},
+		{
+			"id": "vps-wrapper",
+			"type": "text",
+			"x": 1700,
+			"y": 160,
+			"width": 220,
+			"height": 160,
+			"text": "**ondo-deploy-wrapper**\nchạy bằng user `deploy`\nlệnh bị ép của khóa CI\nchỉ nhận `SHA API WEB [ACTOR]`"
+		},
+		{
+			"id": "vps-release",
+			"type": "text",
+			"x": 1700,
+			"y": 380,
+			"width": 220,
+			"height": 220,
+			"text": "**ondo-deploy-release**\nroot qua `sudo -n`, `flock`\nprepare → backup → pull → migrate → rollout → verify → record\n`release.json` · `deploy-history.log`\n`ondo-rollback`"
+		},
+		{
+			"id": "vps-db",
+			"type": "text",
+			"x": 2240,
+			"y": 220,
+			"width": 220,
+			"height": 180,
+			"text": "**db** `postgres:17`\n**không** `ports:`\nvolume `pgdata`\n`init-db.sh` tạo `ondo_app`\n[[Bài 8 - Database, migration và seed|Bài 8]]"
+		},
+		{
+			"id": "vps-timers",
+			"type": "text",
+			"x": 2000,
+			"y": 460,
+			"width": 260,
+			"height": 160,
+			"text": "**systemd timer**\n`ondo-backup` mỗi đêm 02:30\n`ondo-disk-check` mỗi giờ\n`unattended-upgrades`\n[[systemd timer]]"
+		},
+		{
+			"id": "vps-backup",
+			"type": "text",
+			"x": 1720,
+			"y": 700,
+			"width": 740,
+			"height": 160,
+			"text": "**Backup** `/var/backups/ondo-shop`\npre-deploy dump (10 bản) · nightly: `pg_dump -Fc` → `pg_restore --list` → mã hóa `age` (public key)\nrestore thử hằng tháng trên máy khác\n[[Bài 13 - Rollback, backup và khôi phục|Bài 13]] · [[Lab 5 - Backup tự động và diễn tập khôi phục|Lab 5]]"
+		},
+		{
+			"id": "ext-groq",
+			"type": "text",
+			"x": 2640,
+			"y": -160,
+			"width": 360,
+			"height": 140,
+			"text": "**Groq** (tùy chọn)\nmodel viết câu trả lời\nkey `GROQ_API_KEY` trong `.env`\nlỗi → shop vẫn trả sản phẩm"
+		},
+		{
+			"id": "ext-storage",
+			"type": "text",
+			"x": 2640,
+			"y": 60,
+			"width": 360,
+			"height": 140,
+			"text": "**Object storage** (ví dụ Cloudflare R2)\nbucket `ondo-backups`, lifecycle 30 ngày\nVPS: key ghi · máy bạn: key đọc\n[[Object storage]]"
+		},
+		{
+			"id": "ext-monitor",
+			"type": "text",
+			"x": 2640,
+			"y": 280,
+			"width": 360,
+			"height": 200,
+			"text": "**Giám sát**\nHealthchecks.io: chờ ping backup, disk ([[Dead man's switch]])\nUptimeRobot / Better Stack: gọi vào `/api/v1/product` mỗi 5 phút\n→ email cho bạn\n[[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]"
+		},
+		{
+			"id": "ext-other",
+			"type": "text",
+			"x": 2640,
+			"y": 540,
+			"width": 360,
+			"height": 180,
+			"text": "**Chỉ Ondo-Shop thật có**\nCloudinary (ảnh upload)\nSMTP (email OTP)\nDự án mẫu chỉ lưu link ảnh, không gửi email"
+		}
 	],
-	"edges":[
-		{"id":"e1","fromNode":"dev-code","fromSide":"right","toNode":"gh-ci","toSide":"left","label":"push / PR"},
-		{"id":"e2","fromNode":"gh-ci","fromSide":"bottom","toNode":"gh-ghcr","toSide":"top","label":"merge main → publish api + web"},
-		{"id":"e3","fromNode":"gh-ghcr","fromSide":"bottom","toNode":"gh-env","toSide":"top","label":"digest"},
-		{"id":"e4","fromNode":"gh-env","fromSide":"right","toNode":"vps-deploy","toSide":"left","label":"SSH khóa CI (command=)"},
-		{"id":"e5","fromNode":"vps-deploy","fromSide":"top","toNode":"vps-api","toSide":"left","label":"up -d api web theo digest"},
-		{"id":"e6","fromNode":"vps-deploy","fromSide":"right","toNode":"vps-db","toSide":"left","label":"backup + migrate"},
-		{"id":"e7","fromNode":"user-browser","fromSide":"right","toNode":"vps-nginx","toSide":"left","label":"HTTPS"},
-		{"id":"e8","fromNode":"vps-nginx","fromSide":"bottom","toNode":"vps-fe","toSide":"top"},
-		{"id":"e9","fromNode":"vps-nginx","fromSide":"bottom","toNode":"vps-api","toSide":"top","label":"/api /hubs"},
-		{"id":"e10","fromNode":"vps-api","fromSide":"bottom","toNode":"vps-db","toSide":"top","label":"db:5432"},
-		{"id":"e11","fromNode":"vps-db","fromSide":"bottom","toNode":"vps-backup","toSide":"top"},
-		{"id":"e13","fromNode":"gh-ghcr","fromSide":"right","toNode":"vps-deploy","toSide":"left","label":"docker compose pull (token read:packages)"},
-		{"id":"e12","fromNode":"dev-ssh","fromSide":"right","toNode":"vps-deploy","toSide":"left","color":"5","label":"quản trị"}
+	"edges": [
+		{
+			"id": "dev-code--gh-ci",
+			"fromNode": "dev-code",
+			"toNode": "gh-ci",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "push / PR"
+		},
+		{
+			"id": "gh-ci--gh-ghcr",
+			"fromNode": "gh-ci",
+			"toNode": "gh-ghcr",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "merge main → publish api + web"
+		},
+		{
+			"id": "gh-ghcr--gh-env",
+			"fromNode": "gh-ghcr",
+			"toNode": "gh-env",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "digest"
+		},
+		{
+			"id": "gh-env--vps-wrapper",
+			"fromNode": "gh-env",
+			"toNode": "vps-wrapper",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "SSH khóa CI (restrict,command=)"
+		},
+		{
+			"id": "vps-wrapper--vps-release",
+			"fromNode": "vps-wrapper",
+			"toNode": "vps-release",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "sudo -n"
+		},
+		{
+			"id": "gh-ghcr--vps-release",
+			"fromNode": "gh-ghcr",
+			"toNode": "vps-release",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "docker compose pull (token read:packages)"
+		},
+		{
+			"id": "vps-release--vps-api",
+			"fromNode": "vps-release",
+			"toNode": "vps-api",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "up -d api web theo digest"
+		},
+		{
+			"id": "vps-release--vps-db",
+			"fromNode": "vps-release",
+			"toNode": "vps-db",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "backup + migrate"
+		},
+		{
+			"id": "user-browser--vps-nginx",
+			"fromNode": "user-browser",
+			"toNode": "vps-nginx",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "HTTPS"
+		},
+		{
+			"id": "vps-nginx--vps-fe",
+			"fromNode": "vps-nginx",
+			"toNode": "vps-fe",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "/"
+		},
+		{
+			"id": "vps-nginx--vps-api",
+			"fromNode": "vps-nginx",
+			"toNode": "vps-api",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "/api"
+		},
+		{
+			"id": "vps-api--vps-db",
+			"fromNode": "vps-api",
+			"toNode": "vps-db",
+			"fromSide": "left",
+			"toSide": "left",
+			"label": "db:5432"
+		},
+		{
+			"id": "vps-api--vps-ollama",
+			"fromNode": "vps-api",
+			"toNode": "vps-ollama",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "http://ollama:11434"
+		},
+		{
+			"id": "vps-api--ext-groq",
+			"fromNode": "vps-api",
+			"toNode": "ext-groq",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "HTTPS"
+		},
+		{
+			"id": "vps-timers--vps-backup",
+			"fromNode": "vps-timers",
+			"toNode": "vps-backup",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "mỗi đêm"
+		},
+		{
+			"id": "vps-db--vps-backup",
+			"fromNode": "vps-db",
+			"toNode": "vps-backup",
+			"fromSide": "bottom",
+			"toSide": "top",
+			"label": "pg_dump"
+		},
+		{
+			"id": "vps-backup--ext-storage",
+			"fromNode": "vps-backup",
+			"toNode": "ext-storage",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "rclone copy (đã mã hóa)"
+		},
+		{
+			"id": "vps-backup--ext-monitor",
+			"fromNode": "vps-backup",
+			"toNode": "ext-monitor",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "ping / fail"
+		},
+		{
+			"id": "ext-monitor--vps-nginx",
+			"fromNode": "ext-monitor",
+			"toNode": "vps-nginx",
+			"fromSide": "top",
+			"toSide": "right",
+			"label": "kiểm tra từ ngoài"
+		},
+		{
+			"id": "dev-ssh--vps-release",
+			"fromNode": "dev-ssh",
+			"toNode": "vps-release",
+			"fromSide": "right",
+			"toSide": "left",
+			"label": "quản trị · ondo-rollback"
+		},
+		{
+			"id": "ext-storage--dev-ssh",
+			"fromNode": "ext-storage",
+			"toNode": "dev-ssh",
+			"fromSide": "bottom",
+			"toSide": "bottom",
+			"label": "restore thử (key đọc)"
+		}
 	]
 }

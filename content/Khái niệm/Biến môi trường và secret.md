@@ -18,7 +18,7 @@ aliases: ["secret", ".env"]
 ASP.NET Core đổi `__` thành `:` (`ConnectionStrings__PostgresSql`). File `.env` của Compose dùng để **thay biến trong `compose.yaml`**, không tự đổ vào container. `ARG` có thể lộ trong lịch sử image. `VITE_*` nhúng vào JavaScript lúc build nên **công khai**.
 
 ## Ví dụ Ondo-Shop
-`.env` trên VPS quyền 600 chứa `POSTGRES_PASSWORD`, `JWT_KEY`; `compose.yaml` dùng `${JWT_KEY:?Set JWT_KEY}` để dừng nếu thiếu.
+`.env` trên VPS quyền 600 chứa `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `GROQ_API_KEY`; `compose.yaml` dùng `${APP_DB_PASSWORD:?Chưa đặt APP_DB_PASSWORD}` để dừng nếu thiếu, và khối `x-api-env` chuyển từng biến vào container `api`.
 
 > [!warning] Hiểu sai hay gặp
 > Không đặt secret trong `VITE_*`, `ARG`, Git hay log. Lộ trên GitHub thì **thu hồi** trước, dọn lịch sử sau.

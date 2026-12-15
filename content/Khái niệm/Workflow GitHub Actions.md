@@ -18,7 +18,7 @@ aliases: ["workflow", "GitHub Actions"]
 Job mặc định song song, phụ thuộc bằng `needs`. `permissions` giới hạn `GITHUB_TOKEN`. `concurrency` gom lần chạy: với `cancel-in-progress: false` có tối đa một đang chạy + một đang chờ. Workflow dùng lại qua `workflow_call`; job gọi nó không có `runs-on`/`steps`.
 
 ## Ví dụ Ondo-Shop
-`ci.yml` của Ondo-Shop: `backend`, `frontend`, `secrets` → `image`.
+`ci.yml` của dự án mẫu: `backend`, `frontend`, `secrets` → `publish` (đẩy image, xuất digest) → `deploy-production` (chỉ khi `DEPLOY_ENABLED`). `concurrency` cấp workflow chỉ hủy lượt cũ với `pull_request`; trên `main` không bao giờ hủy giữa chừng một lần deploy.
 
 > [!warning] Hiểu sai hay gặp
 > PR từ fork không nhận secret; đừng dùng `pull_request_target` khi chưa hiểu rủi ro.
