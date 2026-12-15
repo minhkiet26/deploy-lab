@@ -88,7 +88,7 @@ Những thứ **gắn với một tiến trình** (hoặc một máy), ở dự 
 | File upload ghi đĩa local | File chỉ có trên một máy | Chỉ lưu link ảnh ✓ | Cloudinary ✓ | [[Object storage]] |
 
 > [!question]- "Một instance thôi, mỗi lần deploy tạo lại container `api` thì có bị đăng xuất không?"
-> Có, **nếu** khóa cookie nằm trong container: container mới sinh khóa mới, cookie cũ không giải được. Dự án mẫu đặt `DataProtection__KeysDirectory=/keys` và mount volume `dpkeys:/keys`, nên khóa sống qua mọi lần deploy. [Đã chạy] trên lab: đăng nhập, `docker compose up -d --force-recreate api`, tải lại trang vẫn còn đăng nhập. Ondo-Shop thật (dùng JWT) gặp vấn đề tương tự với JWT key: đó là lý do key phải nằm ở `.env` và không đổi qua các lần deploy.
+> Có, **nếu** khóa cookie nằm trong container: container mới sinh khóa mới, cookie cũ không giải được. Dự án mẫu đặt `DataProtection__KeysDirectory=/keys` và mount volume `dpkeys:/keys`, nên khóa sống qua mọi lần deploy. [Đã chạy] trên lab: đăng nhập (giữ cookie), `docker compose up -d --force-recreate --wait api`, gọi lại `/api/v1/auth/me` bằng cookie cũ: trước và sau đều `200`. Ondo-Shop thật (dùng JWT) gặp vấn đề tương tự với JWT key: đó là lý do key phải nằm ở `.env` và không đổi qua các lần deploy.
 
 Đây là lý do "thêm một container API" không phải việc 5 phút. [[Bài 8 - Database, migration và seed|Migration riêng]], [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|cấu hình qua biến môi trường]] và [[Bài 12 - CD tự động qua SSH|image theo digest]] bạn đã làm là nền móng đúng cho bước này.
 

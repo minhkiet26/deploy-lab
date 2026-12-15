@@ -7,73 +7,114 @@ status: chưa học
 # Lab 4: CD tự động và diễn tập rollback
 
 > [!abstract] Bạn sẽ làm gì
-> Giao lần deploy cho pipeline: merge → CI → image lên GHCR → (duyệt) → VPS chạy đúng digest mới, **bạn không SSH vào máy**. Rồi **cố tình** phát hành một bản lỗi và rollback về bản trước, đo xem mất bao lâu.
+> Giao lần deploy cho pipeline: merge → CI → image lên GHCR → (duyệt) → VPS chạy đúng digest mới, **bạn không SSH vào máy**. Rồi **cố tình** phát hành một bản lỗi, rollback về bản tốt và đo xem mất bao lâu.
 >
-> **Học sau:** [[Bài 12 - CD tự động qua SSH|Bài 12]] · **Cần:** VPS đang chạy từ [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR|Lab 3]], CI + `publish` từ [[Lab 2 - CI đầu tiên và image trên GHCR|Lab 2]] · **Thời gian:** 2 buổi
+> **Học sau:** [[Bài 12 - CD tự động qua SSH|Bài 12]] · **Cần:** VPS đang chạy từ [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR|Lab 3]], repo **public** có CI + `publish` từ [[Lab 2 - CI đầu tiên và image trên GHCR|Lab 2]] · **Thời gian:** 2 buổi
 
 > [!warning] Mức kiểm chứng
-> Lab **chưa được chạy** lúc soạn. Diễn tập trên VPS lab hoặc ngoài giờ có người dùng. Rollback ở lab này chỉ đổi **app**, không đụng schema.
+> Script là file thật trong `ondo-shop-mau/deploy/vps/`. Đã chạy trong container Ubuntu: wrapper (dòng hợp lệ → gọi script, sai → mã 2) và `ondo-rollback` (liệt kê, chọn 0/1, `--web-only`). Bước trên GitHub làm theo tài liệu chính thức dẫn trong Bài 12. Diễn tập ngoài giờ có người dùng. Rollback ở lab này chỉ đổi **app**, không đụng schema.
 
-## Mốc 1: Script deploy và wrapper trên VPS
+## Mốc 1: Cài script, thử đổi image bằng tay
 
-1. Cài `ondo-production-deploy` và `ondo-deploy-wrapper` ([[Bài 12 - CD tự động qua SSH#Phần 2. Script deploy trên VPS: bảy pha|Bài 12 Phần 2]]) vào `/usr/local/sbin/`, quyền `root:root 755`. Sửa `prefix` theo owner GHCR của bạn.
-2. Tạo sudoers bằng `sudo visudo -f /etc/sudoers.d/ondo-deploy`.
-3. Thử bằng **khóa quản trị**, với digest đang chạy (từ `.env`):
+1. Cài wrapper, script deploy, `ondo-rollback` và sudoers theo [[Bài 12 - CD tự động qua SSH#Cài lên VPS|Bài 12 "Cài lên VPS"]]. Trong `ondo-deploy-release`, sửa dòng `PREFIX=` thành `ghcr.io/ten_github_cua_ban/ondo-shop` (chữ thường).
+2. Lấy **hai** bản đã publish ở Lab 2 (lượt push đầu tiên và lượt merge PR): trang tóm tắt mỗi lượt chạy `ci` trên `main` có SHA và hai digest. Gọi chúng là bản **cũ** và bản **mới**; VPS đang chạy bản mới.
+3. Thử đổi sang bản **cũ** rồi trở lại bản **mới**, bằng khóa quản trị:
 
 ```bash
-sudo /usr/local/sbin/ondo-production-deploy SHA_DANG_CHAY DIGEST_API DIGEST_WEB
-cat /opt/ondo-shop/run/current-release.json
+# VPS · deploy (có sudo, hỏi mật khẩu)
+sudo /usr/local/sbin/ondo-deploy-release SHA_CU sha256:DIGEST_API_CU sha256:DIGEST_WEB_CU
+cat /opt/ondo-shop/run/release.json
+sudo /usr/local/sbin/ondo-deploy-release SHA_MOI sha256:DIGEST_API_MOI sha256:DIGEST_WEB_MOI
+tail -n 2 /opt/ondo-shop/run/deploy-history.log
 ```
 
 > [!success]- Xong khi
-> Script chạy hết các pha, in không lỗi, có `current-release.json` và một file backup mới trong `/var/backups/ondo-shop`.
+> Lần 1 kết thúc bằng `done: <12 ký tự đầu SHA_CU> is live` và `release.json` có `"sha":"SHA_CU"`; lần 2 trở lại `SHA_MOI`. `deploy-history.log` có 2 dòng `success`. Thử với digest **khác** bản đang chạy là cách duy nhất chứng minh script thật sự đổi image (bẫy `sudo` xóa biến môi trường ở [[Bài 12 - CD tự động qua SSH#Phần 2. Script deploy trên VPS: bảy pha|Bài 12 Phần 2]] chỉ lộ ra khi digest đổi).
 
 ## Mốc 2: Khóa CI chỉ chạy được một lệnh
 
-1. Sinh cặp khóa **mới** trên máy (`ondo_ci`), không passphrase.
-2. Thêm dòng `restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ...` vào `authorized_keys` của `deploy`.
+1. Trên máy cá nhân sinh cặp khóa **mới**, không passphrase (CI không gõ được passphrase):
+
+```powershell
+# Máy cá nhân · PowerShell
+ssh-keygen -t ed25519 -N '""' -C "ondo-ci" -f "$env:USERPROFILE\.ssh\ondo_ci"
+```
+
+(PowerShell 7 thì dùng `-N ""`.)
+
+2. Thêm khóa **công khai** `ondo_ci.pub` vào `/home/deploy/.ssh/authorized_keys` với tiền tố như [[Bài 12 - CD tự động qua SSH#Phần 1. Hai khóa SSH, hai mục đích|Bài 12 Phần 1]]: `restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ssh-ed25519 AAAA... ondo-ci`.
 3. Thử từ máy:
 
 ```powershell
-ssh -i $env:USERPROFILE\.ssh\ondo_ci deploy@IP_VPS "ls /"
+ssh -i "$env:USERPROFILE\.ssh\ondo_ci" deploy@IP_VPS "ls /"
+$LASTEXITCODE
 ```
 
 > [!success]- Kết quả mong đợi
-> Không liệt kê `/`; wrapper in `Usage: SHA API_DIGEST WEB_DIGEST` và thoát mã khác 0.
+> Không liệt kê `/`; in `Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]`; `$LASTEXITCODE` là `2`.
 
-## Mốc 3: Environment và job deploy
+## Mốc 3: Environment và bật job deploy
 
-1. **Settings → Environments → New environment** `production`: thêm required reviewer (nếu gói của bạn hỗ trợ), secret `DEPLOY_SSH_KEY` (nội dung khóa riêng `ondo_ci`), variables `VPS_HOST`, `VPS_KNOWN_HOSTS` (lấy bằng `ssh-keyscan` rồi **đối chiếu** fingerprint như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]]).
-2. Thêm job `deploy-production` ([[Bài 12 - CD tự động qua SSH#Phần 3. Job deploy và Environments|Bài 12 Phần 3]]).
-3. Merge một thay đổi nhìn thấy được (ví dụ đổi tiêu đề trang chủ). Duyệt deploy.
+Trên GitHub, đúng tên trong `ci.yml` (bảng ở [[Bài 12 - CD tự động qua SSH#Phần 3. Job deploy và Environments|Bài 12 Phần 3]]):
+
+1. **Settings → Environments → New environment** `production`. Bật **Required reviewers**, chọn chính bạn (có cho repo public ở gói Free).
+2. Trong environment đó:
+   - Secret `VPS_SSH_KEY`: toàn bộ nội dung file khóa **riêng** `ondo_ci` (cả dòng `-----BEGIN...` và `-----END...`).
+   - Variable `VPS_HOST`: IP VPS. Variable `SITE_HOST`: `shop.TEN_MIEN`.
+   - Variable `VPS_KNOWN_HOSTS`: kết quả `ssh-keyscan -t ed25519 IP_VPS` **sau khi** đối chiếu fingerprint với console nhà cung cấp như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Phần 1. SSH và hai loại "dấu vân tay"|Bài 6]].
+3. **Settings → Secrets and variables → Actions → Variables** (cấp repo): `DEPLOY_ENABLED` = `true`.
+4. Merge một thay đổi nhìn thấy được (đổi tiêu đề trong `frontend/index.html`). Ở tab Actions, job `deploy-production` dừng chờ **Review deployments**: bấm duyệt.
 
 > [!success]- Xong khi
-> Tiêu đề mới hiện trên `https://shop.TEN_MIEN`, bước smoke test xanh, `current-release.json` khớp SHA vừa merge, `deploy-history.log` có dòng `success`. Bạn **không** SSH vào VPS lần nào.
+> Tiêu đề mới hiện trên `https://shop.TEN_MIEN`, bước "Smoke test từ Internet" xanh, `release.json` khớp SHA vừa merge, `deploy-history.log` có dòng `by=TEN_GITHUB`. Bạn **không** SSH vào VPS lần nào.
+
+> [!question]- Xóa file khóa `ondo_ci` trên máy được không?
+> Nên xóa **khóa riêng** sau khi đã dán vào secret và deploy xanh: bản cần dùng đã nằm trong GitHub, giữ thêm một bản trên laptop chỉ tăng chỗ có thể lộ. Mất secret thì sinh cặp mới, thay dòng trong `authorized_keys`, cập nhật secret ([[Xoay vòng bí mật và nâng cấp]]). Repo riêng tư ở gói Free không có Required reviewers: job chạy luôn, không chờ duyệt.
 
 ## Mốc 4: Diễn tập rollback
 
-1. Ghi lại nội dung `current-release.json` = **bản tốt**.
-2. Tạo PR làm `/health/ready` luôn trả 503 (giả lập bản lỗi qua được test). Merge, duyệt deploy.
-3. Quan sát: pha `verify` thất bại, job đỏ, website ra sao? `.env` đang trỏ digest nào?
-4. **Bấm giờ.** Rollback app: mở lại workflow run của commit tốt trên GitHub → **Re-run jobs** → `deploy-production`, duyệt.
-5. Dừng giờ khi `https://shop.TEN_MIEN` phục vụ lại bình thường.
-6. Revert PR lỗi trên `main`.
+1. `cat release.json` trên VPS: đây là **bản tốt**.
+2. Tạo PR thêm một dòng lỗi **chỉ xuất hiện trên production** (test của CI chạy ở môi trường Development nên vẫn xanh, giống một lỗi thật lọt qua test). Trong `System/src/MySystem.API/Program.cs`, dòng đầu tiên trong khối `try` của `/health/ready`:
+
+```csharp
+if (app.Environment.IsProduction()) throw new InvalidOperationException("Lỗi cố tình của Lab 4");
+```
+
+3. Merge, duyệt deploy. Quan sát:
+   - Job đỏ với `API not ready after 90s` và `DEPLOY FAILED in phase: verify`.
+   - Trên VPS: `grep IMAGE .env` vẫn là digest **tốt**; `docker compose ps` cho thấy `api` đang chạy bản **lỗi**.
+4. **Bấm giờ.** Rollback:
+
+```bash
+# VPS · deploy (có sudo)
+sudo ondo-rollback            # 0 = bản thành công gần nhất (bản tốt)
+sudo ondo-rollback 0          # gõ yes
+```
+
+5. Dừng giờ khi `curl -fsS http://127.0.0.1:8080/health/ready` trả `ready` và trang web chạy bình thường.
+6. Revert PR lỗi trên `main` (nút **Revert** trên PR), merge, duyệt deploy.
 
 > [!success]- Kết quả mong đợi
-> Bản lỗi bị phát hiện ở pha verify, `.env` vẫn trỏ digest tốt. Rollback chỉ là deploy lại digest cũ, mất vài phút vì image còn trên GHCR và schema không đổi. Ghi số phút vào sổ vận hành: đó là **RTO thực tế** đầu tiên của bạn ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]).
+> Bản lỗi bị chặn ở pha `verify`; `.env` vẫn trỏ bản tốt. `ondo-rollback 0` đi qua đủ 7 pha, xong trong vài phút vì image còn trên GHCR và schema không đổi. Ghi số phút vào sổ vận hành: đó là **RTO thực tế** đầu tiên của bạn ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]).
+
+> [!question]- Khách có bị ảnh hưởng trong lúc chờ rollback không?
+> Có: từ lúc `rollout` tới lúc rollback xong, container `api` là bản mới. Ở bài tập này chỉ `/health/ready` hỏng nên khách vẫn xem được hàng; với một lỗi thật, khách thấy lỗi trong suốt khoảng đó. Vì vậy thời gian rollback càng ngắn càng tốt, và `ondo-rollback` không cần mở GitHub.
+
+> [!question]- Dùng "Re-run jobs" trên GitHub thay cho `ondo-rollback` được không?
+> Được, trong 30 ngày: mở lượt chạy `ci` của commit tốt → **Re-run jobs** → chọn `deploy-production`. Job chạy lại dùng **output của `publish` trong chính lượt chạy đó** (digest cũ), không build lại. Chọn "Re-run all jobs" thì build lại image: chậm hơn và ra digest khác. `ondo-rollback` nhanh hơn và không giới hạn 30 ngày.
 
 ## Mốc 5: Hai deploy chồng nhau
 
-Merge hai PR cách nhau vài giây. Quan sát tab Actions: lần deploy thứ hai **chờ** chứ không chạy song song. Trên VPS, thử chạy script bằng khóa quản trị trong lúc pipeline đang deploy: `flock` từ chối.
+Merge hai PR cách nhau vài giây. Tab Actions: lần deploy thứ hai **chờ** (`concurrency: deploy-production`) chứ không chạy song song. Trong lúc một deploy đang chạy, gõ trên VPS `sudo /usr/local/sbin/ondo-deploy-release ...`: `flock` từ chối với `Another deploy is running` (mã 75).
 
 > [!todo] Tiêu chí hoàn thành
+> - [ ] Script đổi được sang một digest **khác** và trở lại.
 > - [ ] Merge vào `main` → image theo digest chạy trên VPS sau khi duyệt, không cần SSH tay.
-> - [ ] Khóa CI không mở được shell.
-> - [ ] Đã rollback app một lần, có số phút ghi lại.
+> - [ ] Khóa CI không mở được shell; khóa riêng không còn trên laptop.
+> - [ ] Đã rollback bằng `ondo-rollback 0` một lần, có số phút ghi lại.
 > - [ ] Không có hai deploy chạy cùng lúc.
 
 ## Liên quan
 - Bài học: [[Bài 10 - CI với GitHub Actions và GHCR]] · [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]] · [[Bài 12 - CD tự động qua SSH]]
-- Mẫu đầy đủ: [[Phụ lục - Bộ mẫu deploy-playbook]]
 - Tiếp theo: [[Bài 13 - Rollback, backup và khôi phục]]
 - [[00 - Mục lục]]

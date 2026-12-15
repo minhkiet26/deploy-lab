@@ -74,7 +74,7 @@ for _ in $(seq 1 30); do                          # API .NET cần vài giây đ
 done
 if (( ready == 0 )); then
   echo "API not ready after 90s. Containers now run the NEW (broken) version." >&2
-  echo "To go back: sudo ondo-rollback 1   (previous: $previous_api / $previous_web)" >&2
+  echo "To go back: sudo ondo-rollback 0   (last good: $previous_api / $previous_web)" >&2
   false
 fi
 running_rev=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$(dc ps -q api)")

@@ -7,83 +7,106 @@ status: chưa học
 # Lab 3: Deploy Ondo-Shop lên VPS từ GHCR
 
 > [!abstract] Bạn sẽ làm gì
-> Đưa Ondo-Shop lên một VPS Ubuntu thật, chạy qua `https://shop.<tên-miền-của-bạn>`, bằng **đúng hai image CI đã đẩy lên GHCR** ở [[Lab 2 - CI đầu tiên và image trên GHCR|Lab 2]]. Không build trên VPS, không chép file từ máy lên. DB không ra Internet, API và web chỉ nghe loopback, migration là bước riêng, và một **sổ vận hành** ghi đủ để người khác (hoặc bạn 3 tháng sau) làm lại được.
+> Đưa dự án lên một VPS Ubuntu thật, chạy qua `https://shop.<tên-miền-của-bạn>`, bằng **đúng hai image CI đã đẩy lên GHCR** ở [[Lab 2 - CI đầu tiên và image trên GHCR|Lab 2]]. Không build trên VPS, không có source trên VPS. DB không ra Internet, API và web chỉ nghe loopback, migration là bước riêng, có admin đầu tiên, và một **sổ vận hành** đủ để người khác (hoặc bạn 3 tháng sau) làm lại được.
 >
-> **Học sau:** [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]] · **Cần:** VPS đã chuẩn bị và đăng nhập GHCR theo [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]], một tên miền, hai digest từ Lab 2 · **Thời gian:** 2 buổi · **Chi phí:** VPS + tên miền
+> **Học sau:** [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]] · **Cần:** VPS đã chuẩn bị và đăng nhập GHCR theo [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]], một tên miền, hai digest từ Lab 2 · **Thời gian:** 2 buổi · **Chi phí:** VPS 4 GB khoảng 5–12 USD/tháng; tên miền miễn phí (DuckDNS) hoặc khoảng 10–15 USD/năm (xem [[Trước khi bắt đầu#5. Tài khoản và chi phí|Trước khi bắt đầu]])
 
 > [!warning] Mức kiểm chứng
-> Lab **chưa được chạy** lúc soạn. Làm trên VPS **mới**, dữ liệu rỗng cho lần đầu. Trên VPS có dữ liệu thật thì **backup trước** mọi bước đụng tới DB.
+> Mọi file dùng ở đây là file thật trong `ondo-shop-mau/deploy/vps/`. Trên lab đã chạy: `nginx -t` với cấu hình VPS, chuỗi migrate → admin → api/web, kiểm tra `AllowedHosts` (Bài 7, 8, 11). Các bước DNS, Certbot và reboot cần VPS thật nên làm theo tài liệu chính thức được dẫn trong Bài 5 và Bài 11. Làm trên VPS **mới**, dữ liệu rỗng.
 
 ## Mốc 0: Sổ vận hành
 
-Tạo `SO-VAN-HANH.md` (ngoài repo, không chứa mật khẩu) với các mục: IP VPS, tên miền, nhà cung cấp DNS, đường vào console cứu hộ, vị trí `.env`, tên volume, ngày hết hạn token GHCR, digest đang chạy, lệnh khởi động, lệnh kiểm tra. Ghi **khi làm**, không ghi sau.
+Chép [[Sổ vận hành mẫu]] thành `SO-VAN-HANH.md` **ngoài repo** (không chứa mật khẩu). Điền **khi làm**, không điền sau: IP VPS, tên miền, nơi giữ nameserver, đường vào console cứu hộ của nhà cung cấp, vị trí `.env`, tên volume, ngày hết hạn token GHCR, digest đang chạy.
 
 ## Mốc 1: DNS
 
-Tạo bản ghi A `shop` → IP VPS ở nhà cung cấp **đang giữ nameserver**. Không tạo AAAA nếu chưa cấu hình IPv6.
+Tạo bản ghi A `shop` → IP VPS ở nhà cung cấp **đang giữ nameserver** (DuckDNS: điền IP vào ô của tên phụ). Không tạo AAAA nếu chưa cấu hình IPv6.
+
+```powershell
+# Máy cá nhân · PowerShell
+Resolve-DnsName shop.TEN_MIEN -Type A
+```
 
 > [!success]- Xong khi
-> `Resolve-DnsName shop.TEN_MIEN -Type A` trả đúng IP, và `http://shop.TEN_MIEN` hiện trang chào Nginx.
+> Trả đúng IP VPS, và `http://shop.TEN_MIEN` hiện trang chào Nginx (Nginx đã cài ở Bài 6, chưa có site Ondo).
 
 ## Mốc 2: Thư mục chạy
 
-Trong `/opt/ondo-shop/run/` trên VPS, tạo bằng `nano`:
-1. `compose.yaml` theo [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 2. Thư mục chạy trên VPS|Bài 11 Phần 2]] (có `web`, `api`, `migrate`, `db`, subnet cố định).
-2. `init-db.sh` theo [[Bài 8 - Database, migration và seed#Phần 1. Hai tài khoản database|Bài 8]], `chmod 755`.
-3. `.env` quyền 600: `API_IMAGE` và `WEB_IMAGE` là hai digest từ Lab 2, cùng mật khẩu, JWT key, `ALLOWED_HOSTS`, `ReverseProxy__KnownProxy` (gateway `172.30.70.1`).
+Làm đúng [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 2. Thư mục chạy trên VPS|Bài 11 Phần 2]]:
 
-> [!success]- Xong khi
-> `docker compose config --quiet` không báo lỗi, `ls -l .env` là `-rw-------`, và **không có** thư mục source nào trên VPS.
+1. Từ máy cá nhân, `scp` ba file: `deploy/vps/compose.yaml`, `deploy/init-db.sh` lên `/opt/ondo-shop/run/`, `deploy/vps/nginx-ondo-shop.conf` lên `/tmp/`.
+2. Trên VPS, tạo `.env` quyền 600 từ mẫu `deploy/vps/.env.example` (lệnh `install` ở dòng đầu mẫu). Điền:
 
-## Mốc 3: Kéo image và khởi động
+| Biến | Giá trị |
+|---|---|
+| `API_IMAGE`, `WEB_IMAGE` | Hai digest đầy đủ từ Lab 2 (`ghcr.io/ten_github/ondo-shop/api@sha256:...`) |
+| `ALLOWED_HOSTS` | `shop.TEN_MIEN;localhost;127.0.0.1` (thiếu `localhost;127.0.0.1` thì `curl` kiểm tra trên VPS bị **400**) |
+| `KNOWN_PROXY` | `172.30.70.1` (để nguyên) |
+| `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` | Hai chuỗi **khác nhau** từ `openssl rand -hex 32` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Email của bạn, mật khẩu ≥ 16 ký tự (xóa sau Mốc 3) |
+| Phần AI | Để nguyên (tắt), bật ở [[Lab 6 - Bật chat AI trên VPS\|Lab 6]] |
 
 ```bash
-docker compose pull api web
-docker compose up -d --wait db
-docker compose run --rm migrate; echo "exit=$?"
-docker compose up -d --no-deps api web
-curl -fsS http://127.0.0.1:8080/health/ready
-curl -fsSI http://127.0.0.1:8081/ | head -n 1
-docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose ps -q api)"
-docker compose exec db psql -U postgres -d ondo_shop -c '\du'
+# VPS · deploy
+cd /opt/ondo-shop/run && chmod 755 init-db.sh
+docker compose config --quiet && echo "compose OK"
+ls -l .env
 ```
 
-Sau đó bootstrap admin một lần (`--bootstrap-admin`, nếu bạn đã viết nhánh này), rồi **xóa** `ADMIN_PASSWORD` khỏi `.env`.
+> [!success]- Xong khi
+> `compose OK`, `ls -l .env` là `-rw-------`, và trên VPS **không có** thư mục source nào.
+
+## Mốc 3: Kéo image, migrate, admin, khởi động
+
+Chạy **từng dòng** chuỗi ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 3. Kéo image và khởi động đúng thứ tự|Bài 11 Phần 3]], đọc kết quả theo bảng ngay dưới chuỗi đó. Mỗi dòng có `&& echo "... OK"`: **không thấy chữ OK thì dừng**, đừng dán dòng tiếp theo. Rồi kiểm tra role database:
+
+```bash
+docker compose exec db psql -U postgres -d ondo_shop -c '\du'
+grep '^ADMIN_PASSWORD=' .env      # phải là ADMIN_PASSWORD= (trống)
+```
 
 > [!success]- Xong khi
-> `exit=0`, ready trả `{"status":"ready"}`, web trả `200`, label khớp SHA commit của Lab 2, `\du` có role `ondo_app` **không** phải superuser.
+> `MIGRATE OK`, `ADMIN OK`, ready trả `{"status":"ready"}`, web trả `200`, label khớp SHA commit của Lab 2, `\du` có role `ondo_app` **không** có `Superuser`, và `ADMIN_PASSWORD` đã trống.
 
 > [!tip]- Nếu `pull` báo `denied`
-> Chạy lại phần đăng nhập GHCR ở [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Phần 7. VPS kéo image riêng tư từ GHCR|Bài 6]] bằng đúng user `deploy`; kiểm tra token còn hạn và có `read:packages`.
+> Chạy lại phần đăng nhập GHCR ở [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Phần 7. VPS kéo image riêng tư từ GHCR|Bài 6]] bằng đúng user `deploy`, không `sudo`; kiểm tra token còn hạn và có `read:packages`.
 
 ## Mốc 4: Nginx trên host
 
-Tạo site theo [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 4. Cấu hình Nginx trên host|Bài 11 Phần 4]], `nginx -t`, reload.
+Cài file `/tmp/nginx-ondo-shop.conf` theo [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 4. Cấu hình Nginx trên host|Bài 11 Phần 4]] (sửa `server_name`), `sudo nginx -t`, `sudo systemctl reload nginx`.
 
 > [!success]- Xong khi
-> `http://shop.TEN_MIEN` hiện Ondo-Shop và danh sách sản phẩm (có thể rỗng) tải không lỗi trong tab Network.
+> `http://shop.TEN_MIEN` hiện giao diện; tab Network không có request đỏ; `/api/v1/product` trả `"items":[]` (production không có dữ liệu demo). Đăng nhập **chưa** chạy được: cookie bắt buộc HTTPS ([[Bài 5 - DNS, HTTPS và reverse proxy#Phần 6. Vì sao đăng nhập chỉ chạy sau khi có HTTPS|Bài 5 Phần 6]]).
 
 ## Mốc 5: HTTPS
 
 ```bash
+# VPS · có sudo
 sudo certbot --nginx -d shop.TEN_MIEN
 sudo certbot renew --dry-run
 ```
 
 > [!success]- Xong khi
-> `http://` chuyển 301 sang `https://`; trình duyệt hiện ổ khóa; `--dry-run` thành công.
+> `http://` chuyển 301 sang `https://`; trình duyệt hiện ổ khóa; `--dry-run` báo `Congratulations, all simulated renewals succeeded`.
 
 ## Mốc 6: Kiểm tra từ ngoài và từ "kẻ lạ"
 
 ```powershell
+# Máy cá nhân · PowerShell
 Test-NetConnection IP_VPS -Port 5432     # phải THẤT BẠI
 Test-NetConnection IP_VPS -Port 8080     # phải THẤT BẠI
 Test-NetConnection IP_VPS -Port 8081     # phải THẤT BẠI
-curl.exe -s "https://shop.TEN_MIEN/api/v1/product?Paginator.PageSize=1"
-curl.exe -s https://shop.TEN_MIEN/swagger/index.html | Select-String swagger   # không có kết quả
+curl.exe -s "https://shop.TEN_MIEN/api/v1/product?pageSize=1"
+curl.exe -s https://shop.TEN_MIEN/swagger/index.html | Select-String swagger-ui   # không in gì
 ```
 
-Trên trình duyệt: đăng nhập admin, tạo một sản phẩm, xem ở trang khách, F5 ở route con, mở chat (WebSocket 101).
+> [!info] `Test-NetConnection` chạy khoảng 20 giây
+> Khi cổng bị chặn, lệnh chờ rồi in cảnh báo màu vàng. Máy không treo. Dòng cần đọc là `TcpTestSucceeded : False`: đó là kết quả **đúng**.
+
+Trên trình duyệt: đăng nhập admin, thêm một sản phẩm, mở trang khách thấy sản phẩm đó, bấm F5 vẫn còn đăng nhập.
+
+> [!success]- Xong khi
+> Ba cổng `False`; API trả `"success":true`; lệnh swagger **không in gì**. Đường dẫn lạ trả `200` kèm trang HTML của frontend (SPA fallback, [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]]), không phải trang Swagger: đó là đúng. [Đã chạy] trên lab: `/swagger/index.html` và `/openapi/v1.json` đều trả `<!doctype html>` của frontend; đăng nhập và thêm sản phẩm được.
 
 ## Mốc 7: Khởi động lại toàn máy
 
@@ -94,15 +117,15 @@ sudo reboot
 Đợi 1–2 phút, **không làm gì trên VPS**, rồi chạy lại Mốc 6.
 
 > [!success]- Xong khi
-> Mọi thứ tự lên lại: Nginx, DB, API, web, chứng chỉ. Sản phẩm đã tạo vẫn còn.
+> Mọi thứ tự lên lại: Nginx, DB, API, web, chứng chỉ. Sản phẩm đã tạo vẫn còn, vẫn đăng nhập được (khóa cookie nằm trong volume `dpkeys`).
 
 > [!todo] Tiêu chí hoàn thành
-> - [ ] `https://shop.TEN_MIEN` chạy đủ luồng: xem, đăng nhập, quản trị, chat.
-> - [ ] VPS chạy đúng digest từ CI, không có source, không có file chép tay.
-> - [ ] 5432, 8080, 8081 không ra Internet. Swagger tắt.
-> - [ ] API dùng `ondo_app`; không còn tài khoản demo.
+> - [ ] `https://shop.TEN_MIEN` chạy đủ luồng: xem, đăng nhập, thêm sản phẩm.
+> - [ ] VPS chạy đúng digest từ CI, không có source.
+> - [ ] 5432, 8080, 8081 không ra Internet. Không lộ Swagger/OpenAPI.
+> - [ ] API dùng `ondo_app`; có đúng một admin; `ADMIN_PASSWORD` đã xóa khỏi `.env`.
 > - [ ] Sống sót sau `reboot` mà không cần thao tác tay.
-> - [ ] Sổ vận hành đủ để làm lại từ VPS trống.
+> - [ ] Sổ vận hành đủ để làm lại từ VPS trống ([[Dựng lại VPS từ đầu]]).
 
 ## Liên quan
 - Bài học: [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]] · [[Bài 8 - Database, migration và seed]] · [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]

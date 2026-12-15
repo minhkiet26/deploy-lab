@@ -200,7 +200,7 @@ for _ in $(seq 1 30); do                          # API .NET cần vài giây đ
 done
 if (( ready == 0 )); then
   echo "API not ready after 90s. Containers now run the NEW (broken) version." >&2
-  echo "To go back: sudo ondo-rollback 1   (previous: $previous_api / $previous_web)" >&2
+  echo "To go back: sudo ondo-rollback 0   (last good: $previous_api / $previous_web)" >&2
   false
 fi
 running_rev=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$(dc ps -q api)")
@@ -232,7 +232,7 @@ log "done: $release_id is live"
 | `pull` | Kéo hai image mới | Token GHCR hết hạn, sai `PREFIX`; production chưa bị đụng |
 | `migrate` | Áp migration bằng image mới | Schema có thể đã đổi một phần → xem DB **trước khi** thử lại; API cũ vẫn chạy |
 | `rollout` | Thay container `api`, `web` | Vài giây 502 như [[Bài 9 - CI-CD là gì và vì sao cần#Phần 4. Bốn chiến lược deploy\|Bài 9]] |
-| `verify` | Chờ ready tối đa 90 giây, so nhãn `revision` với SHA, gọi `web` | **Bản mới đang chạy nhưng hỏng**: script in sẵn lệnh `sudo ondo-rollback 1` |
+| `verify` | Chờ ready tối đa 90 giây, so nhãn `revision` với SHA, gọi `web` | **Bản mới đang chạy nhưng hỏng**: script in sẵn lệnh `sudo ondo-rollback 0` |
 | `record` | Ghi image mới vào `.env`, `release.json`, lịch sử | Chỉ chạy khi mọi thứ đã đúng |
 
 Lỗi ở bất kỳ pha nào: script in `DEPLOY FAILED in phase: <tên pha>` và thoát mã khác 0, job GitHub đỏ.
@@ -250,7 +250,7 @@ Lỗi ở bất kỳ pha nào: script in `DEPLOY FAILED in phase: <tên pha>` v�
 
 Trên GitHub, tab **Deployments** của repo (cột bên phải trang chính → *Environments* → `production`) cũng ghi mỗi lần job `deploy-production` chạy: commit nào, ai kích hoạt, ai duyệt. Hai nguồn bổ sung nhau: GitHub biết ai bấm, VPS biết thứ gì thật sự đang chạy.
 
-- Digest mới chỉ được ghi vào `.env` **sau khi** verify qua. Lỗi ở `migrate` hay trước đó thì container cũ vẫn chạy và `.env` vẫn trỏ bản cũ. Lỗi ở `verify` thì container **mới** đang chạy: dùng `sudo ondo-rollback 1`, đừng chỉ `docker compose up -d`.
+- Digest mới chỉ được ghi vào `.env` **sau khi** verify qua. Lỗi ở `migrate` hay trước đó thì container cũ vẫn chạy và `.env` vẫn trỏ bản cũ. Lỗi ở `verify` thì container **mới** đang chạy: dùng `sudo ondo-rollback 0` (triển khai lại bản thành công gần nhất, chính là bản `.env` đang trỏ), đừng chỉ `docker compose up -d`. Không dùng `1`: bản hỏng chưa được ghi vào lịch sử, nên `1` là bản **trước** bản tốt.
 - `flock` chặn hai lần deploy chạy cùng lúc trên VPS, kể cả khi bạn chạy tay lúc CI đang chạy (mã 75). `exec 9>FILE` mở file khóa với số hiệu 9; `flock -n 9` giữ khóa trên số hiệu đó tới khi script thoát.
 - `set -Eeuo pipefail` ở đầu script: dừng ngay khi một lệnh lỗi (`-e`), coi biến chưa đặt là lỗi (`-u`), lỗi ở giữa một chuỗi `|` cũng tính (`pipefail`), và `trap ... ERR` vẫn chạy trong hàm (`-E`).
 - Lỗi ở pha nào xem ở đâu: dòng `DEPLOY FAILED in phase: ...` nằm trong log của bước "Gửi lệnh deploy cho wrapper" trên GitHub Actions (SSH chuyển nguyên output về). Bản pre-deploy dump giữ 10 bản gần nhất, tự xóa bản cũ hơn.
@@ -408,7 +408,7 @@ Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều n
 > - D. Vì `.env` chỉ đọc được, script không sửa được
 >
 > > [!success]- Đáp án: A
-> > Ghi sau cùng nên "bản tốt" không bị quên. Nhưng lúc này container **mới** (hỏng) đang chạy: quay về bằng `sudo ondo-rollback 1`.
+> > Ghi sau cùng nên "bản tốt" không bị quên. Nhưng lúc này container **mới** (hỏng) đang chạy: quay về bằng `sudo ondo-rollback 0`.
 
 > [!question] 6. Bạn viết script `export API_IMAGE=...mới...; sudo -u deploy docker compose up -d api`. Job xanh nhưng nhãn `revision` là commit cũ. Vì sao?
 > - A. GHCR trả về image cũ vì cache

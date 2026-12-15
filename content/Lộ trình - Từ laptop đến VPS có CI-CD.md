@@ -57,7 +57,7 @@ graph LR
 **Dấu hiệu sẵn sàng đi tiếp:**
 - `https://TEN_MIEN/api/v1/product` trả JSON `"success":true` từ máy người khác; đăng nhập admin được qua HTTPS; cổng 8080, 8081, 5432 **không** truy cập được từ Internet.
 - Merge một thay đổi nhỏ: production chạy đúng SHA của commit đó mà bạn không SSH vào máy.
-- Quay về bản trước bằng `sudo ondo-rollback 1`.
+- Quay về bản trước bằng `sudo ondo-rollback` (0 khi deploy vừa hỏng ở verify, 1 khi bản mới chạy nhưng sai).
 
 ### Chặng 5: Vận hành
 **Làm được:** [[Rollback]] có điều kiện, backup **tự động** mỗi đêm (mã hóa, ra ngoài VPS, cảnh báo khi không chạy) và **thử khôi phục**, đưa trợ lý AI lên production mà không để AI lỗi kéo shop sập, khoanh vùng lỗi từ ngoài vào trong, biết khi nào cần thêm máy.
@@ -81,7 +81,7 @@ graph LR
 | 6 | Bài 11 | **Thuê VPS**, làm theo Bài 6; Dự án khởi động Mốc 0–3 | `https://learn.TEN_MIEN` mở được từ 4G |
 | 7 | | Lab 3 | `https://shop.TEN_MIEN` đăng nhập admin được; IP thật của bạn xuất hiện trong log API |
 | 8 | Bài 12 | Dự án khởi động Mốc 4–5 | Merge → trang học tự đổi SHA; đã diễn tập deploy hỏng |
-| 9 | | Lab 4; ôn tập Chặng 3–4 | Merge → shop đổi SHA; `sudo ondo-rollback 1` về bản cũ |
+| 9 | | Lab 4; ôn tập Chặng 3–4 | Merge → shop đổi SHA; `sudo ondo-rollback 0` sau một bản hỏng cố tình |
 | 10 | Bài 13 | Lab 5 (cần qua một đêm) | Backup tự chạy, có cảnh báo, khôi phục được |
 | 11 | Bài 14 | Lab 6 | Trợ lý AI trên production; ba lần làm hỏng AI mà shop vẫn chạy |
 | 12 | Bài 15–16 | Diễn tập [[Dựng lại VPS từ đầu]] hoặc ít nhất một sự cố 502; ôn tập tổng | Ghi được RTO đo thật vào [[Sổ vận hành mẫu]] |

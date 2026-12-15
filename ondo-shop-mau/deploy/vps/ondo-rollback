@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # /usr/local/sbin/ondo-rollback   (root:root, 0755)
-#   sudo ondo-rollback                  liệt kê các bản đã deploy thành công (1 = bản trước bản đang chạy)
+#   sudo ondo-rollback                  liệt kê các bản đã deploy thành công (0 = bản thành công gần nhất)
+#   sudo ondo-rollback 0                deploy lại bản thành công gần nhất: dùng khi một deploy vừa HỎNG ở pha verify
+#                                       (bản hỏng chưa được ghi vào lịch sử, nhưng container đang chạy nó)
 #   sudo ondo-rollback 1                deploy lại bản số 1 (cả api và web)
 #   sudo ondo-rollback 1 --web-only     chỉ lấy image web của bản số 1, giữ API đang chạy
 # Nguồn: deploy-history.log (không giới hạn 30 ngày như nút Re-run của GitHub).
@@ -16,13 +18,13 @@ mapfile -t releases < <(tac "$HISTORY" | awk '$2=="success"{sub("api=","",$4); s
 read -r cur_sha cur_api cur_web _ <<< "${releases[0]}"
 
 if [[ $# -eq 0 ]]; then
-  echo "0 (đang chạy)  ${releases[0]}"
+  echo "0  (thành công gần nhất)  ${releases[0]}"
   for i in "${!releases[@]}"; do (( i == 0 )) || echo "$i  ${releases[$i]}"; done
   exit 0
 fi
 
 n=$1; web_only=${2:-}
-[[ $n =~ ^[0-9]+$ ]] && (( n >= 1 && n < ${#releases[@]} )) || { echo "Chọn số từ 1 tới $(( ${#releases[@]} - 1 ))" >&2; exit 2; }
+[[ $n =~ ^[0-9]+$ ]] && (( n < ${#releases[@]} )) || { echo "Chọn số từ 0 tới $(( ${#releases[@]} - 1 ))" >&2; exit 2; }
 read -r sha api web when <<< "${releases[$n]}"
 
 if [[ $web_only == --web-only ]]; then

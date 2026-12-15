@@ -12,7 +12,7 @@ nguon_kiem_tra: 2026-12-09
 > **Thời gian:** khoảng 100 phút · **Cần:** [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]]
 
 > [!info] Mức kiểm chứng
-> Script và file systemd là file thật trong `ondo-shop-mau/deploy/vps/`. [Đã chạy]: `ondo-backup` chạy trọn trên DB của lab (dump, đọc mục lục, mã hóa bằng `age`, bản giải mã ra đúng định dạng PostgreSQL; `rclone` và Healthchecks được thay bằng bản giả). Thứ tự khôi phục ở Phần 5 đã chạy thật trên PostgreSQL 17. `ondo-rollback` qua `bash -n`; cấu hình `rclone`, Healthchecks, systemd theo tài liệu chính thức được dẫn link.
+> Script và file systemd là file thật trong `ondo-shop-mau/deploy/vps/`. [Đã chạy]: `ondo-backup` chạy trọn trên DB của lab (dump, đọc mục lục, mã hóa bằng `age`, bản giải mã ra đúng định dạng PostgreSQL; `rclone` và Healthchecks được thay bằng bản giả). Thứ tự khôi phục ở Phần 5 đã chạy thật trên PostgreSQL 17. `ondo-rollback` đã chạy trong container Ubuntu với lịch sử giả (liệt kê, chọn 0, 1, `--web-only`, số ngoài khoảng → mã 2); cấu hình `rclone`, Healthchecks, systemd theo tài liệu chính thức được dẫn link.
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Pha nào trong script deploy mà lỗi thì production chưa bị đụng?
@@ -45,14 +45,15 @@ Bản lỗi chỉ ở code → rollback app. Migration làm hỏng dữ liệu �
 
 ```bash
 # VPS · user của bạn, có sudo (KHÔNG phải khóa CI)
-sudo ondo-rollback                  # liệt kê: 0 = đang chạy, 1 = bản trước, 2 = trước nữa...
-sudo ondo-rollback 1                # quay cả api và web về bản số 1, hỏi "Gõ yes" trước khi làm
+sudo ondo-rollback                  # liệt kê: 0 = bản thành công gần nhất, 1 = bản trước đó, 2 = trước nữa...
+sudo ondo-rollback 0                # deploy vừa HỎNG ở pha verify: dựng lại bản tốt gần nhất
+sudo ondo-rollback 1                # bản mới deploy THÀNH CÔNG nhưng có lỗi nghiệp vụ: quay về bản trước nó
 sudo ondo-rollback 1 --web-only     # chỉ đổi web về bản số 1, giữ API đang chạy
 ```
 
 | Cách quay lại | Ưu | Giới hạn |
 |---|---|---|
-| `sudo ondo-rollback N` | Bản bất kỳ trong lịch sử; không cần GitHub; có hỏi xác nhận | Image cũ phải **còn trên GHCR**: đừng xóa package version cũ |
+| `sudo ondo-rollback N` | Bản bất kỳ trong lịch sử (chỉ bản **thành công** mới được ghi); không cần GitHub; có hỏi xác nhận | Image cũ phải **còn trên GHCR**: đừng xóa package version cũ |
 | Nút **Re-run** một lượt CI cũ trên GitHub | Không cần SSH | Chỉ chạy lại được lượt trong **30 ngày**; chạy lại **cả** workflow; có thể kẹt sau người duyệt |
 | `git revert` rồi merge | Lịch sử Git sạch, bản mới qua đủ CI | Chậm nhất (build lại), không dùng khi đang cháy |
 

@@ -62,14 +62,15 @@ flowchart TD
 |---|---|---|
 | prepare, backup, pull | **Bản cũ vẫn chạy**, chưa đụng gì | Sửa nguyên nhân (ổ đầy, token GHCR hết hạn), chạy lại job |
 | migrate | Bản cũ vẫn chạy. Migration có thể đã chạy **một phần** | Đọc log migrate. Xem [[Bài 13 - Rollback, backup và khôi phục]] |
-| verify | Container đang chạy **bản mới bị lỗi** | `sudo ondo-rollback 1` ngay, rồi mới điều tra |
+| verify | Container đang chạy **bản mới bị lỗi** | `sudo ondo-rollback 0` ngay (dựng lại bản tốt gần nhất), rồi mới điều tra |
 | record | App mới chạy tốt nhưng chưa ghi lịch sử | Hiếm. Chạy lại job |
 
 ### Cần quay về bản trước
 
 ```bash
-sudo ondo-rollback          # liệt kê; số 1 = bản ngay trước bản đang chạy
-sudo ondo-rollback 1        # gõ yes khi được hỏi
+sudo ondo-rollback          # liệt kê; 0 = bản thành công gần nhất, 1 = bản trước đó
+sudo ondo-rollback 0        # deploy vừa hỏng ở verify; gõ yes khi được hỏi
+sudo ondo-rollback 1        # bản mới chạy được nhưng sai nghiệp vụ
 ```
 
 Rồi **revert** commit lỗi trên GitHub ([[Git tối thiểu cho khóa này#5. Hoàn tác một thay đổi đã merge: revert|cách làm]]) để lần merge sau không đưa lỗi trở lại.
