@@ -113,6 +113,13 @@ Cần **hai lượt chạy trên `main` nối nhau**:
 
 Tab Actions: **cả lượt chạy** thứ hai hiện **Pending** (kể cả `backend`), vì `concurrency` cấp workflow xếp các lượt trên `main` theo thứ tự ([[Bài 12 - CD tự động qua SSH|Bài 12]] hộp "Đang chờ duyệt…"). Lượt 1 deploy xong (bạn duyệt), lượt 2 mới bắt đầu. Không có hai deploy song song; `concurrency: deploy-production` là lớp chặn thứ hai ở cấp job. Trong lúc một deploy đang chạy, gõ trên VPS `sudo /usr/local/sbin/ondo-deploy-release ...`: `flock` từ chối với `Another deploy is running` (mã 75).
 
+> [!info] Lượt 2 deploy lại đúng commit vừa deploy: có sao không? Duyệt hay Reject?
+> Vô hại. Lượt 2 build lại **cùng commit** rồi đi đủ 7 pha: thêm một bản `pre-deploy-*.dump`, migrate báo không còn migration nào, `deploy-history.log` thêm một dòng cùng SHA. Thường image ra y hệt nên `ondo-rollback` gộp hai dòng làm một. Nếu digest khác (image có ghi thời điểm build) thì đó vẫn là cùng code, chỉ là `ondo-rollback` hiện hai dòng cùng SHA.
+>
+> Chọn một trong hai:
+> - **Duyệt** nếu bạn chưa thử `flock`: trong lúc lượt 2 đang deploy, gõ lệnh trên VPS như đoạn trên để thấy mã 75.
+> - **Reject** nếu đã thấy đủ: Review deployments → **Reject**. Job `deploy-production` của lượt 2 kết thúc không thành công, VPS không đổi gì. Đó là kết quả đúng, không phải lỗi.
+
 > [!todo] Tiêu chí hoàn thành
 > - [ ] Script đổi được sang một digest **khác** và trở lại.
 > - [ ] Merge vào `main` → image theo digest chạy trên VPS sau khi duyệt, không cần SSH tay.
