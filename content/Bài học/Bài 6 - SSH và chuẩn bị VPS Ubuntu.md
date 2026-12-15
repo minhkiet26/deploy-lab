@@ -10,6 +10,8 @@ nguon_kiem_tra: 2026-12-09
 > [!abstract] Mục tiêu bài
 > Đăng nhập VPS bằng [[SSH key]] và **kiểm tra đúng máy** qua fingerprint; tạo tài khoản `deploy`; tắt đăng nhập mật khẩu **mà không tự khóa mình ở ngoài**; cài Docker Engine từ kho chính thức; bật [[Firewall]] chỉ mở 22/80/443; đăng nhập GHCR bằng token **chỉ đọc** để sau này kéo image.
 > **Thời gian:** khoảng 90 phút (nếu đã có VPS) · **Cần:** [[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]], một VPS Ubuntu 24.04 x64 mới
+>
+> **Khi nào thuê VPS:** theo [[Lộ trình - Từ laptop đến VPS có CI-CD#Lịch học gợi ý (5–7 giờ mỗi tuần, 12 tuần)|lịch học]], đọc bài này ở tuần 3 nhưng chỉ thuê VPS và làm theo ở tuần 6, ngay trước Bài 11, để không trả tiền máy chưa dùng.
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Muốn xin chứng chỉ bằng HTTP-01 thì cổng nào phải mở?
@@ -19,7 +21,7 @@ nguon_kiem_tra: 2026-12-09
 > Trả lời ra giấy hoặc nói thành lời, rồi mới đọc tiếp.
 
 > [!warning] Mức kiểm chứng
-> Lệnh trong bài theo tài liệu chính thức Ubuntu, Docker, GitHub được dẫn link; **chưa chạy trên VPS thật** lúc soạn. Làm theo đúng thứ tự, **giữ phiên SSH cũ mở** ở mọi bước đụng tới SSH hay firewall.
+> Lệnh trong bài theo tài liệu chính thức Ubuntu, Docker, GitHub được dẫn link và đã soát kỹ, nhưng chưa chạy trên một VPS thật. Làm theo đúng thứ tự, **giữ phiên SSH cũ mở** ở mọi bước đụng tới SSH hay firewall.
 
 ## Vấn đề mở đầu
 
@@ -133,6 +135,42 @@ sudo systemctl enable --now docker nginx
 
 Trên VPS **không cần** cài .NET SDK hay Node: chúng nằm trong image hoặc chạy trên runner CI.
 
+### Cho user `deploy` dùng Docker
+
+Mọi bài sau chạy `docker compose` bằng user `deploy` **không có `sudo`**: token GHCR (Phần 7) nằm trong thư mục nhà của `deploy`, chạy bằng `sudo` thì Docker tìm token trong thư mục của root và `pull` báo `denied`. Vì vậy cho `deploy` vào nhóm `docker`:
+
+```bash
+sudo usermod -aG docker deploy
+exit                                   # thoát hẳn phiên SSH...
+```
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\ondo_vps" deploy@203.0.113.10    # ...rồi vào lại: nhóm mới chỉ có hiệu lực ở phiên mới
+```
+
+```bash
+id                                     # phải thấy ...,docker trong danh sách groups
+docker run --rm hello-world            # KHÔNG có sudo, phải chạy được
+```
+
+> [!danger] Nhóm `docker` gần như là quyền root
+> Như [[Bài 0 - Docker giải quyết vấn đề gì|Bài 0]] đã nói, ai gọi được Docker thì mount được cả ổ đĩa của VPS vào container. Từ giờ, **ai có shell của `deploy` = có quyền root**. Hệ quả:
+> - Khóa SSH của bạn (có passphrase) là khóa quản trị: giữ kỹ.
+> - Khóa SSH của CI ([[Bài 12 - CD tự động qua SSH|Bài 12]]) **bắt buộc** bị ép chạy đúng một lệnh (`command=` trong `authorized_keys`), không bao giờ được mở shell. Đây không phải "cho chặt hơn" mà là điều kiện để cách làm này an toàn.
+>
+> Xem [[sudo và user deploy]].
+
+### Bản vá bảo mật tự động
+
+Ubuntu cài sẵn `unattended-upgrades`: mỗi ngày tự cài bản vá bảo mật. Kiểm tra nó đang bật:
+
+```bash
+systemctl status unattended-upgrades --no-pager
+cat /etc/apt/apt.conf.d/20auto-upgrades      # hai dòng đều phải là "1"
+```
+
+Bản vá kernel chỉ có tác dụng **sau khi khởi động lại**, và mặc định máy **không** tự khởi động lại. Khi file `/var/run/reboot-required` xuất hiện, chọn giờ vắng khách rồi `sudo reboot`: container có `restart: unless-stopped` tự chạy lại, website ngừng khoảng 1–2 phút. Muốn tự động: đặt `Unattended-Upgrade::Automatic-Reboot "true";` và `Unattended-Upgrade::Automatic-Reboot-Time "04:00";` trong `/etc/apt/apt.conf.d/50unattended-upgrades` **[Chính thức]** ([Ubuntu: Automatic updates](https://ubuntu.com/server/docs/package-management#automatic-updates)).
+
 ## Phần 5. Firewall: thêm SSH **trước** khi bật
 
 ```bash
@@ -164,7 +202,19 @@ sudo install -d -m 700 -o deploy -g deploy /var/backups/ondo-shop
 timedatectl status
 ```
 
-Đồng hồ phải đồng bộ (`System clock synchronized: yes`): TLS, JWT và log đều dựa vào giờ.
+Đồng hồ phải đồng bộ (`System clock synchronized: yes`): TLS, cookie đăng nhập và log đều dựa vào giờ.
+
+### Chép file từ máy bạn lên VPS: `scp`
+
+Các bài sau cần đưa vài file cấu hình (`compose.yaml`, cấu hình Nginx, script) từ dự án mẫu lên VPS. `scp` có sẵn trong Windows 10/11, dùng cùng khóa SSH:
+
+```powershell
+# Máy cá nhân · PowerShell, ở thư mục ondo-shop-mau
+scp -i "$env:USERPROFILE\.ssh\ondo_vps" deploy/vps/compose.yaml deploy@203.0.113.10:/opt/ondo-shop/run/
+scp -i "$env:USERPROFILE\.ssh\ondo_vps" deploy/vps/nginx-ondo-shop.conf deploy@203.0.113.10:/tmp/
+```
+
+Cú pháp: `scp FILE_TREN_MAY USER@IP:THU_MUC_TREN_VPS`. User `deploy` chỉ ghi được vào thư mục của nó (như `/opt/ondo-shop/run`, `/tmp`); file cần nằm ở `/etc` hay `/usr/local/sbin` thì chép vào `/tmp` trước rồi `sudo install` trên VPS. Không bao giờ `scp` file `.env` của máy bạn lên VPS: `.env` trên VPS tạo riêng với mật khẩu riêng.
 
 ## Phần 7. VPS kéo image riêng tư từ GHCR
 
@@ -179,12 +229,14 @@ Trên VPS **không có source code**. Mọi phiên bản Ondo-Shop đến dướ
 2. Trên VPS, đăng nhập **bằng stdin** để token không nằm trong lịch sử shell:
 
 ```bash
-# VPS · tài khoản deploy
+# VPS · tài khoản deploy, KHÔNG dùng sudo
 read -rs GHCR_TOKEN                        # dán token, Enter (không hiện ra màn hình)
-printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u GITHUB_USERNAME --password-stdin
+printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u TEN_GITHUB_CUA_BAN --password-stdin
 unset GHCR_TOKEN
 chmod 600 ~/.docker/config.json
 ```
+
+`TEN_GITHUB_CUA_BAN` là **tên tài khoản GitHub** (ví dụ `nguyenvana`), không phải user Linux `deploy`. Hai tên này không liên quan: `deploy` là tài khoản trên VPS, còn `-u` cho GHCR biết token thuộc người dùng GitHub nào. Chạy **không** `sudo` để token được lưu ở `/home/deploy/.docker/config.json`, đúng chỗ các lệnh `docker compose` sau này của `deploy` sẽ đọc.
 
 Docker lưu token trong `~/.docker/config.json` dưới dạng base64, tức là **không được mã hóa**; quyền 600 là lớp bảo vệ chính. Lúc này chưa có image nào để kéo; bạn sẽ dùng thông tin đăng nhập này ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]].
 
@@ -207,7 +259,9 @@ Docker lưu token trong `~/.docker/config.json` dưới dạng base64, tức là
 - [Working with the Container registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry): đọc phần *Authenticating*.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm đoạn bạn đang đọc hoặc output lỗi thật (che IP và tên miền nếu muốn). Với SSH, dán output của `ssh -v` giúp chẩn đoán nhanh nhất.
+> - Tự kiểm tra: **luôn giữ một phiên SSH đang mở** khi sửa SSH hay UFW. Bị từ chối kết nối thì chạy `ssh -v deploy@IP` và đọc vài dòng cuối: nó cho biết khóa nào được thử và bị từ chối ở đâu. Mất hẳn SSH thì vào console cứu hộ của nhà cung cấp.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 
@@ -262,7 +316,7 @@ Docker lưu token trong `~/.docker/config.json` dưới dạng base64, tức là
 Làm Phần 2 → 6 trên VPS mới. Sau mỗi phần, chạy kiểm tra tương ứng và ghi kết quả vào sổ.
 
 > [!success]- Kết quả mong đợi
-> Phiên mới bằng `deploy` vào được với key; thử `ssh -o PubkeyAuthentication=no deploy@IP` bị từ chối. `sudo docker run --rm hello-world` thành công. `ufw status` chỉ có OpenSSH, 80, 443. `http://IP` hiện trang chào Nginx.
+> Phiên mới bằng `deploy` vào được với key; thử `ssh -o PubkeyAuthentication=no deploy@IP` bị từ chối với `Permission denied (publickey)`. `id` có nhóm `docker`; `docker run --rm hello-world` **không sudo** thành công. `ufw status` chỉ có OpenSSH, 80, 443. `http://IP` hiện trang chào Nginx.
 
 ### Bài tập 2: Diễn tập khóa ngoài (an toàn)
 Trên VPS lab, mở console web của nhà cung cấp và đăng nhập được bằng tài khoản ban đầu. Ghi lại đường vào console vào sổ vận hành. Đây là đường lui khi SSH hỏng.
@@ -273,7 +327,9 @@ Làm Phần 7. Chạy `docker logout ghcr.io` rồi đăng nhập lại để ch
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Đăng nhập được bằng `deploy` trong phiên mới; mật khẩu bị từ chối.
 > - [ ] Chỉ 22/80/443 mở từ ngoài.
+> - [ ] `deploy` chạy được `docker` không cần `sudo`, và bạn giải thích được vì sao điều đó bắt buộc khóa CI phải bị giới hạn.
 > - [ ] Docker và Nginx chạy, tự khởi động lại sau `sudo reboot`.
+> - [ ] Biết xem `/var/run/reboot-required` và khi nào khởi động lại.
 > - [ ] Biết đường vào console cứu hộ.
 
 ## Liên quan

@@ -9,7 +9,7 @@ nguon_kiem_tra: 2026-12-09
 
 > [!abstract] Mục tiêu bài
 > Đọc hiểu `compose.yaml` của Ondo-Shop từng khối; biết lệnh nào **tạo lại** container, lệnh nào chỉ **khởi động lại**; khởi động theo đúng thứ tự **DB sẵn sàng → migration → API**; phân biệt *running*, *healthy* và *ready*.
-> **Thời gian:** khoảng 70 phút · **Cần:** [[Bài 2 - Cổng, mạng, dữ liệu và bí mật|Bài 2]]
+> **Thời gian:** khoảng 70 phút · **Cần:** [[Bài 2 - Cổng, mạng, dữ liệu và bí mật|Bài 2]], dự án mẫu mở sẵn trong VS Code
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Trong Compose, API gọi PostgreSQL bằng địa chỉ nào? Vì sao không phải `localhost`?
@@ -49,18 +49,36 @@ Chạy API + DB bằng nhiều lệnh `docker run` thì tên mạng, mount, cổ
 
 Compose quản lý **một ứng dụng trên một máy**. Nó không biến hệ thống thành cụm nhiều VPS và không tự failover khi mất máy.
 
-## Phần 3. Đọc `compose.yaml` của Ondo-Shop
+## Phần 3. Đọc `compose.yaml` của dự án mẫu
+
+Mở `compose.yaml` ở gốc dự án mẫu. Nó nằm cạnh những file mà nó nhắc tới:
+
+```text
+ondo-shop-mau/
+├── compose.yaml          ← file đang đọc
+├── .env                  ← giá trị cho ${...} (bạn tạo từ .env.example)
+├── deploy/
+│   ├── Dockerfile        ← build image api (build.dockerfile)
+│   ├── init-db.sh        ← gắn vào db (volumes)
+│   └── lab-proxy.conf    ← gắn vào proxy (volumes)
+├── frontend/Dockerfile   ← build image web (build.context)
+└── System/...            ← source API, được Dockerfile chép vào image
+```
+
+Đường dẫn trong `compose.yaml` (như `./deploy/init-db.sh`) tính từ **thư mục chứa file compose**, nên luôn chạy lệnh `docker compose` ở gốc dự án.
+
+Dưới đây là các phần chính (bỏ bớt `seed`, `web`, `proxy`, `ollama` vì giống mẫu; xem đủ trong file):
 
 ```yaml
-name: ondo-shop
+name: ondo-lab
 
 x-api-env: &api-env
   ASPNETCORE_ENVIRONMENT: Production
-  ASPNETCORE_HTTP_PORTS: "8080"
-  Deployment__Release: ${RELEASE_ID:-manual-v1}
-  AllowedHosts: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS}
-  JwtOption__AccessTokenKey: ${JWT_KEY:?Set JWT_KEY}
-  # ... MailOption__*, Ollama__*, Groq__* tương tự
+  Deployment__Release: ${RELEASE_ID:-lab}
+  AllowedHosts: "localhost;127.0.0.1"
+  ReverseProxy__KnownProxy: 172.30.71.10
+  Ai__Enabled: ${AI_ENABLED:-false}
+  # ... Ollama__*, Groq__* tương tự
 
 x-logging: &logs
   driver: json-file
@@ -68,18 +86,18 @@ x-logging: &logs
 
 services:
   db:
-    image: pgvector/pgvector:pg17
+    image: postgres:17
     restart: unless-stopped
     environment:
       POSTGRES_DB: ondo_shop
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Chưa đặt POSTGRES_PASSWORD trong .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Chưa đặt APP_DB_PASSWORD trong .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./init-db.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     healthcheck:
-      test: [CMD-SHELL, "pg_isready -U postgres -d ondo_shop"]
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U postgres -d ondo_shop"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -87,14 +105,14 @@ services:
     logging: *logs
 
   api:
-    image: ${API_IMAGE:-ondo-shop-api:manual-v1}
-    build:
-      context: ${BUILD_CONTEXT:-../source}
-      dockerfile: deploy/Dockerfile
+    build: { context: ., dockerfile: deploy/Dockerfile }
+    image: ondo-shop-api:lab
     restart: unless-stopped
     environment:
       <<: *api-env
-      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+    volumes:
+      - dpkeys:/keys
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
       db: { condition: service_healthy }
@@ -102,51 +120,79 @@ services:
     logging: *logs
 
   migrate:
-    image: ${API_IMAGE:-ondo-shop-api:manual-v1}
+    image: ondo-shop-api:lab
     profiles: [tools]
     command: [--migrate]
-    restart: "no"
     environment:
       <<: *api-env
-      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=postgres;Password=${POSTGRES_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
     networks: [appnet]
+    logging: *logs
+
+  admin:
+    image: ondo-shop-api:lab
+    profiles: [tools]
+    command: [--bootstrap-admin]
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+      Bootstrap__AdminEmail: ${ADMIN_EMAIL:-}
+      Bootstrap__AdminPassword: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
 
 volumes:
   pgdata:
+  dpkeys:
+  ollama:
 
 networks:
   appnet:
+    ipam:
+      config:
+        - subnet: 172.30.71.0/24
 ```
 
 | Khối | Ý nghĩa |
 |---|---|
-| `name: ondo-shop` | Cố định tên project. Không có dòng này, tên lấy từ **tên thư mục**: chép sang thư mục khác sẽ tạo volume **mới** → DB trông như trống. Thứ tự ưu tiên: cờ `-p` > biến `COMPOSE_PROJECT_NAME` > `name:` > tên thư mục |
-| `x-api-env`, `&api-env`, `<<: *api-env` | Khối dùng chung (YAML anchor) để API và migrate có cùng cấu hình |
-| `${VAR:?message}` | Thiếu biến thì dừng, không chạy với cấu hình sai |
+| `name: ondo-lab` | Cố định tên project. Không có dòng này, tên lấy từ **tên thư mục**: chép sang thư mục khác sẽ tạo volume **mới** → DB trông như trống. Thứ tự ưu tiên: cờ `-p` > biến `COMPOSE_PROJECT_NAME` > `name:` > tên thư mục. Volume thật có tên `ondo-lab_pgdata` |
+| `x-api-env`, `&api-env`, `<<: *api-env` | **YAML anchor**: `&api-env` đặt tên cho một khối, `<<: *api-env` dán khối đó vào. Nhờ vậy `api`, `migrate`, `admin` có cùng cấu hình mà không chép lặp. Mỗi service vẫn tự ghi `ConnectionStrings__PostgresSql` riêng vì dùng tài khoản khác nhau |
+| `${VAR:?thông báo}` | Thiếu biến thì Compose dừng với thông báo đó, không chạy với cấu hình sai |
 | `db` không có `ports` | DB chỉ nằm trong mạng `appnet`, không ra ngoài host |
-| `healthcheck` + `depends_on: service_healthy` | API chỉ khởi động khi `pg_isready` thành công **[Chính thức]** ([Control startup order](https://docs.docker.com/compose/how-tos/startup-order/)) |
-| `migrate` cùng image, `command: [--migrate]` | Chạy chế độ migration rồi **thoát**, bằng tài khoản quản trị; API chạy bằng `ondo_app` quyền hẹp hơn |
-| `profiles: [tools]` | `migrate` **không** chạy khi `up` mặc định; phải gọi đích danh |
-| `restart: unless-stopped` | Engine tự chạy lại khi tiến trình chết hoặc máy reboot, trừ khi bạn chủ động stop **[Chính thức]** ([Restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/)) |
+| `healthcheck` + `depends_on: service_healthy` | Service phụ thuộc chỉ khởi động khi `pg_isready` thành công **[Chính thức]** ([Control startup order](https://docs.docker.com/compose/how-tos/startup-order/)). `-h 127.0.0.1` bắt hỏi qua mạng TCP: lần đầu tạo volume, PostgreSQL chạy tạm một server **chỉ nghe socket** để chạy `init-db.sh`; hỏi qua socket có thể báo "sẵn sàng" quá sớm |
+| `build` + `image` ở `api` | `docker compose build` build từ `deploy/Dockerfile` và đặt tên `ondo-shop-api:lab`. `migrate`, `admin`, `seed` dùng lại **đúng image đó** (không có `build`) |
+| `migrate` với `command: [--migrate]` | Cùng image với API, nhưng thêm tham số `--migrate`: chạy migration rồi **thoát**, bằng tài khoản quản trị `postgres`. API chạy bằng `ondo_app` quyền hẹp hơn |
+| `admin` với `--bootstrap-admin` | Tạo tài khoản admin đầu tiên từ `ADMIN_EMAIL`, `ADMIN_PASSWORD` rồi thoát ([[Bài 8 - Database, migration và seed\|Bài 8]]) |
+| `profiles: [tools]` | `migrate`, `admin`, `seed` **không** chạy khi `up`; phải gọi đích danh bằng `run`. Chúng cũng có `depends_on` nên `run` tự bật `db` nếu chưa chạy |
+| `volumes: dpkeys:/keys` | Khóa mã hóa cookie đăng nhập nằm ở volume, nên tạo lại `api` không làm mọi người bị đăng xuất |
+| `restart: unless-stopped` | Engine tự chạy lại khi tiến trình chết hoặc máy khởi động lại, trừ khi bạn chủ động stop **[Chính thức]** ([Restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/)) |
 | `logging` | Mỗi container tối đa 3 file × 10 MB log, tránh đầy ổ đĩa |
+| `subnet: 172.30.71.0/24` | Cố định dải IP của mạng, để `proxy` có IP cố định `172.30.71.10` mà API tin ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật\|Bài 7]]) |
 
-> [!info] `--migrate` là code của bạn
-> ASP.NET Core **không** tự có cờ `--migrate`. Đó là một nhánh trong `Program.cs` bạn tự viết: thấy cờ thì chạy `MigrateAsync()` rồi thoát ([[Bài 8 - Database, migration và seed|Bài 8]]).
+> [!info] `--migrate`, `--bootstrap-admin` là code của dự án
+> ASP.NET Core **không** tự có các cờ này. Đó là vài dòng trong `Program.cs`: thấy cờ thì làm việc tương ứng rồi thoát với mã `0` (thành công) hoặc khác `0` (lỗi) ([[Bài 8 - Database, migration và seed|Bài 8]]). Dự án của bạn cần một lệnh tương đương.
 
 ## Phần 4. Khởi động có chủ ý
 
-```bash
-docker compose config --quiet          # 1. cú pháp + đủ biến, không in bí mật
-docker compose build --pull api        # 2. build image, kéo base image mới nhất
-docker compose up -d --wait db         # 3. chạy DB, chờ tới khi healthy
-docker compose run --rm migrate        # 4. migration một lần; lỗi thì DỪNG
-docker compose up -d --no-deps api     # 5. tạo/cập nhật API
-docker compose ps                      # 6. xem trạng thái
+Thứ tự Lab 1 dùng, **Máy cá nhân · PowerShell** ở gốc dự án:
+
+```powershell
+docker compose config --quiet                # 1. cú pháp + đủ biến, không in bí mật
+docker compose build                         # 2. build image api và web
+docker compose up -d --wait db               # 3. chạy DB, chờ tới khi healthy
+docker compose run --rm migrate              # 4. migration một lần; mã thoát khác 0 thì DỪNG
+docker compose run --rm admin                # 5. admin đầu tiên (chỉ lần đầu); lỗi thì DỪNG
+docker compose up -d --wait api web proxy    # 6. bật app, chờ tới khi chạy
 ```
 
-- Bước 4 trả mã khác 0 → **không** đi tiếp bước 5.
-- `--no-deps` ở bước 5 là có chủ ý: DB đã chạy và kiểm tra ở bước 3. Không dùng cờ này để né một phụ thuộc chưa chạy.
-- `run --rm` tạo container tác vụ rồi xóa khi xong; khác `exec` (chạy trong container đang có).
+- Sau bước 4 và 5, gõ `$LASTEXITCODE` (Bash: `echo $?`). PowerShell **không** tự dừng khi một lệnh ngoài thất bại ([[Exit code và OOM]]).
+- `run --rm` tạo container tác vụ rồi xóa khi xong; khác `exec` (chạy thêm lệnh trong container đang có).
+- `--wait` chờ tới khi service `running` (và `healthy` nếu có healthcheck), lỗi thì trả mã khác 0.
+- Trên VPS (Bài 11) thứ tự giống hệt, chỉ khác bước 2: VPS **không build** mà `docker compose pull` image đã build sẵn từ GHCR.
 
 ## Phần 5. Running, healthy, ready: ba câu hỏi khác nhau
 
@@ -171,7 +217,7 @@ Mặc định container không bị giới hạn RAM. API ăn nhiều RAM có th
     cpus: 1.0
 ```
 
-Exit code **137** thường là SIGKILL, có thể do OOM; xem `docker inspect` trường `OOMKilled` trước khi kết luận. Không log connection string, token hay toàn bộ body request.
+Exit code **137** thường là SIGKILL, có thể do hết RAM (OOM); kiểm tra trước khi kết luận: `docker inspect -f "{{.State.ExitCode}} {{.State.OOMKilled}}" TEN_CONTAINER` (`true` = bị giết vì hết RAM). Xem [[Exit code và OOM]]. Không log connection string, token hay toàn bộ body request.
 
 ## Tóm tắt nhớ nhanh
 
@@ -185,15 +231,17 @@ Exit code **137** thường là SIGKILL, có thể do OOM; xem `docker inspect` 
 - [Control startup order](https://docs.docker.com/compose/how-tos/startup-order/) và [Compose file: services](https://docs.docker.com/reference/compose-file/services/) (tra khi gặp khóa lạ).
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm đoạn bạn đang đọc hoặc output lỗi thật. Đừng để một chỗ mơ hồ trôi sang bài sau.
+> - Tự kiểm tra: lập bảng ba cột "lệnh / tạo lại container? / mất dữ liệu?" cho `up -d`, `restart`, `down`, `down -v`, `run --rm`, rồi so với [[Bản đồ tra nhanh#2. Các lệnh Compose hay dùng|bảng lệnh Compose]].
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 
-> [!question] 1. Bạn sửa `JWT_KEY` trong `.env` rồi chạy `docker restart` container API. API dùng khóa nào?
-> - A. Khóa mới, vì restart đọc lại file `.env`
-> - B. Khóa cũ, vì biến gắn vào container lúc tạo
-> - C. Không khóa nào, vì biến bị xóa khi restart
-> - D. Khóa mới, nhưng chỉ cho token tạo sau đó
+> [!question] 1. Bạn đổi `AI_ENABLED=false` thành `true` trong `.env` rồi chạy `docker compose restart api`. API thấy giá trị nào?
+> - A. `true`, vì restart đọc lại file `.env`
+> - B. `false`, vì biến gắn vào container lúc tạo
+> - C. Không có giá trị, vì biến bị xóa khi restart
+> - D. `true`, nhưng chỉ cho request tạo sau đó
 >
 > > [!success]- Đáp án: B
 > > `restart` dùng lại đúng container với cấu hình cũ. Chạy `docker compose up -d api` để tạo lại với biến mới.
@@ -236,20 +284,28 @@ Exit code **137** thường là SIGKILL, có thể do OOM; xem `docker inspect` 
 
 ## Thực hành
 
-Phần thực hành chính của Chặng 1 là [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy]] (mở ở tab Thực hành sau khi đạt quiz). Bài tập nhỏ dưới đây làm trước để quen lệnh.
+Phần thực hành chính của Chặng 1 là [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy]]. Bài tập nhỏ dưới đây làm trước để quen lệnh.
 
 ### Bài tập 1: Restart hay recreate?
-Với một compose thử có service `web` dùng image `nginx:alpine` và `environment: { MSG: "v1" }`:
-1. `docker compose up -d`, rồi `docker compose exec web printenv MSG`.
-2. Đổi thành `"v2"`, chạy `docker compose restart web`, in lại.
-3. Chạy `docker compose up -d`, in lại.
+**Máy cá nhân · PowerShell**. Tạo thư mục thử `C:\lab\msg-test`, trong đó file `compose.yaml`:
 
-> [!success]- Kết quả mong đợi
-> Bước 2 vẫn in `v1`. Bước 3 in `v2` vì Compose thấy cấu hình đổi và tạo lại container.
+```yaml
+services:
+  web:
+    image: nginx:1.30-alpine
+    environment: { MSG: "v1" }
+```
+
+1. `docker compose up -d`, rồi `docker compose exec web printenv MSG`.
+2. Sửa `"v1"` thành `"v2"`, chạy `docker compose restart web`, in lại.
+3. Chạy `docker compose up -d`, in lại. Xong thì `docker compose down`.
+
+> [!success]- Kết quả mong đợi [Đã chạy]
+> Bước 2 vẫn in `v1`. Bước 3 in dòng `Container msg-test-web-1 Recreate` rồi `v2`: Compose thấy cấu hình đổi nên tạo lại container.
 
 > [!todo] Tiêu chí tự kiểm tra
-> - [ ] Giải thích được mỗi khối trong `compose.yaml` của Ondo-Shop.
-> - [ ] Thuộc thứ tự 6 lệnh khởi động và biết dừng ở bước nào khi lỗi.
+> - [ ] Giải thích được mỗi khối trong `compose.yaml` của dự án mẫu.
+> - [ ] Thuộc thứ tự 6 lệnh khởi động và biết kiểm `$LASTEXITCODE` ở bước nào.
 > - [ ] Phân biệt running, healthy, ready bằng ví dụ.
 
 ## Liên quan

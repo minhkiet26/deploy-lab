@@ -209,7 +209,9 @@ Gmail yêu cầu **mọi** người gửi có SPF **hoặc** DKIM và gửi qua 
 - [Health checks in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks): phần *Separate readiness and liveness probes*.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm đoạn `Program.cs` thật của bạn. Thứ tự middleware là chỗ dễ sai nhất.
+> - Tự kiểm tra: mở `Program.cs` của dự án mẫu, chỉ ra từng dòng mà bài nhắc tới và nói vì sao thứ tự của chúng quan trọng. Chạy lại phép thử Host lạ (400) và cookie sau proxy ở phần thực hành.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

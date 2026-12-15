@@ -260,7 +260,9 @@ RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựn
 - [systemd.timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html): đọc mục `OnCalendar=`, `Persistent=`.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm output thật của `pg_restore --list`, `journalctl -u ondo-backup.service` hoặc lỗi restore.
+> - Tự kiểm tra: `pg_restore --list` đọc được mục lục chưa chứng minh khôi phục được. Bằng chứng thật là `pg_restore` thoát `0` không cảnh báo và số dòng khớp. Backup không chạy thì `journalctl -u ondo-backup --since today`.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

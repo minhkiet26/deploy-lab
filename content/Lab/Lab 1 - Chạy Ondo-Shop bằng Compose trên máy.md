@@ -7,146 +7,205 @@ status: chưa học
 # Lab 1: Chạy Ondo-Shop bằng Compose trên máy
 
 > [!abstract] Bạn sẽ làm gì
-> Đóng gói backend Ondo-Shop thành image, chạy cùng PostgreSQL (pgvector) bằng **một lệnh Compose** trên Docker Desktop, gọi được API sản phẩm, và chứng minh dữ liệu **còn** sau khi tạo lại container nhưng **mất** sau `down -v`.
+> Chạy cả shop (PostgreSQL, API, frontend, proxy) trên Docker Desktop bằng dự án mẫu, tạo bảng bằng migration, tạo tài khoản admin đầu tiên, đăng nhập được, rồi chứng minh dữ liệu **còn** sau khi tạo lại container nhưng **mất** sau `down -v`.
 >
-> **Học sau:** [[Bài 3 - Docker Compose và vòng đời container|Bài 3]] · **Cần:** Docker Desktop, source `D:\Documents\VNZ\Ondo-Shop` · **Thời gian:** 1–2 buổi
-
-> [!warning] Mức kiểm chứng
-> Lab này **chưa được chạy** lúc soạn. Source Ondo-Shop lúc đọc (12/10/2026) còn dùng `EnsureCreated` + seed khi khởi động, nên ở Lab 1 API **tự tạo schema**. [[Bài 8 - Database, migration và seed|Bài 8]] sẽ thay bằng bước migration riêng. Kết quả khác bài thì giữ log lại để đối chiếu.
+> **Học sau:** [[Bài 3 - Docker Compose và vòng đời container|Bài 3]] · **Cần:** Docker Desktop, PowerShell 7, dự án mẫu ([[Trước khi bắt đầu]]) · **Thời gian:** 1–2 buổi
+>
+> **Mức kiểm chứng:** [Đã chạy] toàn bộ lab trên Docker Desktop 29 (Windows 11, 12/2026). Kết quả trong các ô "Kết quả mong đợi" là kết quả thật.
 
 ## Sơ đồ mục tiêu
 
 ```mermaid
 flowchart LR
-    PS["PowerShell trên máy"] -->|"curl 127.0.0.1:8080"| API["container api<br/>MySystem.API"]
-    API -->|"db:5432 · mạng ondo-lab_default"| DB["container db<br/>pgvector:pg17"]
+    B["Trình duyệt<br/>localhost:8000"] --> P["proxy (Nginx)<br/>đóng vai Nginx trên VPS"]
+    P -->|"/api, /health"| API["api :8080"]
+    P -->|"còn lại"| W["web :80<br/>file tĩnh"]
+    API -->|"db:5432<br/>user ondo_app"| DB["db<br/>postgres:17"]
     DB --> V[("volume pgdata")]
+    API --> K[("volume dpkeys<br/>khóa cookie")]
+    PS["PowerShell"] -.->|"curl.exe 127.0.0.1:8080"| API
 ```
 
-## Mốc 1: Image backend
+## Mốc 0: Lấy dự án và đọc cây thư mục
 
-1. Ở gốc Ondo-Shop, tạo `deploy/Dockerfile` và `.dockerignore` như [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core#Phần 6. Dockerfile cho Ondo-Shop|Bài 1, Phần 6]].
-2. Tạo `deploy/appsettings.production-template.json` không chứa bí mật:
+1. Tải [du-an-mau.zip](du-an-mau.zip), giải nén, ví dụ vào `C:\hoc\ondo-shop-mau`.
+2. **Máy cá nhân · PowerShell**: `cd C:\hoc\ondo-shop-mau`. Từ đây tới hết lab, mọi lệnh chạy ở thư mục này.
+3. Mở thư mục bằng VS Code (`code .`) và đọc `README.md`, phần "Cây thư mục". Ba file quan trọng nhất của lab: `compose.yaml`, `.env.example`, `deploy/Dockerfile`.
 
-```json
-{
-  "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning" } },
-  "AllowedHosts": "*"
-}
-```
+> [!info]- Dùng dự án riêng?
+> Bạn cần: một Dockerfile build ra image chạy được, một `compose.yaml` có database và app, app đọc chuỗi kết nối từ biến môi trường, và một lệnh migration chạy riêng. Đọc `compose.yaml` của dự án mẫu như một bản mẫu và đổi phần `api`. Các mốc dưới đây vẫn áp dụng; chỉ tên lệnh và đường dẫn khác.
 
-3. **Máy cá nhân · PowerShell**, ở gốc Ondo-Shop:
+## Mốc 1: Tạo file `.env`
 
 ```powershell
-docker build -f deploy/Dockerfile -t ondo-shop-api:lab1 .
+Copy-Item .env.example .env
+code .env
 ```
 
-> [!success]- Xong mốc 1 khi
-> `docker image ls ondo-shop-api` có tag `lab1`, và `docker run --rm --entrypoint ls ondo-shop-api:lab1 /app` **không** có `appsettings.Development.json`.
-
-## Mốc 2: Thư mục chạy riêng, ngoài source
-
-Tạo `C:\lab\ondo-run\` (ngoài vault và ngoài repo). Trong đó:
-
-**`.env`** (chỉ dùng cho lab, không commit):
-
-```text
-POSTGRES_PASSWORD=lab_only_pg_2026
-JWT_KEY=lab_only_jwt_key_at_least_64_chars_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-```
-
-**`compose.yaml`**:
-
-```yaml
-name: ondo-lab
-
-services:
-  db:
-    image: pgvector/pgvector:pg17
-    environment:
-      POSTGRES_DB: ondo_shop
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: [CMD-SHELL, "pg_isready -U postgres -d ondo_shop"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
-
-  api:
-    image: ondo-shop-api:lab1
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_HTTP_PORTS: "8080"
-      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=postgres;Password=${POSTGRES_PASSWORD}
-      JwtOption__AccessTokenKey: ${JWT_KEY:?Set JWT_KEY}
-      JwtOption__Issuer: ondo-shop
-      JwtOption__Audience: ondo-shop-web
-    ports: ["127.0.0.1:8080:8080"]
-    depends_on:
-      db: { condition: service_healthy }
-
-volumes:
-  pgdata:
-```
-
-> [!info] Vì sao lab dùng `postgres` cho API và môi trường Development?
-> Để Lab 1 chỉ tập trung vào Compose. Đây là **lối tắt của lab**, không dùng cho VPS: [[Bài 8 - Database, migration và seed|Bài 8]] tách tài khoản `ondo_app` quyền hẹp và chạy Production. Nếu API đòi thêm cấu hình lúc khởi động (`MailOption__*`...), đọc log lỗi và thêm biến giả tương ứng vào `environment`.
-
-## Mốc 3: Chạy và kiểm tra
+Đặt ba giá trị. Mật khẩu chỉ dùng **chữ thường và số** để tránh lỗi ký tự đặc biệt. Tạo ngẫu nhiên bằng lệnh này (chạy ba lần, mỗi lần một giá trị):
 
 ```powershell
-cd C:\lab\ondo-run
-docker compose config --quiet
+-join ((48..57)+(97..122) | Get-Random -Count 32 | % {[char]$_})
+```
+
+| Biến | Dùng cho | Lưu ý |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Tài khoản quản trị `postgres`, dùng khi migrate | Chỉ có tác dụng **lần đầu** tạo volume |
+| `APP_DB_PASSWORD` | Tài khoản `ondo_app` mà API dùng | Khác `POSTGRES_PASSWORD`. Cũng chỉ có tác dụng lần đầu |
+| `ADMIN_PASSWORD` | Mật khẩu admin của website | Tối thiểu 16 ký tự. Xóa sau Mốc 3 |
+
+`ADMIN_EMAIL` để `admin@example.com` hoặc email bất kỳ (không cần có thật: shop không gửi mail).
+
+> [!warning] `.env` không bao giờ vào Git
+> File `.gitignore` của dự án đã có dòng `.env`. Kiểm tra: `Get-Content .gitignore`.
+
+## Mốc 2: Build và bật database
+
+```powershell
+docker compose build                 # lần đầu 3–6 phút: tải image .NET SDK, Node
 docker compose up -d --wait db
-docker compose up -d api
 docker compose ps
-docker compose logs --tail=80 api
-curl.exe -i "http://127.0.0.1:8080/api/v1/product?Paginator.PageSize=1"
+docker compose logs db --tail 20
 ```
 
-> [!success]- Xong mốc 3 khi
-> `db` ở trạng thái `healthy`, `api` `Up`. `curl` trả `HTTP/1.1 200` và JSON có `"success":true` cùng `data.items` (có thể là sản phẩm demo do seeder tạo, hoặc mảng rỗng).
+> [!success]- Kết quả mong đợi [Đã chạy]
+> `docker compose ps` có `db` với trạng thái `Up ... (healthy)`. Log `db` có dòng `init-db.sh: role ondo_app created.`: script `deploy/init-db.sh` đã tạo tài khoản cho API.
 
-> [!tip]- Nếu API thoát ngay
-> `docker compose logs api` thường nói rõ: thiếu biến cấu hình, sai tên connection string (phải là `PostgresSql`), hoặc không kết nối được `db`. Sửa `.env`/`compose.yaml` rồi `docker compose up -d api` (không phải `restart`).
+> [!failure]- Nếu log `db` có `$'\r': command not found` hoặc `pipefail\r`
+> File `init-db.sh` bị đổi xuống dòng kiểu Windows (CRLF), thường do mở và lưu lại bằng một trình soạn thảo đặt sẵn CRLF. Script chỉ chạy **khi volume trống**, nên sửa file thôi chưa đủ:
+> 1. Trong VS Code, mở `deploy/init-db.sh`, bấm chữ `CRLF` ở góc phải dưới, chọn `LF`, lưu.
+> 2. `docker compose down -v` (lab, chưa có dữ liệu gì) rồi làm lại Mốc 2.
+>
+> Repo đã có `.gitattributes` ép LF cho `*.sh`, nên clone bằng Git sẽ không gặp lỗi này.
 
-## Mốc 4: Chứng minh vòng đời dữ liệu
+## Mốc 3: Migration, admin, dữ liệu mẫu
 
-**Ghi dự đoán trước mỗi bước**, rồi chạy:
+Ba lệnh, **mỗi lệnh một lần**, kiểm tra mã thoát trước khi sang lệnh sau.
 
 ```powershell
-docker compose exec db psql -U postgres -d ondo_shop -c 'SELECT count(*) FROM "Products";'
-docker compose down
-docker compose up -d --wait db; docker compose up -d api
-docker compose exec db psql -U postgres -d ondo_shop -c 'SELECT count(*) FROM "Products";'
-docker volume ls --filter name=ondo-lab
+docker compose run --rm migrate
+$LASTEXITCODE
 ```
 
-Sau đó thử đổi `POSTGRES_PASSWORD` trong `.env`, `docker compose up -d`, xem log API. Giải thích lỗi bằng [[Bài 2 - Cổng, mạng, dữ liệu và bí mật#Lần khởi tạo đầu tiên của PostgreSQL|Bài 2]]. Trả `.env` về giá trị cũ, `up -d` lại.
+> [!success]- Kết quả mong đợi [Đã chạy]
+> Dòng cuối `Database migrations completed.`, `$LASTEXITCODE` in `0`.
+>
+> Phía trên có **một** dòng `fail: ... Failed executing DbCommand ... "__EFMigrationsHistory"`. Đây là **bình thường** ở lần đầu: EF thử đọc bảng lịch sử migration trước khi tạo nó. Bằng chứng thật là dòng cuối và mã thoát `0`.
 
-Cuối cùng, **chỉ khi đã chắc đây là dữ liệu lab**: `docker compose down -v`, rồi `up` lại và đếm `Products`.
+```powershell
+docker compose run --rm admin
+$LASTEXITCODE
+```
 
-> [!success]- Kết quả mong đợi
-> Số sản phẩm giữ nguyên sau `down`/`up`. Đổi mật khẩu trong `.env` làm API báo `password authentication failed`. Sau `down -v`, database khởi tạo lại từ đầu.
+> [!success]- Kết quả mong đợi [Đã chạy]
+> `Admin admin@example.com created. Now remove ADMIN_PASSWORD from .env.` và mã thoát `0`. Chạy lại lần nữa: `An admin already exists. Nothing to do.`, vẫn `0` (lệnh này **idempotent**: chạy nhiều lần không sao).
 
-## Mốc 5: Ghi chép
+> [!failure]- Mã thoát 2 hoặc 3
+> `2`: dòng `Bootstrap admin refused: ...` cho biết thiếu `ADMIN_EMAIL` hoặc `ADMIN_PASSWORD` ngắn hơn 16 ký tự. `3`: `User ... already exists and is not an admin`: email đó đã có nhưng không phải admin.
 
-Tạo `C:\lab\ondo-run\GHI-CHEP.md` trả lời:
-1. Image `lab1` nặng bao nhiêu? Chứa những thư mục nào trong `/app`?
+Mở `.env`, **xóa giá trị** của `ADMIN_PASSWORD` (giữ `ADMIN_PASSWORD=`). Mật khẩu đã được băm và lưu trong database; để nó nằm trong file chỉ thêm rủi ro.
+
+```powershell
+docker compose run --rm seed       # tùy chọn: 6 sản phẩm mẫu để có cái mà xem
+$LASTEXITCODE
+```
+
+## Mốc 4: Bật API, web, proxy và kiểm tra
+
+```powershell
+docker compose up -d --wait api web proxy
+docker compose ps
+curl.exe -s http://127.0.0.1:8080/health/live
+curl.exe -s http://127.0.0.1:8080/health/ready
+curl.exe -s "http://localhost:8000/api/v1/product?pageSize=2"
+docker compose logs api --tail 5
+```
+
+> [!success]- Kết quả mong đợi [Đã chạy]
+> - `ps`: `db` healthy; `api`, `web`, `proxy` đều `Up`.
+> - `live`: `{"status":"live"}`. `ready`: `{"status":"ready"}`.
+> - Danh sách sản phẩm: `{"success":true,"data":{"items":[...],"page":1,"pageSize":2,"total":6}}`.
+> - Log API mỗi request một dòng, dạng `rid=... GET /health/ready -> 200 in 3 ms from 172.30.71.1 (http)`.
+
+Mở **http://localhost:8000** trong trình duyệt. Bấm **Đăng nhập**, dùng `ADMIN_EMAIL` và mật khẩu bạn đã đặt. Thêm một sản phẩm. Ảnh phải là link `https://...` (ví dụ ảnh bất kỳ trên Internet) hoặc để trống.
+
+> [!info] Vì sao đăng nhập được trên `http://localhost` mà sau này trên `http://IP_VPS` thì không
+> Cookie đăng nhập có cờ `Secure`: chỉ được gửi qua HTTPS. Chrome, Edge và Firefox **coi `localhost` là an toàn** nên vẫn gửi. Trên `http://203.0.113.10` thì không. Đây chính là lỗi "thêm HTTPS xong mới đăng nhập được" ở [[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]].
+
+| Địa chỉ | Là gì |
+|---|---|
+| http://localhost:8000 | Trang đầy đủ qua proxy |
+| http://127.0.0.1:8080 | API trực tiếp, để `curl.exe` kiểm tra |
+| http://127.0.0.1:8081 | Chỉ file tĩnh: trang hiện ra nhưng **không tải được sản phẩm** (khác origin với API). Đúng như thiết kế |
+
+## Mốc 5: Restart khác tạo lại thế nào
+
+**Ghi dự đoán trước mỗi lệnh**: ID container có đổi không?
+
+```powershell
+docker compose ps -q api                 # ID hiện tại
+docker compose restart api
+docker compose ps -q api                 # sau restart
+docker compose up -d --force-recreate --wait api
+docker compose ps -q api                 # sau khi tạo lại
+```
+
+> [!success]- Kết quả mong đợi [Đã chạy]
+> `restart` giữ **nguyên ID** (`abe10d64cd0b` → `abe10d64cd0b`): cùng container, chỉ tắt rồi bật. `--force-recreate` cho **ID mới** (`825408ee7d2e`): container cũ bị xóa, container mới tạo từ image và cấu hình hiện tại. Đó là lý do đổi `.env` phải dùng `up -d`, không phải `restart`.
+>
+> Đăng nhập trên trình duyệt **vẫn còn** sau khi tạo lại `api`: khóa mã hóa cookie nằm trong volume `dpkeys`, không nằm trong container.
+
+## Mốc 6: Vòng đời dữ liệu
+
+```powershell
+docker compose exec db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM "Products";'
+docker compose down
+docker volume ls --filter name=ondo-lab
+docker compose up -d --wait db api web proxy
+docker compose exec db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM "Products";'
+```
+
+> [!success]- Kết quả mong đợi [Đã chạy]
+> Số sản phẩm như nhau trước và sau `down`/`up` (6, hoặc 7 nếu bạn đã thêm một cái). `docker volume ls` vẫn thấy `ondo-lab_pgdata` và `ondo-lab_dpkeys` sau `down`.
+
+> [!warning] Trên Windows PowerShell 5.1, lệnh `psql` ở trên báo lỗi
+> Bản 5.1 làm mất dấu `"` quanh `"Products"` khi truyền cho `docker`. Dùng PowerShell 7 ([[Trước khi bắt đầu#4. Cài đặt|cài đặt]]). [Đã chạy] cả hai bản: 7 in `6`, 5.1 báo `relation "products" does not exist`.
+
+**Đổi mật khẩu trong `.env` thì sao?** Ghi dự đoán, rồi:
+1. Sao lưu: `Copy-Item .env .env.bak`.
+2. Sửa `APP_DB_PASSWORD` trong `.env` thành giá trị khác.
+3. `docker compose up -d api`, đợi 5 giây, `curl.exe -s -i http://127.0.0.1:8080/health/ready`, rồi `docker compose logs api --tail 10`.
+4. Trả lại: `Copy-Item .env.bak .env -Force; Remove-Item .env.bak; docker compose up -d --wait api`.
+
+> [!success]- Kết quả mong đợi [Đã chạy]
+> API vẫn `Up` và `/health/live` vẫn 200, nhưng `/health/ready` trả **503**, log có `28P01: password authentication failed for user "ondo_app"`. Mật khẩu trong database được đặt **một lần** lúc tạo volume; sửa `.env` không đổi được nó. Cách đổi đúng: [[Xoay vòng bí mật và nâng cấp]].
+
+Cuối cùng, **chỉ vì đây là dữ liệu lab**:
+
+```powershell
+docker compose down -v
+docker volume ls --filter name=ondo-lab      # không còn gì
+```
+
+Muốn chạy lại thì làm lại từ Mốc 2 (nhớ đặt lại `ADMIN_PASSWORD`).
+
+## Mốc 7: Ghi chép
+
+Tạo một file ghi chép của riêng bạn (ngoài thư mục dự án), trả lời:
+1. `docker image ls ondo-shop-api` nặng bao nhiêu? Image .NET SDK dùng ở giai đoạn build nặng hơn 800 MB: vì sao image cuối nhẹ hơn nhiều? ([Đã chạy]: khoảng 350 MB)
 2. Lệnh nào tạo lại container API, lệnh nào chỉ khởi động lại?
-3. Dữ liệu PostgreSQL nằm ở đâu trên máy? Lệnh nào xóa nó?
+3. Dữ liệu PostgreSQL nằm ở đâu? Lệnh nào xóa nó?
+4. Vì sao API dùng tài khoản `ondo_app` còn `migrate` dùng `postgres`?
 
 > [!todo] Tiêu chí hoàn thành
-> - [ ] Một người khác có Docker Desktop chạy được bằng `docker compose up` với `.env` mẫu.
-> - [ ] API trả `200` cho `/api/v1/product`.
-> - [ ] DB **không** có `ports:`; API chỉ bind `127.0.0.1`.
-> - [ ] Không có mật khẩu nào trong Git hay trong image.
-> - [ ] Dự đoán đúng kết quả Mốc 4 trước khi chạy.
+> - [ ] `migrate`, `admin` (và `seed` nếu chạy) đều thoát `0`.
+> - [ ] `/health/ready` trả `{"status":"ready"}`; `/api/v1/product` trả `"success":true`.
+> - [ ] Đăng nhập admin ở `http://localhost:8000` và thêm được một sản phẩm.
+> - [ ] `db` **không** có `ports:`; `api` chỉ bind `127.0.0.1`.
+> - [ ] Không có mật khẩu nào trong Git hay trong image; `ADMIN_PASSWORD` đã xóa khỏi `.env`.
+> - [ ] Dự đoán đúng kết quả Mốc 5 và Mốc 6 trước khi chạy.
 
 ## Liên quan
 - Bài học: [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core]] · [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]] · [[Bài 3 - Docker Compose và vòng đời container]]
+- Tra cứu: [[Bản đồ tra nhanh]] · [[Exit code và OOM]] · [[PostgreSQL role và quyền]]
 - Tiếp theo: [[Bài 4 - Từ Render đến VPS]]
-- [[00 - Mục lục]]

@@ -143,7 +143,9 @@ Như vậy trong khoảng giữa, rollback về bản trước vẫn an toàn v�
 - [EF Core: Applying migrations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying): so sánh SQL script, bundle và runtime migrate.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm output thật của `dotnet ef` hoặc nội dung `migration-review.sql`.
+> - Tự kiểm tra: chạy `docker compose run --rm migrate` hai lần liền và giải thích vì sao lần hai không làm gì. Đọc file `migration-review.sql` sinh ra và đếm số lệnh `CREATE TABLE`.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

@@ -123,7 +123,9 @@ Ondo-Shop một VPS, một container API dùng **Recreate**: vài giây gián đ
 - [Martin Fowler: Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html): bài gốc, đọc phần *Practices of Continuous Integration*.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay. Thử kể lại "vì sao Git không bắt được lỗi `GetAll`" bằng lời của bạn và nhờ Claude chỉ chỗ còn hổng.
+> - Tự kiểm tra: kể lại "vì sao Git không bắt được lỗi `GetAll`" bằng lời của bạn trong ba câu, rồi so với phần giải thích.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

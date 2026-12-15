@@ -9,11 +9,13 @@ nguon_kiem_tra: 2026-12-09
 
 > [!abstract] Mục tiêu bài
 > Hiểu **vì sao** có Docker trước khi gõ lệnh: phân biệt [[Image]], [[Container]], [[Dockerfile]], [[Volume]]; biết Docker chạy ở đâu trên Windows và trên VPS; sửa vài cách hiểu sai phổ biến mà người mới hay mang theo.
-> **Thời gian:** khoảng 50 phút · **Cần:** Docker Desktop (cho phần thực hành)
+> **Thời gian:** khoảng 50 phút · **Cần:** Docker Desktop (cho phần thực hành, cài theo [[Trước khi bắt đầu]])
+>
+> Gặp từ lạ (kernel, metadata, runtime...)? Tra [[Từ điển cho người mới]].
 
 ## Vấn đề mở đầu
 
-Bạn vào một dự án mới. README dài 10 trang: cài .NET SDK đúng bản, cài PostgreSQL 17 kèm extension pgvector, tạo user, chạy script... Mất nửa ngày, build vẫn lỗi vì máy bạn có PostgreSQL 15 cho dự án khác. Gỡ đi thì dự án kia hỏng.
+Bạn vào một dự án mới. README dài 10 trang: cài .NET SDK đúng bản, cài PostgreSQL 17, tạo user, chạy script... Mất nửa ngày, build vẫn lỗi vì máy bạn có PostgreSQL 15 cho dự án khác. Gỡ đi thì dự án kia hỏng.
 
 Lên server còn tệ hơn: thư mục `publish` của .NET ném lên một server trắng sẽ báo "chưa cài .NET Runtime". Code Node đòi Node, code Python đòi Python.
 
@@ -84,7 +86,7 @@ Hình ảnh "bể cá" dễ nhớ, nhưng khi có dữ liệu thật thì vài c
 
 | Cách hiểu dễ hình thành | Cách hiểu đúng khi triển khai |
 |---|---|
-| Image là một hệ điều hành Linux thu nhỏ | Image chứa các lớp filesystem và metadata. Container Linux **dùng chung kernel** của máy host, không boot kernel riêng như máy ảo **[Chính thức]** |
+| Image là một hệ điều hành Linux thu nhỏ | Image chứa các lớp file và metadata (thông tin đi kèm: lệnh khởi động, cổng, nhãn). Container Linux **dùng chung kernel** (phần lõi của hệ điều hành) với máy host, không khởi động kernel riêng như máy ảo **[Chính thức]** |
 | Container cách ly hoàn toàn | Có cách ly, nhưng vẫn chia CPU, RAM, kernel. Mount nhầm hay quyền đặc biệt vẫn ảnh hưởng host |
 | Chạy được ở máy này là chạy 100% ở mọi máy | Còn phụ thuộc kiến trúc CPU (`amd64`/`arm64`), cấu hình, secrets, mạng. Docker **giảm** khác biệt, không xóa hết |
 | Dữ liệu trong container mất mỗi lần restart | Lớp ghi của container **còn** khi stop/start/restart **cùng container**. Nó chỉ mất khi container **bị xóa** **[Chính thức]** ([Docker storage](https://docs.docker.com/engine/storage/)) |
@@ -135,7 +137,9 @@ VPS:     SSH shell  → Docker CLI → Docker Engine trên Ubuntu           → 
 - [Docker overview](https://docs.docker.com/get-started/docker-overview/): 15 phút, đọc phần *Docker architecture* và *Docker objects*.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm đoạn bạn đang đọc hoặc output lỗi thật. Đừng để một chỗ mơ hồ trôi sang bài sau.
+> - Tự kiểm tra: nói to "image là thứ được chép đi, container là thứ đang chạy" rồi giải thích bằng ví dụ của bạn. Làm lại Bài tập 2 và ghi ID container trước và sau mỗi lệnh.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 
@@ -208,15 +212,18 @@ docker run --rm hello-world
 > `docker version` có cả **Client** và **Server**. `hello-world` in dòng "Hello from Docker!" rồi container tự xóa nhờ `--rm`.
 
 ### Bài tập 2: Thí nghiệm vòng đời container
-Chỉ làm trên container thử, không dính dữ liệu thật:
+Chỉ làm trên container thử, không dính dữ liệu thật. Lệnh `docker ps -a --filter name=life-proof` liệt kê cả container đã dừng; cột **CONTAINER ID** là "số căn cước" của container, cùng tên chưa chắc cùng container.
 
 ```powershell
 docker run -d --name life-proof alpine:3.22 sleep 3600
+docker ps -a --filter name=life-proof --format "{{.ID}} {{.Status}}"     # ghi lại ID
 docker exec life-proof sh -c 'echo retained > /tmp/proof'
 docker restart life-proof
+docker ps -a --filter name=life-proof --format "{{.ID}} {{.Status}}"     # ID có đổi không?
 docker exec life-proof cat /tmp/proof
 docker rm -f life-proof
 docker run -d --name life-proof alpine:3.22 sleep 3600
+docker ps -a --filter name=life-proof --format "{{.ID}} {{.Status}}"     # còn ID cũ không?
 docker exec life-proof cat /tmp/proof
 docker rm -f life-proof
 ```
@@ -224,7 +231,7 @@ docker rm -f life-proof
 **Trước khi chạy, ghi dự đoán** cho lệnh `cat` thứ nhất và thứ hai.
 
 > [!success]- Kết quả mong đợi
-> Lần `cat` đầu in `retained` (restart giữ lớp ghi). Lần sau báo không có file, vì container mới tạo từ image sạch.
+> [Đã chạy] Sau `restart`, **ID giữ nguyên** và `cat` in `retained`: cùng một container, lớp ghi còn. Sau `rm -f` rồi `run` lại cùng tên, **ID mới** và `cat` báo `can't open '/tmp/proof': No such file or directory`: container mới tạo từ image sạch. Cùng tên `life-proof` nhưng là hai container khác nhau.
 
 ### Bài tập 3: Một image, hai container
 Trước mỗi lệnh `cat`, **ghi dự đoán**:

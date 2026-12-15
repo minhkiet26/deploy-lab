@@ -179,7 +179,9 @@ Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều n
 - [Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm log job deploy và output của wrapper trên VPS (`journalctl -t sshd` nếu kết nối bị từ chối).
+> - Tự kiểm tra: job deploy đỏ thì tìm dòng `DEPLOY FAILED in phase: ...` trong log. Kết nối SSH bị từ chối thì trên VPS chạy `sudo journalctl -u ssh --since "10 min ago"`.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

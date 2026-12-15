@@ -20,16 +20,16 @@ nguon_kiem_tra: 2026-12-09
 
 ## Vấn đề mở đầu
 
-Bạn mua tên miền, sửa bản ghi ở trang bán tên miền, đợi cả ngày vẫn không thấy đổi. Sửa xong thì trình duyệt báo "Not secure". Thêm HTTPS xong thì đăng nhập lỗi vì cookie. Thêm `AllowAnyOrigin()` vẫn không hết lỗi đỏ trong console.
+Bạn mua tên miền, sửa bản ghi ở trang bán tên miền, đợi cả ngày vẫn không thấy đổi. Sửa xong thì trình duyệt báo "Not secure". Thử đăng nhập trên `http://IP_VPS`: bấm đăng nhập, báo thành công, nhưng tải lại trang thì vẫn chưa đăng nhập. Thêm `AllowAnyOrigin()` vẫn không hết lỗi đỏ trong console.
 
-Mỗi lỗi thuộc **một lớp khác nhau**. Bài này giúp bạn biết đang đứng ở lớp nào.
+Mỗi lỗi thuộc **một lớp khác nhau**. Bài này giúp bạn biết đang đứng ở lớp nào, và Phần 6 giải thích trọn vẹn chuyện đăng nhập.
 
 ---
 
 ## Phần 1. Tên miền, URL và DNS
 
 - **Tên miền:** `example.com`. **Tên miền phụ:** `shop.example.com`.
-- **URL:** địa chỉ đầy đủ `https://shop.example.com/api/v1/product?Paginator.PageSize=10`, gồm cả giao thức, đường dẫn, tham số.
+- **URL:** địa chỉ đầy đủ `https://shop.example.com/api/v1/product?pageSize=10`, gồm cả giao thức, đường dẫn, tham số.
 - Mua tên miền **không** kèm VPS; thuê VPS **không** kèm tên miền. DNS nối hai thứ lại.
 
 | Vai trò | Làm gì |
@@ -57,7 +57,7 @@ Registrar và nhà cung cấp DNS có thể là hai công ty khác nhau. Nếu n
 ## Phần 2. Đọc một request và mã trạng thái
 
 ```http
-GET /api/v1/product?Paginator.PageSize=10 HTTP/1.1
+GET /api/v1/product?pageSize=10 HTTP/1.1
 Host: shop.example.com
 Accept: application/json
 ```
@@ -88,15 +88,17 @@ HTTPS là HTTP chạy trên **TLS**: mã hóa đường truyền, phát hiện s
 
 ## Phần 4. Reverse proxy: Nginx đứng trước Kestrel
 
-**Reverse proxy** nhận request thay app phía sau rồi chuyển tiếp **[Chính thức]** ([Nginx beginner's guide](https://nginx.org/en/docs/beginners_guide.html)). Với Ondo-Shop, Nginx làm hai việc:
+**Reverse proxy** nhận request thay app phía sau rồi chuyển tiếp **[Chính thức]** ([Nginx beginner's guide](https://nginx.org/en/docs/beginners_guide.html)). Với Ondo-Shop, [[Nginx]] cài trên VPS chia request theo đường dẫn:
 
-1. Trả các file tĩnh React (`index.html`, `assets/*.js`).
-2. Chuyển `/api/...` và `/hubs/...` tới Kestrel ở `127.0.0.1:8080`.
+1. `/api/...` và `/health/...` → API (Kestrel) ở `127.0.0.1:8080`.
+2. Mọi đường dẫn khác → container `web` ở `127.0.0.1:8081`. Trong container đó có **một Nginx khác** chỉ làm một việc: trả file tĩnh của frontend (`index.html`, `assets/*.js`). Hai Nginx này khác nhau thế nào: xem [[Nginx]].
+
+Lab 1 đã chạy đúng mô hình này trên máy bạn: service `proxy` (cổng 8000) đóng vai Nginx trên VPS.
 
 | Thành phần | Trách nhiệm |
 |---|---|
 | DNS | Tên → IP |
-| Nginx | Nhận HTTPS, kết thúc TLS, chọn website theo `server_name`, trả file hoặc chuyển tiếp |
+| Nginx trên VPS | Nhận HTTPS, kết thúc TLS (gỡ lớp mã hóa), chọn website theo `server_name`, chuyển tiếp theo đường dẫn |
 | Kestrel | Đưa request vào pipeline ASP.NET Core |
 | Controller → Service | Logic nghiệp vụ như bạn đã viết |
 
@@ -117,21 +119,52 @@ CORS là cách server **cho phép trình duyệt** đọc phản hồi khác ori
 > [!warning] `AllowAnyOrigin()` không phải thuốc chữa mọi lỗi đỏ
 > Nó không biến HTTP thành HTTPS (lỗi *mixed content*), không sửa một backend đang trả 502. Luôn nhìn **URL, status, response** của request lỗi trước.
 
+## Phần 6. Vì sao đăng nhập chỉ chạy sau khi có HTTPS
+
+Dự án mẫu (giống Ondo-Shop) giữ phiên đăng nhập bằng **cookie** tên `ondo_auth`: API trả header `Set-Cookie` khi đăng nhập đúng, trình duyệt lưu lại và tự gửi kèm mọi request sau. Cookie này có ba cờ:
+
+| Cờ | Nghĩa | Vì sao bật |
+|---|---|---|
+| `HttpOnly` | JavaScript không đọc được cookie | Một đoạn script độc chèn vào trang không lấy được phiên |
+| `SameSite=Lax` | Không gửi kèm khi một trang web **khác** gửi form tới shop | Chặn kiểu tấn công CSRF (lừa trình duyệt bạn gửi request có cookie) |
+| `Secure` | Chỉ được **lưu và gửi qua HTTPS** | Cookie không bao giờ đi qua mạng dạng chữ thường để bị đọc trộm |
+
+Cờ `Secure` là lý do của triệu chứng ở đầu bài. Trên `http://203.0.113.10`, API vẫn trả `Set-Cookie: ondo_auth=...; secure; ...`, nhưng trình duyệt **từ chối lưu** cookie có `Secure` nhận qua kết nối không mã hóa **[Chính thức]** ([MDN: Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)). Request đăng nhập trả 200, nhưng request tiếp theo không có cookie nên API trả 401. Riêng `http://localhost` được trình duyệt coi là an toàn, vì vậy Lab 1 đăng nhập được mà không cần HTTPS.
+
+> [!tip] Đọc bằng chứng trong DevTools (F12) trước khi sửa
+> 1. Tab **Network**, bấm đăng nhập, chọn request `login`. Ở **Response Headers** tìm `set-cookie`. Có biểu tượng cảnh báo vàng cạnh nó: rê chuột vào, Chrome giải thích cookie bị chặn vì có `Secure` mà kết nối không an toàn.
+> 2. Tab **Application** → **Cookies** → tên miền của bạn: `ondo_auth` có nằm trong danh sách không.
+> 3. Quay lại **Network**, chọn request ngay sau đó (`me` hoặc `product`). Ở **Request Headers** có dòng `cookie: ondo_auth=...` không. Không có thì API trả 401 là đúng.
+>
+> Ba bằng chứng này cho biết lỗi nằm ở **lưu cookie**, không phải ở CORS hay mật khẩu sai.
+
+Có HTTPS rồi vẫn còn hai cách làm hỏng đăng nhập, cả hai đều gặp lại ở các bài sau:
+
+| Triệu chứng | Nguyên nhân | Sửa ở |
+|---|---|---|
+| Console báo **Mixed Content**, request API bị chặn | Frontend được build với địa chỉ API dạng `http://...` trong khi trang là `https://` | Dùng đường dẫn tương đối `/api` (cùng origin) khi build frontend ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật\|Bài 7]]) |
+| API tưởng mọi request đến qua `http` từ IP của Nginx: chuyển hướng sai về `http://`, rate limit gộp mọi khách thành một | API không đọc `X-Forwarded-Proto`, `X-Forwarded-For` vì chưa khai báo proxy tin cậy | `ReverseProxy__KnownProxy` trong `compose.yaml` ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật\|Bài 7]], [[Forwarded headers]]) |
+
+Vì vậy thứ tự ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]] là: Nginx → HTTPS → **rồi mới** thử đăng nhập.
+
 ## Tóm tắt nhớ nhanh
 
 - DNS chỉ đổi tên thành IP. Sửa bản ghi ở nơi **nameserver** đang trỏ tới.
 - Bản ghi A không có cổng hay đường dẫn. Hạ TTL **trước** khi chuyển máy.
 - Không có mã HTTP → lỗi ở DNS/TCP/firewall/TLS. 502 → proxy không tới được app.
 - HTTP-01 cần cổng 80 mở và DNS đúng.
-- Nginx kết thúc TLS, trả file React, chuyển `/api` tới Kestrel.
+- Nginx trên VPS kết thúc TLS, chuyển `/api` tới Kestrel, phần còn lại tới container `web`.
 - Cùng origin thì không cần CORS cho frontend đó.
+- Cookie `Secure` chỉ được lưu qua HTTPS (trừ `localhost`): trên `http://IP` đăng nhập "thành công" nhưng không giữ được phiên.
 
 ## Nguồn chính nên đọc
 - [Let's Encrypt: How it works](https://letsencrypt.org/how-it-works/) và [Challenge types](https://letsencrypt.org/docs/challenge-types/): ngắn, đọc hết.
 - [MDN: CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS): đọc phần *simple requests* và *preflighted requests*.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm đoạn bạn đang đọc hoặc output lỗi thật. Đừng để một chỗ mơ hồ trôi sang bài sau.
+> - Tự kiểm tra: vẽ đường đi `https://shop.example.com/api/v1/product` qua DNS, TLS, Nginx, API; đánh dấu chỗ nào trả 502, 503, 504. Giải thích vì sao cookie `Secure` không chạy trên `http://IP`.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 
@@ -204,8 +237,21 @@ Với mỗi triệu chứng, ghi tầng lỗi đầu tiên cần kiểm tra:
 > [!success]- Đối chiếu
 > 1. DNS. 2. Firewall/route/IP (nhà cung cấp hoặc UFW). 3. `server_name` sai hoặc site chưa enable. 4. Timeout proxy với upstream chạy lâu (`proxy_read_timeout`, streaming). 5. Frontend gọi URL `http://` trên trang `https://`: sửa URL API lúc build.
 
+### Bài tập 3: Ba trang, ba tầng lỗi
+Cùng một máy khách: trang A báo lỗi chứng chỉ; trang B hiện 502 của Nginx; trang C tải được giao diện nhưng Console có `Mixed Content`. Với mỗi trang, nêu tầng đầu tiên cần điều tra và bằng chứng bạn nhìn ở đâu.
+
+> [!success]- Đối chiếu
+> A: TLS. Bấm vào ổ khóa xem chứng chỉ cấp cho tên nào, hết hạn chưa; trên VPS `sudo certbot certificates`. B: chặng Nginx → app. Trên VPS `curl -fsS http://127.0.0.1:8080/health/live` và `docker compose ps`. C: frontend. Tab Network, request bị chặn có URL bắt đầu bằng `http://`; sửa lúc build frontend.
+
+### Bài tập 4: Đăng nhập không giữ được
+Bạn ở `http://203.0.113.10`, bấm đăng nhập: request `login` trả 200, request `me` ngay sau trả 401. Liệt kê ba chỗ trong DevTools bạn sẽ xem, theo thứ tự, và điều bạn mong thấy ở mỗi chỗ nếu nguyên nhân là cờ `Secure`.
+
+> [!success]- Đối chiếu
+> Theo hộp "Đọc bằng chứng trong DevTools" ở Phần 6: `set-cookie` của `login` có cảnh báo; Application → Cookies không có `ondo_auth`; request `me` không có header `cookie`. Sửa bằng HTTPS, **không** bằng cách tắt `Secure` hay mở CORS.
+
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Biết sửa bản ghi DNS ở đâu bằng cách xem bản ghi NS.
+> - [ ] Giải thích được cờ `Secure`, `HttpOnly`, `SameSite` và chỉ ra được cookie bị chặn trong DevTools.
 > - [ ] Phân biệt lỗi "không có mã HTTP" với 502/504.
 > - [ ] Giải thích được vì sao Ondo-Shop không cần CORS cho frontend của chính nó.
 

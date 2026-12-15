@@ -110,7 +110,9 @@ Mục 5 là thứ biến kinh nghiệm thành hệ thống, giống cách bạn 
 - [Google SRE Book: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/): đọc phần *The Four Golden Signals*.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm output thật của các lệnh ở Phần 2 (che IP, tên miền, token).
+> - Tự kiểm tra: chạy các lệnh ở Phần 2 theo đúng thứ tự từ ngoài vào trong và dừng ở tầng đầu tiên sai. Khi chép log cho người khác xem, che IP, tên miền và token.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

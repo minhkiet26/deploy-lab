@@ -96,7 +96,9 @@ Những thứ này **không đổi** khi chuyển lên nền tảng lớn hơn; 
 - [The Twelve-Factor App](https://12factor.net/): đọc *III. Config*, *VI. Processes*, *IX. Disposability*. Đối chiếu với Ondo-Shop.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm số liệu đo được (CPU, RAM, thời gian phản hồi) để bàn bước tiếp theo cụ thể cho Ondo-Shop.
+> - Tự kiểm tra: trước khi nghĩ tới thêm máy, ghi ra số đo thật (CPU, RAM, p95 thời gian phản hồi) và chỉ ra bậc nào trong bài bạn đang đứng.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

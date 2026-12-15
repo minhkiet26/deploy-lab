@@ -184,7 +184,9 @@ Ghi ba con số vào sổ vận hành: **RAM** của Ollama khi rảnh và khi �
 - [Groq rate limits](https://console.groq.com/docs/rate-limits): đọc phần header và mã 429.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm output thật của `docker stats --no-stream` và vài dòng `RAG latency` trong log.
+> - Tự kiểm tra: `docker stats --no-stream` xem RAM của `ollama`; log API có dòng `Groq answered ...` hay `AI ask failed` cho biết lỗi nằm ở đâu. Tắt Ollama và xem shop vẫn trả 200.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

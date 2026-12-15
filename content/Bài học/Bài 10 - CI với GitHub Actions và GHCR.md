@@ -297,7 +297,9 @@ Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `e
 - [Working with the Container registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm file workflow và log (hoặc link) của job đỏ.
+> - Tự kiểm tra: job đỏ thì mở log, tìm **dòng lỗi đầu tiên** (không phải dòng cuối), xem nó nằm ở step nào. So tên step đó với file `.github/workflows/ci.yml`.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

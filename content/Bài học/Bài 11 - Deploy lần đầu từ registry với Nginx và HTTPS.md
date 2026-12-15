@@ -245,7 +245,9 @@ Rồi trên trình duyệt: tải trang chủ → danh sách sản phẩm → đ
 - [Certbot instructions](https://certbot.eff.org/instructions?ws=nginx&os=snap): chọn đúng hệ điều hành của VPS.
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm output `sudo nginx -t`, `curl -I` và 30 dòng cuối `/var/log/nginx/error.log`.
+> - Tự kiểm tra theo thứ tự: `sudo nginx -t`; `curl.exe -I https://TEN_MIEN` từ máy bạn; `curl -fsS http://127.0.0.1:8080/health/ready` trên VPS; 30 dòng cuối `sudo tail -n 30 /var/log/nginx/error.log`. Dừng ở bước đầu tiên sai.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 

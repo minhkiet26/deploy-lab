@@ -9,7 +9,7 @@ nguon_kiem_tra: 2026-12-09
 
 > [!abstract] Mục tiêu bài
 > Hiểu [[VPS]] là gì và khác Cloud, PaaS thế nào; liệt kê những việc Render đã làm thay bạn; lần theo một request "xem danh sách sản phẩm" từ trình duyệt tới PostgreSQL; chọn cấu hình máy và bố trí thư mục trên VPS có lý do.
-> **Thời gian:** khoảng 50 phút · **Cần:** đã làm [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]
+> **Thời gian:** khoảng 50 phút · **Cần:** đã làm [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]. Chưa từng dùng Render cũng được: Render là một dịch vụ "đưa code lên, nó chạy hộ"; bài dùng nó để liệt kê những việc bạn sắp phải tự làm.
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. `restart` và `up -d` khác nhau thế nào khi bạn vừa đổi `.env`?
@@ -30,7 +30,7 @@ Ai sẽ làm những việc mà trước giờ bạn không nhìn thấy? **Bạ
 
 **Máy chủ (server)** có hai nghĩa: phần cứng cung cấp tài nguyên, hoặc **chương trình** chờ và xử lý yêu cầu. Kestrel là máy chủ web của ASP.NET Core; PostgreSQL là máy chủ cơ sở dữ liệu.
 
-**VPS (Virtual Private Server)** là một máy chủ ảo được cấp tài nguyên (vCPU, RAM, ổ đĩa) và quyền quản trị, chạy trên máy vật lý của nhà cung cấp **[Chính thức]** ([AWS: What is a VPS](https://aws.amazon.com/what-is/vps/)). Lúc mới tạo nó giống một máy Ubuntu vừa cài: chưa có Ondo-Shop, chưa biết tên miền của bạn.
+**VPS (Virtual Private Server)** là một máy chủ ảo được cấp tài nguyên (vCPU tức nhân CPU ảo, RAM, ổ đĩa) và quyền quản trị, chạy trên máy vật lý của nhà cung cấp **[Chính thức]** ([AWS: What is a VPS](https://aws.amazon.com/what-is/vps/)). Lúc mới tạo nó giống một máy Ubuntu vừa cài: chưa có Ondo-Shop, chưa biết tên miền của bạn.
 
 **Cloud computing** là **mô hình** cung cấp tài nguyên qua mạng, tự phục vụ, co giãn, đo theo mức dùng **[Chính thức]** ([NIST SP 800-145](https://www.nist.gov/publications/nist-definition-cloud-computing)). Cloud rộng hơn việc thuê máy: có database quản lý sẵn, object storage, hàng đợi, load balancer... Một máy ảo trên cloud có thể đóng đúng vai trò "VPS".
 
@@ -105,7 +105,7 @@ Luồng bạn đã quen (middleware → controller → service → `AppDbContext
 
 ## Phần 6. Chọn máy và bố trí thư mục
 
-**Mốc khởi đầu [Đề xuất]:** Ubuntu Server 24.04 LTS x86-64, 2 vCPU, 4 GB RAM, 40–60 GB SSD. Đủ cho website + API + PostgreSQL nhỏ, **chưa tính** chạy model AI 8B qua Ollama. Đây không phải công thức "4 GB chịu được X người"; đo rồi mới nâng.
+**Mốc khởi đầu [Đề xuất]:** Ubuntu Server 24.04 LTS (bản hỗ trợ dài hạn tới 2029) x86-64, 2 vCPU, 4 GB RAM, 40–60 GB SSD. Đủ cho website + API + PostgreSQL nhỏ, cộng model embedding nhỏ của trợ lý AI (khoảng 750 MB RAM, đo ở [[Lab 6 - Bật chat AI trên VPS|Lab 6]]). **Không** đủ để tự chạy model chat 8B (cần khoảng 6–8 GB RAM). Không làm AI thì 2 GB RAM là đủ. Đây không phải công thức "4 GB chịu được X người"; đo rồi mới nâng. Giá tham khảo ở [[Trước khi bắt đầu#5. Tài khoản và chi phí|Trước khi bắt đầu]].
 
 Khi chọn nhà cung cấp, kiểm tra: IP công khai, quyền SSH/sudo, **console cứu hộ** trên web, cách tính tiền (ổ đĩa và IP có thể vẫn tính tiền khi máy tắt), backup/snapshot, khả năng nâng cấp. Bật **MFA** cho tài khoản nhà cung cấp: tài khoản đó xóa được cả máy.
 
@@ -134,7 +134,9 @@ Code, cấu hình và dữ liệu có vòng đời khác nhau nên nằm ở ch�
 - [Render: Web Services](https://render.com/docs/web-services): đọc lại với con mắt "Render đang làm thay mình việc gì".
 
 > [!tip] Chỗ nào chưa rõ?
-> Hỏi Claude ngay, kèm đoạn bạn đang đọc hoặc output lỗi thật. Đừng để một chỗ mơ hồ trôi sang bài sau.
+> - Tự kiểm tra: liệt kê năm việc Render làm thay bạn và bài nào của khóa dạy bạn tự làm từng việc.
+> - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
+> - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
 ## Quiz
 
@@ -181,12 +183,14 @@ Code, cấu hình và dữ liệu có vòng đời khác nhau nên nằm ở ch�
 > - D. Đổi sang dùng một nhà cung cấp VPS khác
 >
 > > [!success]- Đáp án: C
-> > CPU API thấp gợi ý nút thắt nằm chỗ khác, thường là truy vấn thiếu index. Đo trước khi mua thêm.
+> > CPU API thấp nghĩa là API chủ yếu đang **chờ** một thứ khác, không phải đang tính toán. Hay gặp nhất là chờ database: truy vấn thiếu **index** (giống tìm một từ trong sách không có mục lục, phải lật từng trang) hoặc trả quá nhiều dòng. Nhưng hai con số này chưa đủ để kết luận: Bài tập 4 cho thấy cần đo thêm ở đâu.
 
 ## Thực hành
 
 ### Bài tập 1: Bảng "Render đã làm gì"
-Lấy một dự án bạn từng deploy trên Render. Liệt kê mọi thứ bạn đã cấu hình trên dashboard (biến môi trường, health check path, build command, custom domain...). Với mỗi dòng, ghi việc tương ứng trên VPS và bài nào dạy.
+Lấy một dự án bạn từng deploy trên Render (hoặc Vercel, Railway, Heroku...). Liệt kê mọi thứ bạn đã cấu hình trên dashboard (biến môi trường, health check path, build command, custom domain...). Với mỗi dòng, ghi việc tương ứng trên VPS và bài nào dạy.
+
+Chưa từng deploy ở đâu: dùng bảng ở Phần 2, với mỗi dòng ghi một câu "trên VPS mình sẽ làm việc này bằng lệnh/file gì" sau khi đọc lướt bài tương ứng.
 
 ### Bài tập 2: Vẽ đường đi request
 Không nhìn bài, vẽ sơ đồ Phần 5 cho request **đăng nhập** (`POST /api/v1/auth/login`). Ghi cổng ở mỗi mũi tên và đánh dấu chặng nào có HTTPS, chặng nào HTTP nội bộ.
@@ -195,12 +199,31 @@ Không nhìn bài, vẽ sơ đồ Phần 5 cho request **đăng nhập** (`POST 
 > Trình duyệt → Nginx: HTTPS 443. Nginx → API: HTTP `127.0.0.1:8080`. API → DB: TCP `db:5432` trong mạng Docker. Mật khẩu người dùng được bảo vệ trên đường Internet nhờ TLS; chặng nội bộ nằm trong một máy bạn kiểm soát.
 
 ### Bài tập 3: Chọn VPS
-So sánh 2 nhà cung cấp VPS theo các tiêu chí ở Phần 6. Ghi giá/tháng, phí khi tắt máy, có console cứu hộ không, có MFA không. Chưa cần mua.
+So sánh 2 nhà cung cấp VPS theo các tiêu chí ở Phần 6. Ghi giá/tháng, tính theo giờ hay theo tháng, phí khi tắt máy, có console cứu hộ không, có MFA không, có firewall ở trang quản trị không. **Chưa cần mua**: theo [[Lộ trình - Từ laptop đến VPS có CI-CD#Lịch học gợi ý (5–7 giờ mỗi tuần, 12 tuần)|lịch học]], bạn thuê ở tuần 6.
+
+### Bài tập 4: Đọc số đo trước khi kết luận
+`/api/v1/product` mất khoảng 800 ms, CPU của API 12%. Bạn đo thêm ở ba chỗ: log Nginx (tổng thời gian), log API (thời gian xử lý trong API), log truy vấn SQL. Hai tình huống:
+
+| Đo ở | Tình huống A | Tình huống B |
+|---|---|---|
+| Nginx: tổng thời gian request | 820 ms | 820 ms |
+| API: `rid=... -> 200 in N ms` | 805 ms | 805 ms |
+| Database: thời gian truy vấn SQL | 780 ms | 6 ms |
+
+Với mỗi tình huống: thời gian bị tiêu ở chặng nào? Việc đầu tiên nên làm là gì?
+
+> [!success]- Đối chiếu
+> **A**: gần hết thời gian nằm trong truy vấn SQL. Xem truy vấn đó bằng `EXPLAIN ANALYZE` (PostgreSQL cho biết nó tìm dữ liệu bằng cách nào); nếu thấy `Seq Scan` trên bảng lớn thì thiếu index. Nâng CPU không giúp gì.
+>
+> **B**: SQL rất nhanh, nhưng API vẫn mất 800 ms và CPU thấp: API đang **chờ một thứ khác ngoài database**, ví dụ gọi một dịch vụ bên ngoài (AI, email, ảnh) mà không đặt thời gian chờ, hoặc chờ một khóa. Tìm trong code chỗ gọi ra ngoài trên đường xử lý request này, đo riêng nó. Thêm index không giúp gì.
+>
+> Cùng triệu chứng "800 ms, CPU thấp" mà hai hướng điều tra ngược nhau: đó là lý do phải đo từng chặng trước khi sửa. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]] dạy cách bật thời gian upstream trong log Nginx.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích VPS, Cloud, PaaS bằng ví dụ của chính bạn.
 > - [ ] Vẽ được đường đi request với đúng cổng.
 > - [ ] Nói được cổng nào mở ra Internet và vì sao chỉ những cổng đó.
+> - [ ] Với một số đo chậm, chỉ ra được chặng cần đo tiếp thay vì đoán.
 
 ## Liên quan
 - Bài trước: [[Bài 3 - Docker Compose và vòng đời container]] · Tiếp theo: [[Bài 5 - DNS, HTTPS và reverse proxy]]
