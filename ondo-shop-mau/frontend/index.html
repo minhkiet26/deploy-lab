@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ondo-Shop mẫu</title>
+  </head>
+  <body>
+    <header>
+      <h1>Ondo-Shop <small>bản mẫu</small></h1>
+      <div id="account"></div>
+    </header>
+    <main>
+      <section id="ai" hidden>
+        <h2>Hỏi trợ lý AI</h2>
+        <form id="ask-form">
+          <input id="ask-input" maxlength="300" placeholder="Ví dụ: đồ gì để đi mưa?" required />
+          <button>Hỏi</button>
+        </form>
+        <div id="ask-result"></div>
+      </section>
+      <section>
+        <h2>Sản phẩm</h2>
+        <div id="products">Đang tải…</div>
+      </section>
+      <section id="admin" hidden>
+        <h2>Quản trị</h2>
+        <form id="product-form">
+          <input name="name" placeholder="Tên sản phẩm" required maxlength="200" />
+          <input name="price" type="number" min="0" step="1000" placeholder="Giá (đồng)" required />
+          <input name="imageUrl" placeholder="Link ảnh https (không bắt buộc)" />
+          <textarea name="description" placeholder="Mô tả" maxlength="2000"></textarea>
+          <button>Thêm sản phẩm</button>
+        </form>
+        <button id="reindex" hidden>Cập nhật chỉ mục AI</button>
+        <p id="admin-msg"></p>
+      </section>
+    </main>
+    <footer id="version"></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+[Unit]
+Description=Ondo-Shop disk usage check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ondo-disk-check

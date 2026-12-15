@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/ondo-backup   (root:root, 0755) — chạy mỗi đêm bởi ondo-backup.timer (Bài 13, Lab 5).
+# Việc làm: pg_dump → mã hóa bằng age (public key) → chép ra object storage bằng rclone → báo Healthchecks.
+# Cấu hình nằm ở /etc/ondo-backup/backup.env (root, 600):
+#   HC_URL=https://hc-ping.com/xxxxxxxx            # check "backup" trên Healthchecks.io
+#   AGE_RECIPIENT=age1...                           # PUBLIC key; private key KHÔNG nằm trên VPS
+#   RCLONE_REMOTE=offsite:ten-bucket/ondo-shop      # remote trong /etc/ondo-backup/rclone.conf
+#   KEEP_LOCAL_DAYS=7
+set -Eeuo pipefail
+source /etc/ondo-backup/backup.env
+
+ping_hc() { curl -fsS -m 10 --retry 3 -o /dev/null "${HC_URL}$1" || true; }
+trap 'ping_hc /fail' ERR
+ping_hc /start
+
+out_dir=/var/backups/ondo-shop
+install -d -m 700 "$out_dir"
+out="$out_dir/nightly-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+
+# root gọi docker trực tiếp (không cần token GHCR cho việc exec vào db)
+docker compose --project-directory /opt/ondo-shop/run exec -T db \
+  pg_dump -U postgres -d ondo_shop -Fc | age -r "$AGE_RECIPIENT" > "$out"
+[[ -s $out ]]                                   # file rỗng = lỗi
+
+rclone --config /etc/ondo-backup/rclone.conf copy "$out" "$RCLONE_REMOTE/"
+find "$out_dir" -name 'nightly-*.dump.age' -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
+
+echo "backup ok: $out ($(du -h "$out" | cut -f1))"
+ping_hc ""

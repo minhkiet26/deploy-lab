@@ -1,0 +1,20 @@
+# Những thứ KHÔNG gửi cho Docker khi build image api (context = gốc repo).
+**/bin
+**/obj
+**/node_modules
+frontend
+.git
+.github
+.vscode
+.idea
+# Bí mật và cấu hình máy cá nhân
+**/.env
+**/.env.*
+**/appsettings.Development.json
+**/appsettings.Local*.json
+# Dữ liệu
+backups
+*.dump
+*.dump.age
+# File chỉ dùng trên VPS
+deploy/vps

@@ -1,0 +1,3 @@
+# /etc/sudoers.d/ondo-deploy   (root:root, 0440) — LUÔN tạo bằng:  sudo visudo -f /etc/sudoers.d/ondo-deploy
+# User deploy chỉ được chạy ĐÚNG MỘT script bằng root, không hỏi mật khẩu (CI không gõ mật khẩu được).
+deploy ALL=(root) NOPASSWD: /usr/local/sbin/ondo-deploy-release

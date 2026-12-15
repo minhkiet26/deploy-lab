@@ -1,0 +1,114 @@
+# compose.yaml TRÊN VPS — đặt ở /opt/ondo-shop/run/compose.yaml (chủ sở hữu deploy).
+# Khác bản lab ở máy: KHÔNG build, chỉ kéo image theo digest từ GHCR; subnet riêng 172.30.70.0/24;
+# mọi giá trị riêng của máy nằm trong /opt/ondo-shop/run/.env (quyền 600).
+# Mỗi dòng "Tên__Khóa: ${BIEN}" dưới đây là cách DUY NHẤT để một giá trị trong .env đi vào container:
+# Compose đọc .env để thay ${...} trong file này, còn bản thân .env KHÔNG tự vào container.
+
+name: ondo-shop
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: Production
+  Deployment__Release: ${RELEASE_ID:-manual}
+  AllowedHosts: ${ALLOWED_HOSTS:?Chưa đặt ALLOWED_HOSTS}
+  ReverseProxy__KnownProxy: ${KNOWN_PROXY:-172.30.70.1}
+  Ai__Enabled: ${AI_ENABLED:-false}
+  Ollama__BaseUrl: http://ollama:11434
+  Ollama__ChatModel: ${OLLAMA_CHAT_MODEL:-}
+  Groq__ApiKey: ${GROQ_API_KEY:-}
+  Groq__Model: ${GROQ_MODEL:-llama-3.1-8b-instant}
+
+x-logging: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ondo_shop
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Chưa đặt POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Chưa đặt APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U postgres -d ondo_shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [appnet]
+    logging: *logs
+    # không có "ports": database không ra khỏi mạng Docker
+
+  api:
+    image: ${API_IMAGE:?Chưa đặt API_IMAGE}
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+    volumes:
+      - dpkeys:/keys
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  migrate:
+    image: ${API_IMAGE:?Chưa đặt API_IMAGE}
+    profiles: [tools]
+    command: [--migrate]
+    restart: "no"
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=postgres;Password=${POSTGRES_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  admin:
+    image: ${API_IMAGE:?Chưa đặt API_IMAGE}
+    profiles: [tools]
+    command: [--bootstrap-admin]
+    restart: "no"
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+      Bootstrap__AdminEmail: ${ADMIN_EMAIL:-}
+      Bootstrap__AdminPassword: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  web:
+    image: ${WEB_IMAGE:?Chưa đặt WEB_IMAGE}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8081:80"]
+    networks: [appnet]
+    logging: *logs
+
+  # Bật bằng COMPOSE_PROFILES=ai trong .env (Bài 14). Không có "ports": chỉ api gọi được.
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
+    profiles: [ai]
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    mem_limit: ${OLLAMA_MEM_LIMIT:-1g}
+    networks: [appnet]
+    logging: *logs
+
+volumes:
+  pgdata:
+  dpkeys:
+  ollama:
+
+networks:
+  appnet:
+    ipam:
+      config:
+        - subnet: 172.30.70.0/24   # cố định → gateway luôn là 172.30.70.1 (IP mà API thấy Nginx host gọi tới)

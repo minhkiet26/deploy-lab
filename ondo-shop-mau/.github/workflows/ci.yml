@@ -1,0 +1,163 @@
+# CI/CD của Ondo-Shop mẫu (Bài 10, 12; Lab 2, 4).
+# PR: kiểm tra backend, frontend, bí mật. Merge vào main: thêm đóng gói 2 image lên GHCR.
+# Deploy production chỉ chạy khi bạn đặt biến repo DEPLOY_ENABLED=true (Lab 4).
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 1 * *"    # 03:17 UTC ngày 1 hằng tháng: build lại để lấy base image đã vá (Bài 15)
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # PR: lượt mới hủy lượt cũ cho đỡ tốn phút chạy.
+  # main: KHÔNG hủy, vì lượt cũ có thể đang deploy giữa chừng (đang migration).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ondo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      # Job chạy thẳng trên máy runner (không nằm trong container), còn service postgres được publish
+      # cổng 5432 ra runner. Vì vậy ở ĐÂY "localhost" đúng là nơi có database.
+      TEST_DB_CONNECTION: Host=localhost;Port=5432;Database=ondo_test;Username=postgres;Password=postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Cài công cụ dotnet-ef (khai báo trong dotnet-tools.json)
+        run: dotnet tool restore
+      - name: Restore đúng phiên bản đã khóa
+        run: dotnet restore System/MySystem.slnx --locked-mode
+      - run: dotnet build System/MySystem.slnx -c Release --no-restore
+      - name: Model và migration phải khớp (không có thay đổi chưa tạo migration)
+        run: dotnet ef migrations has-pending-model-changes --project System/src/MySystem.API --configuration Release --no-build
+      - name: Test (đơn vị + tích hợp với PostgreSQL thật)
+        run: dotnet test --solution System/MySystem.slnx -c Release --no-build
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # quét cả lịch sử commit, không chỉ bản mới nhất
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Repo thuộc một ORGANIZATION thì action này cần license miễn phí:
+          # GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  publish:
+    needs: [backend, frontend, secrets]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api_digest: ${{ steps.api.outputs.digest }}
+      web_digest: ${{ steps.web.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tên image (GHCR bắt buộc chữ thường)
+        run: echo "PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ondo-shop" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: api
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          pull: true
+          push: true
+          tags: ${{ env.PREFIX }}/api:sha-${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - id: web
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          pull: true
+          push: true
+          tags: ${{ env.PREFIX }}/web:sha-${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Ghi digest vào trang tóm tắt của lượt chạy
+        run: |
+          {
+            echo "### Image đã đẩy lên GHCR"
+            echo "- api: \`$PREFIX/api@${{ steps.api.outputs.digest }}\`"
+            echo "- web: \`$PREFIX/web@${{ steps.web.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-production:
+    needs: publish
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    environment: production          # có người duyệt nếu bạn bật Required reviewers (Lab 4)
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false      # lần sau CHỜ lần trước xong, không hủy giữa chừng
+    steps:
+      - name: Chuẩn bị khóa SSH của CI
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}          # bí mật: khóa riêng
+          KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }} # công khai: host key của VPS (ssh-keyscan)
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ci
+          chmod 600 ~/.ssh/id_ci
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Gửi lệnh deploy cho wrapper trên VPS
+        run: >
+          ssh -i ~/.ssh/id_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+          deploy@${{ vars.VPS_HOST }}
+          "${{ github.sha }} ${{ needs.publish.outputs.api_digest }} ${{ needs.publish.outputs.web_digest }} ${{ github.actor }}"
+      - name: Smoke test từ Internet
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS -m 10 "https://${{ vars.SITE_HOST }}/api/v1/product" | grep -q '"success":true'; then exit 0; fi
+            sleep 3
+          done
+          echo "Website không trả danh sách sản phẩm từ Internet" >&2
+          exit 1

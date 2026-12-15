@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/ondo-deploy-wrapper   (root:root, 0755)
+# Khóa SSH của CI bị ép chạy file này (authorized_keys: restrict,command="/usr/local/sbin/ondo-deploy-wrapper").
+# CI gửi đúng một dòng:  SHA API_DIGEST WEB_DIGEST [ACTOR]
+# OpenSSH đặt dòng đó vào biến SSH_ORIGINAL_COMMAND. File này KHÔNG chạy dòng đó như lệnh,
+# chỉ kiểm tra từng phần rồi gọi script deploy với đúng các tham số đó.
+#
+# Vì sao bắt buộc: user deploy ở trong nhóm docker, tức gần như có quyền root.
+# Nếu khóa CI mở được shell thường thì lộ khóa CI = lộ quyền root của VPS.
+set -euo pipefail
+
+usage() { echo "Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]" >&2; exit 2; }
+
+read -r sha api web actor extra <<< "${SSH_ORIGINAL_COMMAND:-}" || true
+[[ -z ${extra:-} ]] || usage
+[[ ${sha:-} =~ ^[0-9a-f]{40}$ ]] || usage
+[[ ${api:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
+[[ ${web:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
+[[ -z ${actor:-} || $actor =~ ^[A-Za-z0-9-]{1,39}$ ]] || usage
+
+exec sudo -n /usr/local/sbin/ondo-deploy-release "$sha" "$api" "$web" "${actor:-ci}"

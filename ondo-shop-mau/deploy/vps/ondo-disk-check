@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/ondo-disk-check   (root:root, 0755) — chạy mỗi giờ bởi ondo-disk-check.timer (Bài 15).
+# Ổ / dùng từ DISK_LIMIT% trở lên → báo /fail cho check "disk" trên Healthchecks.io → bạn nhận email.
+# Cấu hình trong /etc/ondo-backup/backup.env:
+#   DISK_HC_URL=https://hc-ping.com/yyyyyyyy
+#   DISK_LIMIT=80
+set -Eeuo pipefail
+source /etc/ondo-backup/backup.env
+
+used=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
+msg="disk / ${used}% used"
+if (( used >= ${DISK_LIMIT:-80} )); then
+  curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$msg" "$DISK_HC_URL/fail" || true
+  echo "ALERT $msg"
+else
+  curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$msg" "$DISK_HC_URL" || true
+  echo "ok $msg"
+fi
