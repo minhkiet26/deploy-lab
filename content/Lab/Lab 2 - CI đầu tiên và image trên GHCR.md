@@ -7,77 +7,102 @@ status: chưa học
 # Lab 2: CI đầu tiên và image trên GHCR
 
 > [!abstract] Bạn sẽ làm gì
-> Đưa CI vào repo Ondo-Shop: mỗi PR chạy build, test, quét; CI đỏ thì **không merge được**; merge vào `main` thì hai image `ondo-shop-api` và `ondo-shop-web` xuất hiện trên GHCR, kèm digest. Cuối lab, bạn kéo đúng các image đó về **máy cá nhân** và chạy thử bằng Compose: chứng minh thứ CI đóng gói chạy được trước khi chạm tới VPS.
+> Đưa CI vào repo của bạn (dự án mẫu `ondo-shop-mau` hoặc dự án thật): mỗi PR chạy build, test, quét secret; CI đỏ thì **không merge được**; merge vào `main` thì hai image `api` và `web` xuất hiện trên GHCR, kèm digest. Cuối lab, bạn kéo đúng các image đó về **máy cá nhân** và chạy bằng Compose của Lab 1: chứng minh thứ CI đóng gói chạy được trước khi chạm tới VPS.
 >
-> **Học sau:** [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]] · **Cần:** repo Ondo-Shop trên GitHub, source đã sửa theo [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]] và [[Bài 8 - Database, migration và seed|Bài 8]], Docker Desktop · **Thời gian:** 1–2 buổi
+> **Học sau:** [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]] · **Cần:** [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]] đã chạy, tài khoản GitHub, Docker Desktop · **Thời gian:** 1–2 buổi
 
 > [!warning] Mức kiểm chứng
-> Lab **chưa được chạy** lúc soạn. Làm trên nhánh `hoc-vps`, merge từng bước nhỏ để dễ tìm lỗi.
+> Các file (`ci.yml`, Dockerfile, `compose.yaml`) đều là file thật của dự án mẫu, đã chạy ở Bài 10. Các bước trên giao diện GitHub làm theo tài liệu chính thức được dẫn link. Chuỗi token giả ở Mốc 3 khớp đúng định dạng rule `github-pat` của gitleaks (`ghp_` + 36 ký tự) **[Đề xuất]**.
+
+> [!danger] Repo phải **công khai** (public)
+> Branch protection trên repo **riêng tư** cần gói trả phí; với tài khoản Free chỉ repo công khai dùng được **[Chính thức]** ([About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)). Dự án mẫu không có bí mật nào trong Git (`.env` bị `.gitignore`), nên để public được. Repo của **tài khoản cá nhân**, không phải organization: gitleaks-action cần license cho organization.
 
 ## Mốc 1: Chuẩn bị repo
 
-- `global.json`, `packages.lock.json` (bật lockfile NuGet), `frontend/.nvmrc`, script `lint`.
-- `deploy/Dockerfile` (API, [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core|Bài 1]]) và `frontend/Dockerfile` + `frontend/deploy/web.conf` ([[Bài 10 - CI với GitHub Actions và GHCR#Phần 2. Frontend cũng thành một image|Bài 10 Phần 2]]).
+Dự án mẫu đã có đủ: `global.json`, `dotnet-tools.json`, `packages.lock.json`, `frontend/.nvmrc`, `frontend/package-lock.json`, `deploy/Dockerfile`, `frontend/Dockerfile`, `frontend/web.conf`, `.github/workflows/ci.yml`. Dự án của bạn thì đối chiếu bảng "file cần chuẩn bị" ở [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]]. Dùng `pnpm`/`yarn` thay npm: sửa dòng cài gói trong `frontend/Dockerfile` và `ci.yml` như ghi chú ở Bài 10 Phần 2.
+
+Tạo repo **public** trống trên GitHub tên `ondo-shop`, rồi đẩy code lên:
+
+```powershell
+# Máy cá nhân · PowerShell, đứng trong ondo-shop-mau
+git init -b main; git add .; git commit -m "Khởi tạo"
+git remote add origin https://github.com/TEN_GITHUB_CUA_BAN/ondo-shop.git
+git push -u origin main
+```
 
 > [!success]- Xong khi
-> Trên máy, `docker build -f deploy/Dockerfile .` và `docker build frontend` đều thành công.
+> `docker compose build` (Lab 1) thành công, và tab **Actions** của repo có lượt chạy đầu tiên của `ci`. Job `deploy-production` hiện **skipped** vì chưa đặt `DEPLOY_ENABLED`: đúng.
 
 ## Mốc 2: CI trên PR
 
-Thêm `ci.yml` **chưa có** job `publish`. Push nhánh, mở PR, xem tab **Actions**.
+```powershell
+git switch -c thu-ci
+# sửa một dòng chữ bất kỳ trong frontend/index.html
+git commit -am "Thử CI"; git push -u origin thu-ci
+```
+
+Mở PR từ `thu-ci` vào `main`, xem tab **Checks**.
 
 > [!success]- Xong khi
-> PR có 3 check `backend`, `frontend`, `secrets` đều xanh.
+> PR có 3 check `backend`, `frontend`, `secrets` đều xanh. `publish` không chạy trên PR (chỉ chạy khi push vào `main`).
 
 ## Mốc 3: Cổng chặn merge
 
-1. Bật branch protection cho `main` ([[Bài 10 - CI với GitHub Actions và GHCR#Phần 5. Đặt cổng: branch protection|Bài 10 Phần 5]]).
-2. Lần lượt, mỗi lần một commit trên PR:
-   - Đổi tên một method service mà không sửa chỗ gọi.
-   - Thêm lại `http://localhost:5000` vào `axiosClient.ts`.
-   - Thêm `const key = "ghp_...giả..."` vào một file.
-3. Thử push thẳng lên `main`.
+1. Bật branch protection cho `main` theo [[Bài 10 - CI với GitHub Actions và GHCR#Phần 5. Đặt cổng: branch protection|Bài 10 Phần 5]]: bắt buộc PR, bắt buộc 3 check trên. **Quan trọng:** để danh sách **bypass trống** (ruleset) hoặc bật *Do not allow bypassing the above settings* (branch protection cổ điển). Không làm vậy thì bạn, chủ repo, vẫn push thẳng được và tưởng mình cấu hình sai.
+2. Trên nhánh `thu-ci`, lần lượt mỗi lần **một** commit, đợi CI, rồi revert:
+
+| Lỗi cố tình | Sửa gì | Job đỏ |
+|---|---|---|
+| Code không biên dịch | Trong `System/src/MySystem.API/Features/Products.cs`, xóa một dấu `;` | `backend` |
+| Quên migration | Thêm `public string? Material { get; set; }` vào entity sản phẩm (như Bài 8) | `backend`, bước `has-pending-model-changes` |
+| Lộ secret | Thêm dòng `const key = "ghp_8fK2mQx7Lr4Tz9Wb1Yc6Nd3Hs5Pv0Ja2Ue7G";` vào `frontend/src/main.ts` (token **giả**, đúng định dạng) | `secrets` |
+
+3. Thử push thẳng: `git switch main`, sửa một dòng, `git commit -am x; git push`.
 
 > [!success]- Kết quả mong đợi
-> Mỗi lỗi làm đúng job tương ứng đỏ (`backend`, `frontend`, `secrets`), nút merge bị khóa. Push thẳng lên `main` bị từ chối. Revert từng commit lỗi.
+> Mỗi lỗi làm đúng job trong bảng đỏ, nút merge bị khóa. Push thẳng bị từ chối với thông báo có `protected branch`. Sau đó `git reset --hard origin/main` trên máy để bỏ commit thử. Commit chứa token giả vẫn còn trong lịch sử nhánh `thu-ci`: xóa nhánh đó sau khi xong (token giả nên không cần thu hồi; với token thật thì xem [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]).
 
 ## Mốc 4: Image lên GHCR
 
-Thêm job `publish`, merge PR.
+Revert hết lỗi, merge PR. Lượt chạy trên `main` có thêm job `publish`.
 
 > [!success]- Xong khi
-> - Trang **Packages** của tài khoản có `ondo-shop-api` và `ondo-shop-web`, tag là SHA commit.
-> - Trang tóm tắt workflow in hai digest `sha256:...`. **Chép hai digest này vào sổ ghi chép.**
+> - Trang **Packages** của tài khoản có `ondo-shop/api` và `ondo-shop/web`, tag là `sha-` + SHA commit.
+> - Trang tóm tắt lượt chạy in hai digest `sha256:...`. **Chép hai digest này vào sổ vận hành.**
 
 ## Mốc 5: Kéo image về máy và chạy thử
 
-Image mới tạo trên GHCR mặc định **riêng tư**. Tạo **personal access token (classic)** chỉ quyền `read:packages` (sẽ dùng lại trên VPS ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]).
+Image mới trên GHCR mặc định **riêng tư**. Tạo **personal access token (classic)** chỉ quyền `read:packages` (dùng lại trên VPS ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]). Không sửa `compose.yaml` nào cả: ta gắn tên image lab cho image vừa kéo, rồi bảo Compose **không build**.
 
 ```powershell
-docker login ghcr.io -u GITHUB_USERNAME     # dán token khi được hỏi mật khẩu
-docker pull ghcr.io/OWNER/ondo-shop-api@sha256:DIGEST_API
-docker pull ghcr.io/OWNER/ondo-shop-web@sha256:DIGEST_WEB
-docker image inspect ghcr.io/OWNER/ondo-shop-api@sha256:DIGEST_API --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+# Máy cá nhân · PowerShell, đứng trong ondo-shop-mau
+docker login ghcr.io -u TEN_GITHUB_CUA_BAN       # dán token khi được hỏi mật khẩu
+$api = "ghcr.io/ten_github_cua_ban/ondo-shop/api@sha256:DIGEST_API"   # chữ thường
+$web = "ghcr.io/ten_github_cua_ban/ondo-shop/web@sha256:DIGEST_WEB"
+docker pull $api; docker pull $web
+docker image inspect $api --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+docker tag $api ondo-shop-api:lab
+docker tag $web ondo-shop-web:lab
 ```
 
-Sửa `compose.yaml` của [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]: `api.image` thành `ghcr.io/OWNER/ondo-shop-api@sha256:DIGEST_API`, thêm service `web` (`image: ...ondo-shop-web@sha256:DIGEST_WEB`, `ports: ["127.0.0.1:8081:80"]`), thêm service `migrate` như [[Bài 3 - Docker Compose và vòng đời container|Bài 3]]. Rồi:
+Database của Lab 1 đã được tạo bằng chính các migration này, nên **không cần** `down -v`. Chạy migrate (phải báo không còn migration nào), rồi bật lại app:
 
 ```powershell
-docker compose up -d --wait db
 docker compose run --rm migrate
-docker compose up -d api web
-curl.exe -s "http://127.0.0.1:8080/api/v1/product?Paginator.PageSize=1"
+$LASTEXITCODE                       # phải là 0; khác 0 thì DỪNG, đọc log
+docker compose up -d --no-build --force-recreate --wait api web proxy
+curl.exe -s "http://localhost:8000/api/v1/product?pageSize=1"
 ```
+
+> [!info] Repo của bạn đã từng tạo bảng bằng `EnsureCreated`?
+> Migration sẽ cố tạo lại bảng đã có và lỗi `relation ... already exists` ([[Bài 8 - Database, migration và seed|Bài 8]] Quiz 1). Với dữ liệu lab, xóa hẳn và làm lại: `docker compose down -v`, rồi chạy lại thứ tự 1–6 của Lab 1 với `--no-build`.
 
 > [!success]- Kết quả mong đợi
-> Label `revision` khớp SHA commit đã merge. Migration thoát mã 0, API trả `success: true`, `http://127.0.0.1:8081` hiện giao diện. Bạn vừa chạy **đúng image** mà VPS sẽ chạy, không build gì trên máy.
-
-> [!info] Vì sao giao diện ở 8081 chưa gọi được API?
-> Frontend gọi `/api` cùng origin, còn trên máy API ở cổng khác. Trên VPS, Nginx host gộp cả hai về một tên miền ([[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]). Ở lab này chỉ cần kiểm tra từng image chạy đúng.
+> Label `revision` khớp SHA commit đã merge. Migrate thoát `0`, API trả `"success":true`, `http://localhost:8000` hiện giao diện và đăng nhập admin được. `docker compose images` cho thấy `api`, `web` dùng đúng image vừa kéo. Bạn vừa chạy **đúng image** mà VPS sẽ chạy, không build gì trên máy. Muốn quay lại image tự build: `docker compose build`.
 
 > [!todo] Tiêu chí hoàn thành
-> - [ ] PR có CI; ba loại lỗi cố tình đều bị chặn.
-> - [ ] Merge vào `main` tự sinh hai image trên GHCR, có digest.
+> - [ ] Repo public, PR có 3 check; ba loại lỗi cố tình đều bị chặn; push thẳng bị từ chối.
+> - [ ] Merge vào `main` tự sinh hai image trên GHCR, có digest trong sổ vận hành.
 > - [ ] Kéo image theo digest về máy và chạy được, label khớp commit.
 > - [ ] Token GHCR chỉ có `read:packages`, không nằm trong Git.
 

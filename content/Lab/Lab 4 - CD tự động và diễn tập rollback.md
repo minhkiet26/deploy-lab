@@ -16,7 +16,7 @@ status: chưa học
 
 ## Mốc 1: Script deploy và wrapper trên VPS
 
-1. Cài `ondo-production-deploy` và `ondo-deploy-wrapper` ([[Bài 12 - CD tự động qua SSH#Phần 2. Script deploy trên VPS: các pha|Bài 12 Phần 2]]) vào `/usr/local/sbin/`, quyền `root:root 755`. Sửa `prefix` theo owner GHCR của bạn.
+1. Cài `ondo-production-deploy` và `ondo-deploy-wrapper` ([[Bài 12 - CD tự động qua SSH#Phần 2. Script deploy trên VPS: bảy pha|Bài 12 Phần 2]]) vào `/usr/local/sbin/`, quyền `root:root 755`. Sửa `prefix` theo owner GHCR của bạn.
 2. Tạo sudoers bằng `sudo visudo -f /etc/sudoers.d/ondo-deploy`.
 3. Thử bằng **khóa quản trị**, với digest đang chạy (từ `.env`):
 

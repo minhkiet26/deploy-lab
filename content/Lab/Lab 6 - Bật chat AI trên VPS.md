@@ -43,7 +43,7 @@ Mở PR → CI xanh → merge → duyệt deploy ([[Lab 4 - CD tự động và 
 
 Trên VPS, trong `/opt/ondo-shop/run`:
 
-1. Sửa `compose.yaml` theo [[Bài 14 - Đưa phần AI của Ondo-Shop lên production#Phần 3. Thêm Ollama vào Compose|Bài 14 Phần 3]].
+1. Sửa `compose.yaml` theo [[Bài 14 - Đưa phần AI của Ondo-Shop lên production#Phần 3. Bật Ollama trong Compose|Bài 14 Phần 3]].
 2. Thêm vào `.env`: `OLLAMA_VERSION=` (một tag cụ thể của `ollama/ollama`) và `GROQ_API_KEY=` (tạo key riêng cho production trên console Groq).
 
 ```bash
