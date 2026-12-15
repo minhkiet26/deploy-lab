@@ -8,130 +8,161 @@ nguon_kiem_tra: 2026-12-09
 # Bài 7: Chuẩn bị ứng dụng cho môi trường thật
 
 > [!abstract] Mục tiêu bài
-> Đọc source Ondo-Shop để lập **hợp đồng chạy** của ứng dụng: nó cần dịch vụ nào, đọc cấu hình tên gì, nghe cổng nào, kiểm tra sẵn sàng bằng request nào. Sửa những chỗ "chạy được trên laptop nhưng không được đưa lên Internet": URL `localhost` trong frontend, CORS mở toang, cookie không `Secure`, Swagger luôn bật, chưa tin đúng proxy, chưa có health endpoint.
-> **Thời gian:** khoảng 80 phút · **Cần:** [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]], source Ondo-Shop
+> Đọc source để lập **hợp đồng chạy** của ứng dụng: nó cần dịch vụ nào, đọc cấu hình tên gì, nghe cổng nào, kiểm tra sẵn sàng bằng request nào. Nhận ra những chỗ "chạy được trên laptop nhưng không được đưa lên Internet": URL `localhost` trong frontend, CORS mở toang, cookie không `Secure`, Swagger luôn bật, chưa tin đúng proxy, chưa có health endpoint. Tự kiểm chứng từng điều trên lab của dự án mẫu.
+> **Thời gian:** khoảng 80 phút · **Cần:** [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]], lab của [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]] đang chạy (`docker compose ps` trong thư mục `ondo-shop-mau`)
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Thứ tự an toàn để tắt đăng nhập SSH bằng mật khẩu là gì?
-> 2. Deploy key khác khóa đăng nhập VPS ở những điểm nào?
+> 2. Vì sao user `deploy` cần ở trong nhóm `docker`, và điều đó buộc bạn phải làm gì với khóa SSH của CI?
 > 3. Vì sao phải `ufw allow OpenSSH` trước `ufw enable`?
 >
 > Trả lời ra giấy hoặc nói thành lời, rồi mới đọc tiếp.
 
 > [!warning] Mức kiểm chứng
-> Các quan sát về source lấy từ bản đọc ngày 12/10/2026 trong tài liệu gốc của bạn; source có thể đã đổi. Đoạn C# dựa trên [Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer) và **chưa build lại** lúc soạn bài này.
+> Code trong bài chép từ dự án mẫu `ondo-shop-mau` (build và chạy được). Các dòng **[Đã chạy]** là kết quả thật trên lab Docker Desktop. Cột "Lỗi từng có" ở Phần 4 mô tả Ondo-Shop thật trước khi sửa, để bạn biết cần tìm gì trong dự án của mình.
 
 ## Vấn đề mở đầu
 
-Ondo-Shop chạy hoàn hảo trên laptop. Đưa nguyên trạng lên VPS thì: trình duyệt của khách gọi `http://localhost:5000` (máy của khách!), Swagger mở cho cả thế giới, cookie token đi qua HTTP, ai cũng đăng ký được tài khoản Admin vì role lấy từ client, và rate limiter thấy mọi request đều từ một IP: IP của Nginx.
+Ondo-Shop thật từng chạy hoàn hảo trên laptop. Đưa nguyên trạng lên VPS thì: trình duyệt của khách gọi `http://localhost:5000` (máy của khách!), Swagger mở cho cả thế giới, cookie đăng nhập đi qua HTTP, ai cũng đăng ký được tài khoản Admin vì role lấy từ client, và rate limiter thấy mọi request đều từ một IP: IP của Nginx.
 
-Không lỗi nào trong số này là lỗi Docker hay VPS. Đây là **cấu hình ứng dụng** phải được tách khỏi code và sửa trước khi lên mạng.
+Không lỗi nào trong số này là lỗi Docker hay VPS. Đây là **cấu hình ứng dụng** phải được tách khỏi code và sửa trước khi lên mạng. Dự án mẫu đã sửa sẵn tất cả; bài này dạy bạn **đọc** những chỗ đã sửa và **tự kiểm chứng** chúng, để làm được điều tương tự với dự án của mình.
+
+> [!info] Không biết C#?
+> Không sao. Bạn chỉ cần đọc vài đoạn ngắn trong `System/src/MySystem.API/Program.cs` (mở bằng VS Code) theo chỉ dẫn, và chạy các lệnh kiểm chứng. Mỗi đoạn có chú thích tiếng Việt ngay trong code.
 
 ---
 
 ## Phần 1. Lập hợp đồng chạy từ source
 
+**Hợp đồng chạy** là bảng trả lời "muốn app này chạy được ở chỗ mới thì phải cấp cho nó những gì". Lập bằng cách đọc code, không đoán.
+
 ```text
-Ondo-Shop/
-├── frontend/                 React + TS + Vite; build = tsc -b && vite build
-│   └── src/api/axiosClient.ts   ← nơi cấu hình URL API
-└── System/src/
-    ├── MySystem.API/         HTTP, auth, middleware, Program.cs
-    ├── MySystem.Service/     nghiệp vụ, email, chat, RAG
-    └── MySystem.Repository/  AppDbContext, entities, migrations
+ondo-shop-mau/
+├── frontend/src/api.ts                  ← nơi frontend quyết định gọi API ở địa chỉ nào
+└── System/src/MySystem.API/
+    ├── Program.cs                        ← đọc cấu hình, đăng ký dịch vụ, thứ tự middleware
+    ├── Infrastructure/StartupCommands.cs ← --migrate, --bootstrap-admin, --seed-demo
+    ├── Features/                         ← Products, Auth, Ai: các endpoint
+    └── Data/                             ← AppDbContext, Migrations
 ```
 
-Ba project .NET chạy **trong cùng một tiến trình** `MySystem.API.dll`: một container API, không phải ba.
+| Câu hỏi | Dự án mẫu trả lời | Bằng chứng | Ảnh hưởng deploy |
+|---|---|---|---|
+| App nghe cổng nào? | 8080 | `ENV ASPNETCORE_HTTP_PORTS=8080` trong `deploy/Dockerfile` | Nginx chuyển tới `127.0.0.1:8080` |
+| Connection string tên gì? | `ConnectionStrings:PostgresSql` | `Program.cs`: `cfg.GetConnectionString("PostgresSql")`, thiếu thì dừng với `Missing ConnectionStrings__PostgresSql.` | Biến `ConnectionStrings__PostgresSql` trong `compose.yaml` |
+| Cần extension DB nào? | Không | Vector lưu ở cột `real[]` thường ([[Bài 14 - Đưa phần AI của Ondo-Shop lên production\|Bài 14]]) | Image `postgres:17` chuẩn |
+| Giữ trạng thái gì ngoài DB? | Khóa mã hóa cookie | `PersistKeysToFileSystem(... "DataProtection:KeysDirectory")` | Volume `dpkeys:/keys` |
+| Dịch vụ ngoài? | Ollama, Groq (tùy chọn) | `AddHttpClient("ollama"...)`, `AddHttpClient("groq"...)` | Mạng nội bộ tới `ollama`; Internet ra Groq |
+| Kết nối dài? | SSE `/api/v1/ai/ask-stream` | `Features/Ai.cs` | Nginx tắt buffering cho đường này |
+| Bước chạy một lần? | `--migrate`, `--bootstrap-admin`, `--seed-demo` | Đầu `Program.cs` sau `builder.Build()` | Service `migrate`, `admin`, `seed` |
 
-| Câu hỏi | Ondo-Shop trả lời | Ảnh hưởng deploy |
-|---|---|---|
-| App nghe cổng nào? | 8080 (`ASPNETCORE_HTTP_PORTS`) | Nginx upstream `127.0.0.1:8080` |
-| Connection string tên gì? | `ConnectionStrings:PostgresSql` | Biến `ConnectionStrings__PostgresSql` |
-| DB có extension? | Lịch sử migration từng dùng `vector` | Image `pgvector/pgvector:pg17` |
-| Dịch vụ ngoài? | SMTP (OTP, STARTTLS), Ollama/Groq (AI) | Credential, outbound 587, mạng nội bộ |
-| Kết nối dài? | SignalR `/hubs/chat`, SSE `AskStream` | Nginx: WebSocket upgrade, tắt buffering |
-| Cache? | `AddDistributedMemoryCache()` (RAM của API) | **Chưa** cần Redis dù có lớp tên `RedisCacheService` |
+Ba project .NET của Ondo-Shop thật (API, Service, Repository) chạy **trong cùng một tiến trình** `MySystem.API.dll`: một container API, không phải ba. Dự án mẫu gộp hết vào một project cho gọn.
 
-Cách lập bảng cho dự án bất kỳ: tìm `GetConnectionString`, `GetSection`, `IOptions`, `UseNpgsql`, client SMTP/HTTP trong source. Có package Redis chưa có nghĩa app cần Redis lúc khởi động: đọc luồng khởi tạo.
+> [!tip] Cách lập bảng cho dự án của bạn
+> Tìm trong source các từ: `GetConnectionString`, `GetSection`, `Configuration[`, `IOptions`, `UseNpgsql`/`UseSqlServer`, `AddHttpClient`, `SmtpClient`, `AddStackExchangeRedisCache`. Với mỗi chỗ tìm thấy, lần theo: **được đăng ký ở đâu** trong `Program.cs` → **có thật sự được gọi** lúc khởi động hay chỉ khi một tính năng chạy. Ví dụ Ondo-Shop thật có một lớp tên `RedisCacheService` nhưng `Program.cs` đăng ký `AddDistributedMemoryCache()` (cache trong RAM): app **không** cần Redis để chạy. Ghi bằng chứng dạng `Program.cs:34` để lần sau source đổi thì biết kiểm lại chỗ nào.
 
 ## Phần 2. Frontend: cùng origin, không `localhost`
 
+`frontend/src/api.ts` của dự án mẫu:
+
 ```typescript
-// frontend/src/api/axiosClient.ts
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_ORIGIN
-  ?? (import.meta.env.PROD ? '' : 'http://localhost:5000')
-).replace(/\/+$/, '');
+// Giá trị VITE_API_ORIGIN được NHÚNG VÀO JavaScript LÚC BUILD,
+// đổi biến môi trường trên VPS sau đó không có tác dụng.
+// Production: để rỗng → gọi /api/... cùng tên miền với trang (Nginx chuyển vào API).
+export const API_BASE = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '');
 ```
 
-- Production build với giá trị rỗng → request đi `/api/v1/product`, trình duyệt ghép thành `https://shop.example.com/api/v1/product`. SignalR thành `/hubs/chat`.
-- **Đừng đặt biến thành `/api`**: service đã có `/api/v1/...`, sẽ thành `/api/api/v1/...`.
-- `VITE_*` nhúng vào JavaScript **lúc build** **[Chính thức]** ([Vite: Env and mode](https://vite.dev/guide/env-and-mode)). Đổi biến môi trường trên VPS **không** sửa được bundle đã build; phải build lại.
+- Build production không đặt biến → `API_BASE` rỗng → request đi `/api/v1/product`, trình duyệt ghép thành `https://shop.example.com/api/v1/product`. Cùng origin, không cần CORS, không có mixed content.
+- **Đừng đặt biến thành `/api`**: mọi đường dẫn đã bắt đầu bằng `/api/v1/...`, sẽ thành `/api/api/v1/...`.
+- `VITE_*` nhúng vào JavaScript **lúc build** **[Chính thức]** ([Vite: Env and mode](https://vite.dev/guide/env-and-mode)). Đổi biến môi trường trên VPS **không** sửa được bundle đã build; phải build lại image `web`.
+- Khi chạy `npm run dev` trên máy, `vite.config.ts` chuyển `/api` sang `127.0.0.1:8080`, nên code vẫn gọi `/api` như production.
 
 ## Phần 3. Backend: cấu hình từ biến môi trường
 
-| Biến | Dùng để | Bí mật? |
-|---|---|---|
-| `ConnectionStrings__PostgresSql` | Kết nối PostgreSQL | Có (mật khẩu) |
-| `JwtOption__AccessTokenKey` | Ký và xác minh JWT | Có |
-| `JwtOption__Issuer`, `__Audience` | Định danh token | Không |
-| `MailOption__Host/Port/Mail/Password` | SMTP gửi OTP | Password có |
-| `Cors__Origins__0` | Origin được phép | Không |
-| `ReverseProxy__KnownProxy` | IP proxy được tin | Không |
-| `Deployment__Release` | Ghi header `X-App-Version` | Không |
+| Biến (trong `compose.yaml`) | Code đọc khóa | Dùng để | Bí mật? |
+|---|---|---|---|
+| `ConnectionStrings__PostgresSql` | `ConnectionStrings:PostgresSql` | Kết nối PostgreSQL | Có (mật khẩu) |
+| `AllowedHosts` | `AllowedHosts` | Tên miền app chấp nhận trong header `Host` | Không |
+| `ReverseProxy__KnownProxy` | `ReverseProxy:KnownProxy` | IP proxy được tin | Không |
+| `Deployment__Release` | `Deployment:Release` | Header `X-App-Version`, `/api/v1/version` | Không |
+| `DataProtection__KeysDirectory` | `DataProtection:KeysDirectory` | Nơi lưu khóa cookie (đặt sẵn trong Dockerfile = `/keys`) | Không (nhưng nội dung thư mục thì có) |
+| `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` | `Bootstrap:*` | Tạo admin đầu tiên, chỉ service `admin` | Mật khẩu có |
+| `Ai__Enabled`, `Groq__ApiKey`... | `Ai:*`, `Groq:*` | Trợ lý AI | API key có |
 
-ASP.NET Core đổi `__` thành `:` khi đọc biến môi trường **[Chính thức]** ([Configuration in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/)). JWT key phải **ổn định qua các lần deploy**: đổi key thì mọi token đang có mất hiệu lực.
+ASP.NET Core đổi `__` thành `:` khi đọc biến môi trường **[Chính thức]** ([Configuration in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/)). Giá trị không bí mật (mức log, tên model) nằm trong `appsettings.json`; biến môi trường ghi đè lên nó.
+
+### `AllowedHosts`: vì sao `curl` trên VPS có thể nhận 400
+
+ASP.NET Core chỉ chấp nhận request có header `Host` nằm trong `AllowedHosts`; tên khác bị trả **400** ngay. Production nên đặt đúng tên miền thay vì `*`, để app không trả lời cho tên miền lạ trỏ về IP của bạn. Nhưng khi bạn chạy `curl http://127.0.0.1:8080/...` trên VPS, header `Host` là `127.0.0.1`: nếu `AllowedHosts` chỉ có `shop.example.com` thì **chính lệnh kiểm tra của bạn** bị 400, kể cả bước verify của script deploy. Vì vậy dự án mẫu đặt:
+
+| Nơi | Giá trị |
+|---|---|
+| Lab (`compose.yaml`) | `localhost;127.0.0.1` |
+| VPS (`.env`) | `ALLOWED_HOSTS=shop.example.com;localhost;127.0.0.1` |
+
+[Đã chạy] Gửi `Host: evil.example` tới API của lab → `400`.
 
 ## Phần 4. Danh sách sửa trước khi công khai
 
-| Hiện trạng (bản đọc 12/10/2026) | Vì sao nguy hiểm | Sửa [Đề xuất] |
-|---|---|---|
-| FE hard-code `http://localhost:5000` | Khách gọi máy của chính họ | Cấu hình lúc build, production cùng origin |
-| `EnsureCreated` + seed khi khởi động | Không có lịch sử migration; tạo tài khoản demo | Tách migration và bootstrap admin ([[Bài 8 - Database, migration và seed|Bài 8]]) |
-| CORS cho mọi origin kèm credentials | Website lạ gọi API bằng cookie của khách | Khai báo đúng origin |
-| Cookie token `Secure=false` | Cookie có thể đi qua HTTP | `Secure`, `HttpOnly`, `SameSite` phù hợp |
-| Đăng ký nhận role từ client | Ai cũng tự xin role Admin | Đăng ký công khai chỉ tạo Customer |
-| RAG endpoints / Hub chưa có auth | FE ẩn nút không phải bảo vệ server | `[Authorize]` ở server, danh tính lấy từ token |
-| Swagger `Development \|\| true` | Lộ toàn bộ API ở production | Chỉ bật ở Development |
-| Chưa có forwarded headers, health | Rate limit thấy IP proxy; không kiểm tra được DB | Phần 5 và 6 |
+Đây là những lỗi Ondo-Shop thật từng có. Cột cuối chỉ chỗ dự án mẫu đã sửa để bạn đối chiếu.
 
-Danh sách này **không** phải một cuộc audit bảo mật đầy đủ; nó là mức tối thiểu trước khi có người dùng thật.
+| Lỗi từng có | Vì sao nguy hiểm | Sửa | Trong dự án mẫu |
+|---|---|---|---|
+| Frontend ghi cứng `http://localhost:5000` | Khách gọi máy của chính họ | Cấu hình lúc build, production cùng origin | `frontend/src/api.ts` |
+| `EnsureCreated` + seed khi khởi động | Không có lịch sử migration; tạo tài khoản demo trên production | Migration và bootstrap admin là bước riêng | `--migrate`, `--bootstrap-admin` ([[Bài 8 - Database, migration và seed\|Bài 8]]) |
+| CORS cho mọi origin kèm cookie | Website lạ gọi API bằng cookie của khách | Cùng origin, không mở CORS | Không có `AddCors` |
+| Cookie đăng nhập `Secure=false` | Cookie có thể đi qua HTTP | `Secure`, `HttpOnly`, `SameSite` | `Program.cs` phần "Đăng nhập bằng cookie" |
+| Đăng ký nhận `role` từ client | Ai cũng tự xin quyền Admin | Không có đăng ký công khai; admin tạo bằng lệnh | `Features/Auth.cs` chỉ có login |
+| Endpoint AI, hub chat không kiểm quyền | Ẩn nút trên giao diện không phải bảo vệ | Kiểm quyền ở server | `reindex` và sửa sản phẩm có `RequireAuthorization("Admin")` |
+| Swagger luôn bật | Lộ toàn bộ API | Chỉ bật ở Development | Dự án mẫu không cài Swagger |
+| Chưa có forwarded headers, health | Rate limit thấy IP proxy; không kiểm được DB | Phần 5 và 6 | `Program.cs` |
+
+Danh sách này **không** phải một cuộc kiểm tra bảo mật đầy đủ; nó là mức tối thiểu trước khi có người dùng thật.
 
 ## Phần 5. Tin đúng proxy
 
-Nginx chạy trên host, API trong container. Kết nối Nginx → API đi qua gateway của mạng Docker (ví dụ `172.30.70.1` nếu mạng Compose đặt subnet `172.30.70.0/24`). Mặc định ASP.NET Core chỉ tin proxy **loopback**, nên phải khai báo IP này **[Chính thức]** ([Forwarded Headers Middleware](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer)):
+Nginx đứng trước API. API chỉ thấy kết nối từ IP của Nginx; IP thật của khách và việc khách dùng HTTPS nằm trong hai header Nginx gửi kèm: `X-Forwarded-For` và `X-Forwarded-Proto`. Mặc định ASP.NET Core chỉ tin các header này nếu proxy ở **loopback** (`127.0.0.1`), mà Nginx thì không ở loopback của container. Đoạn trong `Program.cs`:
 
 ```csharp
-using Microsoft.AspNetCore.HttpOverrides;
-using System.Net;
-
-var trustedProxy = builder.Configuration["ReverseProxy:KnownProxy"];
-if (!string.IsNullOrWhiteSpace(trustedProxy))
+var knownProxy = cfg["ReverseProxy:KnownProxy"];
+if (!string.IsNullOrWhiteSpace(knownProxy))
 {
-    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
     {
-        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        options.ForwardLimit = 1;
-        options.KnownProxies.Add(IPAddress.Parse(trustedProxy));
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = 1;                          // chỉ đọc 1 chặng cuối, do Nginx của mình thêm
+        o.KnownProxies.Add(IPAddress.Parse(knownProxy));
     });
 }
-
-var app = builder.Build();
-app.UseForwardedHeaders();   // trước mọi middleware đọc scheme/IP (auth, rate limiter, logging)
+// ...
+app.UseForwardedHeaders();   // TRƯỚC mọi middleware đọc IP hay scheme
+app.Use(/* ghi log rid=... from IP (scheme) */);
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();        // sau Authentication để biết người gọi là ai
 ```
 
-- Mặc định chỉ tin `::1` và `127.0.0.0/8`. `ForwardedHeaders` mặc định là `None`, nên phải gán rõ.
-- **Tránh** biến `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`: nó **xóa** danh sách proxy tin cậy, tức tin mọi nguồn **[Chính thức]**.
-- Trên .NET 10, `KnownNetworks` đã lỗi thời. Cần tin cả một dải thì dùng `KnownIPNetworks` với `System.Net.IPNetwork`.
+**IP nào là `KnownProxy`?** Là địa chỉ mà **API nhìn thấy** khi Nginx gọi vào, không phải địa chỉ Nginx gọi tới:
 
-Đừng "clear danh sách proxy cho chạy hết": như vậy khách tự gửi `X-Forwarded-For` để giả IP. Đổi sơ đồ mạng (thêm Cloudflare, load balancer) thì xác định lại proxy đáng tin.
+| Môi trường | Nginx gọi tới | API thấy kết nối từ | `KnownProxy` |
+|---|---|---|---|
+| Lab | `api:8080` (trong mạng Docker) | IP của container `proxy`: `172.30.71.10` (đặt cố định trong `compose.yaml`) | `172.30.71.10` |
+| VPS | `127.0.0.1:8080` (cổng publish của host) | **Gateway** của mạng Docker: `172.30.70.1` (vì mạng đặt subnet cố định `172.30.70.0/24`) | `KNOWN_PROXY=172.30.70.1` trong `.env` |
+
+Trên VPS kiểm tra gateway bằng `docker network inspect ondo-shop_appnet --format '{{(index .IPAM.Config 0).Gateway}}'` ([[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]).
+
+- `ForwardedHeaders` mặc định là `None`, nên phải gán rõ.
+- **Tránh** biến `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`: nó **xóa** danh sách proxy tin cậy, tức tin mọi nguồn **[Chính thức]** ([Forwarded Headers Middleware](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer)).
+- `KnownProxy` phải **vào được container**: chỉ ghi trong `.env` là chưa đủ, phải có dòng `ReverseProxy__KnownProxy: ${KNOWN_PROXY}` trong `environment` của `compose.yaml` (file VPS của dự án mẫu đã có). Thiếu dòng này thì không có lỗi nào hiện ra, API chỉ lặng lẽ thấy mọi khách là `172.30.70.1`.
+
+> [!example] Hậu quả khi thiếu (chuỗi lỗi học viên hay gặp)
+> Không có `KnownProxy` → API thấy mọi request từ `172.30.70.1` qua `http`. Kéo theo: log không có IP thật của khách; rate limit "5 lần đăng nhập mỗi phút mỗi IP" thành 5 lần cho **cả** website; app tưởng mình chạy `http`, nên đường dẫn chuyển hướng nó tự sinh sai về `http://`.
 
 ## Phần 6. Health: live và ready
 
 ```csharp
-app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
-
-app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+app.MapGet("/health/ready", async (AppDbContext db, ILogger<Program> log, CancellationToken ct) =>
 {
     try
     {
@@ -139,21 +170,28 @@ app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
         _ = await db.Users.AnyAsync(ct);
         return Results.Ok(new { status = "ready" });
     }
-    catch
+    catch (Exception ex)
     {
-        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        // Chi tiết lỗi chỉ nằm trong log nội bộ; bên ngoài chỉ thấy 503.
+        log.LogWarning("Readiness failed: {Error}", ex.GetBaseException().Message);
+        return Results.Json(new { status = "not ready" }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-}).AllowAnonymous();
+});
 ```
 
 | Endpoint | Trả lời | Không chứng minh |
 |---|---|---|
-| `/health/live` | Pipeline còn đáp ứng | Database có dùng được không |
-| `/health/ready` | Kết nối, schema, quyền đọc bằng **tài khoản thật của API** | SMTP, Ollama, đặt hàng có chạy không |
+| `/health/live` | Tiến trình còn đáp ứng | Database có dùng được không |
+| `/health/ready` | Kết nối, schema, quyền đọc bằng **tài khoản thật của API** (`ondo_app`) | AI, đăng nhập, thêm sản phẩm có chạy không |
 
 - Bảng trống vẫn ready: đang kiểm tra **schema và quyền**, không phải có dữ liệu.
-- 503 không kèm exception hay connection string ra ngoài.
-- Readiness **không** gửi email hay gọi thanh toán thật. Kiểm tra cuối cùng luôn là một request nghiệp vụ: `GET /api/v1/product` trả `success: true` và `data.items`.
+- Bên ngoài chỉ thấy `503 {"status":"not ready"}`. Nguyên nhân nằm trong **log**: `docker compose logs api` có dòng `Readiness failed: ...`. Ví dụ [Đã chạy] ở Lab 1: `28P01: password authentication failed for user "ondo_app"`; khi `db` dừng: `Name or service not known`.
+- Kiểm tra cuối cùng luôn là một request nghiệp vụ: `GET /api/v1/product` trả `"success":true`.
+
+> [!question]- Thử đoán: `db` healthy, `/health/live` 200, `/health/ready` 503
+> Log API có dòng `Readiness failed: 42P01: relation "Products" does not exist`. Bước kiểm tra tiếp theo là gì, trước khi đụng DNS, CORS hay Nginx?
+>
+> > Request đã tới API (live 200), database đang nhận kết nối (healthy), mật khẩu đúng (không phải 28P01). Mã `42P01` nghĩa là **bảng chưa có**: migration chưa chạy, hoặc chạy vào database khác. Kiểm: `docker compose run --rm migrate` và đọc mã thoát. Nếu lỗi là `42501: permission denied for table Products` thì bảng có nhưng `ondo_app` không có quyền: xem `init-db.sh` đã chạy chưa ([[PostgreSQL role và quyền]]).
 
 > [!csharp] So với cách bạn quen
 > | Laptop / Render | VPS |
@@ -165,7 +203,7 @@ app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
 
 ## Phần 7. Gửi email từ VPS
 
-Phần này để hiểu, không có lab riêng. Ondo-Shop gửi OTP qua SMTP cổng 587 (STARTTLS), cấu hình bằng `MailOption__Host/Port/Mail/Password`. Trên laptop chạy được không có nghĩa là trên VPS chạy được.
+Dự án mẫu **không** gửi email. Ondo-Shop thật gửi mã OTP qua SMTP cổng 587, và đây là chỗ hay hỏng khi lên VPS, nên đọc để biết. Không có bài tập riêng.
 
 **1. Nhà cung cấp VPS có thể chặn cổng gửi mail** **[Chính thức]**, kiểm tra trước khi chọn VPS:
 
@@ -192,16 +230,18 @@ Kiểm tra nhanh từ VPS: `nc -vz -w 5 smtp.TEN_DICH_VU 587`. Không kết nố
 
 Gmail yêu cầu **mọi** người gửi có SPF **hoặc** DKIM và gửi qua TLS; người gửi trên 5.000 thư/ngày phải có cả hai cùng DMARC **[Chính thức]** ([Google sender guidelines](https://support.google.com/a/answer/81126)). Dịch vụ gửi email sẽ đưa sẵn giá trị các bản ghi; việc của bạn là thêm vào DNS ([[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]) và bấm "verify".
 
-> [!tip] Kiểm tra cuối
+> [!tip] Kiểm tra cuối (khi dự án của bạn có gửi email)
 > Đăng ký một tài khoản thử trên production, nhận OTP vào Gmail, mở **Show original**: ba dòng SPF, DKIM, DMARC đều phải là `PASS`.
+
 ## Tóm tắt nhớ nhanh
 
-- Lập hợp đồng chạy: cổng, tên cấu hình, dịch vụ ngoài, kết nối dài.
+- Lập hợp đồng chạy bằng bằng chứng trong code: cổng, tên cấu hình, dịch vụ ngoài, kết nối dài, trạng thái cần giữ.
 - FE production gọi `/api/...` cùng origin; `VITE_*` cố định lúc build và công khai.
 - Tên biến phải khớp đúng khóa code đọc (`PostgresSql`).
-- Sửa CORS, cookie, role đăng ký, Swagger, auth của Hub trước khi công khai.
-- `UseForwardedHeaders` + `KnownProxies` đúng IP gateway; không tin mọi nguồn.
-- Live ≠ ready. Ready kiểm schema + quyền; request nghiệp vụ là bằng chứng cuối.
+- `AllowedHosts` gồm tên miền **và** `localhost;127.0.0.1` để lệnh kiểm tra trên VPS không bị 400.
+- Sửa CORS, cookie, role đăng ký, Swagger, kiểm quyền ở server trước khi công khai.
+- `UseForwardedHeaders` + `KnownProxies` = IP mà API **nhìn thấy** (lab `172.30.71.10`, VPS gateway `172.30.70.1`); không tin mọi nguồn.
+- Live ≠ ready. Ready kiểm schema + quyền; nguyên nhân 503 nằm trong log (`Readiness failed: ...`); request nghiệp vụ là bằng chứng cuối.
 - Email: kiểm tra VPS có chặn 587 không; dùng dịch vụ gửi email; SPF + DKIM + DMARC.
 
 ## Nguồn chính nên đọc
@@ -233,14 +273,14 @@ Gmail yêu cầu **mọi** người gửi có SPF **hoặc** DKIM và gửi qua 
 > > [!success]- Đáp án: D
 > > Vite thay giá trị vào JavaScript khi build. Muốn đổi phải build lại frontend.
 
-> [!question] 3. Sau Nginx, rate limiter theo IP chặn **tất cả** người dùng cùng lúc. Nguyên nhân khả dĩ nhất?
+> [!question] 3. Sau Nginx, giới hạn "5 lần đăng nhập mỗi phút mỗi IP" chặn **tất cả** người dùng cùng lúc. Nguyên nhân khả dĩ nhất?
 > - A. API thấy mọi request đến từ IP của proxy
 > - B. PostgreSQL đang khóa bảng lưu số request
 > - C. Firewall UFW đang chặn bớt cổng 443
 > - D. JWT key bị đổi nên ai cũng bị từ chối
 >
 > > [!success]- Đáp án: A
-> > Chưa cấu hình forwarded headers (hoặc chưa tin đúng proxy) nên mọi người dùng chung một "IP" và chung một hạn mức.
+> > Chưa cấu hình forwarded headers (hoặc `KnownProxy` sai IP) nên mọi người dùng chung một "IP" và chung một hạn mức. Log API cho thấy ngay: mọi dòng đều `from 172.30.70.1`.
 
 > [!question] 4. `/health/live` trả 200, `/health/ready` trả 503. Nên kiểm tra gì trước?
 > - A. Bản ghi DNS của tên miền
@@ -249,46 +289,89 @@ Gmail yêu cầu **mọi** người gửi có SPF **hoặc** DKIM và gửi qua 
 > - D. Phiên bản Node trên VPS
 >
 > > [!success]- Đáp án: C
-> > Request đã tới API (live 200). Ready lỗi nghĩa là phụ thuộc database có vấn đề: connection string, migration, quyền `ondo_app`.
+> > Request đã tới API (live 200). Ready lỗi nghĩa là phụ thuộc database có vấn đề: connection string, migration, quyền `ondo_app`. Đọc dòng `Readiness failed` trong `docker compose logs api` để biết cái nào.
 
-> [!question] 5. Vì sao đăng ký công khai không được nhận trường `role` từ client?
+> [!question] 5. Trên VPS, `AllowedHosts` chỉ có `shop.example.com`. Bạn chạy `curl -fsS http://127.0.0.1:8080/health/ready` trên VPS. Kết quả?
+> - A. 200, vì lệnh chạy ngay trên chính VPS
+> - B. 503, vì database chưa sẵn sàng phục vụ
+> - C. 400, vì `Host: 127.0.0.1` không được phép
+> - D. 502, vì không đi qua Nginx của VPS
+>
+> > [!success]- Đáp án: C
+> > `curl` gửi `Host: 127.0.0.1`; ASP.NET Core trả 400 trước khi tới endpoint. Vì vậy `.env` mẫu đặt `shop.example.com;localhost;127.0.0.1`. D sai: gọi thẳng cổng 8080 thì không có Nginx nào để trả 502.
+
+> [!question] 6. Vì sao đăng ký công khai không được nhận trường `role` từ client?
 > - A. Vì JSON không hỗ trợ trường tên `role`
 > - B. Vì client có thể tự xin quyền Admin
-> - C. Vì role làm token JWT dài quá giới hạn
+> - C. Vì role làm cookie dài quá giới hạn
 > - D. Vì PostgreSQL không lưu được kiểu enum
 >
 > > [!success]- Đáp án: B
-> > Server không được tin dữ liệu phân quyền do client gửi. Đăng ký công khai chỉ tạo Customer.
+> > Server không được tin dữ liệu phân quyền do client gửi. Đăng ký công khai chỉ tạo khách hàng thường; admin đầu tiên tạo bằng lệnh `--bootstrap-admin` ([[Bài 8 - Database, migration và seed|Bài 8]]).
 
 ## Thực hành
 
-### Bài tập 1: Bảng hợp đồng chạy
-Mở source Ondo-Shop hiện tại, tự điền lại bảng ở Phần 1 bằng bằng chứng (tên file + dòng). Ghi chỗ nào khác với bài (source có thể đã đổi từ 12/10/2026).
+Mọi lệnh chạy ở **máy cá nhân · PowerShell**, trong thư mục `ondo-shop-mau`, lab của Lab 1 đang chạy.
 
-### Bài tập 2: Sửa trên nhánh riêng
-```powershell
-git switch -c hoc-vps
-```
-Thực hiện Phần 2, 5, 6 và các dòng trong Phần 4 mà source của bạn còn mắc. Sau đó:
+### Bài tập 1: Bảng hợp đồng chạy cho dự án của bạn
+Lấy dự án .NET của chính bạn (hoặc Ondo-Shop thật nếu có). Tự điền bảng ở Phần 1, mỗi dòng ghi **bằng chứng** dạng `TenFile.cs:dòng`. Đánh dấu dòng nào khác dự án mẫu. Chưa có dự án riêng: điền bảng cho dự án mẫu mà không nhìn bài, rồi đối chiếu.
 
+### Bài tập 2: Host lạ bị chặn
 ```powershell
-dotnet build System/MySystem.slnx -c Release
-cd frontend; npm ci; npm run build; cd ..
+curl.exe -s -o NUL -w "%{http_code}`n" -H "Host: evil.example" http://127.0.0.1:8080/api/v1/version
+curl.exe -s -o NUL -w "%{http_code}`n" http://127.0.0.1:8080/api/v1/version
 ```
 
-> [!success]- Kết quả mong đợi
-> Cả hai build thành công. Tìm trong `frontend/dist/assets/*.js` không còn chuỗi `localhost:5000`. `git diff` chỉ chứa thay đổi bạn hiểu.
+> [!success]- Kết quả [Đã chạy]
+> Dòng đầu `400`, dòng sau `200`. Đọc `AllowedHosts` trong `compose.yaml` để giải thích.
 
-### Bài tập 3: Thử health trên Lab 1
-Build lại image, chạy bằng compose của [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]], gọi `/health/live` và `/health/ready`. Dừng `db` (`docker compose stop db`) rồi gọi lại.
+### Bài tập 3: Ai được tin `X-Forwarded-For`
+Gửi cùng một header giả hai lần: một lần thẳng vào API, một lần qua proxy, rồi đọc log.
 
-> [!success]- Kết quả mong đợi
-> Khi `db` dừng: live vẫn 200, ready 503. Bật lại `db`: ready trở về 200.
+```powershell
+curl.exe -s -o NUL -H "X-Forwarded-For: 1.2.3.4" http://127.0.0.1:8080/api/v1/version
+curl.exe -s -o NUL -H "X-Forwarded-For: 1.2.3.4" http://localhost:8000/api/v1/version
+docker compose logs api --tail 2
+```
+
+> [!success]- Kết quả [Đã chạy] và cách đọc
+> ```text
+> rid=0HNQQBRA6VVTB:00000001 GET /api/v1/version -> 200 in 5 ms from ::ffff:172.30.71.1 (http)
+> rid=6b50afe9ad8763ac418c6172d586d28a GET /api/v1/version -> 200 in 0 ms from 172.30.71.1 (http)
+> ```
+> **Không dòng nào là `1.2.3.4`**, và đó là kết quả đúng:
+> - Lần 1 gọi thẳng: kết nối đến từ gateway Docker (Docker Desktop chuyển cổng vào), không phải `172.30.71.10` nên header bị **bỏ qua**. Khách không giả được IP.
+> - Lần 2 qua proxy: Nginx dùng `$proxy_add_x_forwarded_for`, tức **nối** IP nó thấy vào sau chuỗi khách gửi: `1.2.3.4, 172.30.71.1`. API tin đúng một chặng cuối (`ForwardLimit = 1`) nên lấy `172.30.71.1`, là IP thật mà proxy thấy. Giá trị giả nằm ở chặng trước, không được tin.
+> - Lần 2 có `rid` dạng 32 ký tự hex: do Nginx tạo (`$request_id`); lần 1 không qua Nginx nên API tự tạo. Đây là cách nối log Nginx với log API ở [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]].
+> - Cả hai đều `(http)` vì lab không có HTTPS. Trên VPS, dòng qua Nginx sẽ là `(https)` và IP thật của khách.
+
+### Bài tập 4: Live và ready khi database dừng
+```powershell
+docker compose stop db
+curl.exe -s -w " %{http_code}`n" http://127.0.0.1:8080/health/ready
+curl.exe -s -w " %{http_code}`n" http://127.0.0.1:8080/health/live
+docker compose logs api --tail 3
+docker compose start db
+docker compose up -d --wait db
+curl.exe -s http://127.0.0.1:8080/health/ready
+```
+
+> [!success]- Kết quả [Đã chạy]
+> Khi `db` dừng: `{"status":"not ready"} 503` và live `{"status":"live"} 200`; log có dòng `Readiness failed: Name or service not known`: container `db` dừng thì tên `db` cũng biến khỏi DNS nội bộ của Docker, nên API không tra ra được địa chỉ. Bật lại: `{"status":"ready"}`. Bên ngoài không bao giờ thấy chi tiết lỗi.
+
+### Bài tập 5: Bundle không còn `localhost`
+```powershell
+docker run --rm --entrypoint sh ondo-shop-web:lab -c "grep -c localhost /usr/share/nginx/html/assets/*.js || true"
+```
+
+> [!success]- Kết quả [Đã chạy]
+> `0`: file JavaScript đã build không chứa chữ `localhost`. Làm lại với dự án React/Vue của bạn: `npm run build` rồi tìm trong thư mục `dist`.
 
 > [!todo] Tiêu chí tự kiểm tra
+> - [ ] Lập được bảng hợp đồng chạy có bằng chứng cho một dự án.
 > - [ ] Bundle frontend không còn `localhost`.
-> - [ ] Swagger tắt ở Production.
-> - [ ] Có `/health/live` và `/health/ready`, hành vi đúng khi DB dừng.
+> - [ ] Giải thích được vì sao Bài tập 3 không ra `1.2.3.4`, và `KnownProxy` trên VPS là IP nào.
+> - [ ] `/health/ready` trả 503 khi DB dừng và bạn tìm được lý do trong log.
 > - [ ] Tên mọi biến môi trường khớp khóa code đọc.
 
 ## Liên quan

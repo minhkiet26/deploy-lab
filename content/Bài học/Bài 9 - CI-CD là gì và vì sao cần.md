@@ -9,7 +9,7 @@ nguon_kiem_tra: 2026-12-09
 
 > [!abstract] Mục tiêu bài
 > Giải thích được **vì sao** cần CI/CD bằng chính 11 bước deploy tay; phân biệt [[Continuous Integration|CI]], [[Continuous Delivery]] và Continuous Deployment; biết CI làm những việc gì, CD làm những việc gì; so sánh bốn [[Chiến lược deploy|chiến lược deploy]].
-> **Thời gian:** khoảng 50 phút · **Cần:** [[Bài 8 - Database, migration và seed|Bài 8]], đã làm [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]
+> **Thời gian:** khoảng 50 phút · **Cần:** [[Bài 8 - Database, migration và seed|Bài 8]], đã làm [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]]. Bài dùng các từ Git: nhánh (branch), `main`, commit, pull request (PR), merge. Chưa quen thì đọc [[Git tối thiểu cho khóa này]] trước (20 phút).
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Vì sao migration phải là một bước riêng, chạy trước API mới?
@@ -24,7 +24,7 @@ Ondo-Shop đã sẵn sàng lên môi trường thật: cấu hình tách khỏi 
 
 Khóa này **không** bắt bạn đi đường đó. Bài này cho thấy vì sao, rồi [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]] dựng CI và đẩy image lên registry **trước** lần deploy đầu tiên. Từ đó VPS chỉ kéo image về, không bao giờ nhận file chép tay.
 
-Bài này dựa trên buổi chia sẻ *VNZ Training Camp – P1: CI/CD* bạn đã ghi chép ([[Nguồn đã kiểm chứng#Tài liệu gốc|tài liệu gốc]]).
+Ví dụ trong bài phỏng theo buổi chia sẻ công khai *VNZ Training Camp – P1: CI/CD* (xem [[Nguồn đã kiểm chứng]]).
 
 ---
 
@@ -44,8 +44,7 @@ Bài này dựa trên buổi chia sẻ *VNZ Training Camp – P1: CI/CD* bạn �
 
 Mỗi bước là một chỗ con người có thể quên hoặc làm sai: sửa config tay rồi production trỏ vào DB dev; quên backup nên lỗi không có đường lùi; dừng app để ghi đè nên khách đang thanh toán bị lỗi giữa chừng. Và **không ai biết** production đang chạy commit nào, ai deploy lúc mấy giờ.
 
-> [!info] Ngày xưa và bây giờ
-> .NET Framework cũ cần IIS làm web server, app chạy bên trong IIS. .NET hiện đại có Kestrel tích hợp sẵn, app tự nhận HTTP; phía trước chỉ cần một lớp nhẹ lo HTTPS và tên miền (Nginx như [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]).
+Với Docker, bước 3–8 gọn lại: thay vì chép file và ghi đè, ta build **một image** rồi thay **container** (như Lab 1). Nhưng vẫn phải nhớ thứ tự, nhớ backup, nhớ migrate trước, nhớ kiểm tra. CI/CD tự động hóa đúng phần "phải nhớ" đó.
 
 ## Phần 2. CI: kiểm tra code **sau khi ghép**
 
@@ -71,7 +70,22 @@ Hai PR sửa **hai file khác nhau** nên Git không báo conflict; merge xong `
 | **Code có sạch, an toàn?** | Format, lint, quét secret, quét thư viện lỗ hổng, SAST, quét image | Đúng chuẩn, không lỗ hổng đã biết |
 | **Đóng gói giao cho CD** | Build image, push registry (thường chỉ khi merge vào `main`) | Sẵn sàng deploy |
 
-CI đỏ → **branch protection** chặn merge. CI **không** bảo đảm code tốt nhất: test sơ sài thì CI xanh vẫn có thể sai. Thiết kế và logic là việc của code review.
+Các từ trong bảng, nói bằng lời thường:
+
+| Từ | Nghĩa | Trong dự án mẫu |
+|---|---|---|
+| **Unit test** | Kiểm một hàm nhỏ, không cần database hay mạng | 9 test, ví dụ `BootstrapRules` từ chối mật khẩu ngắn |
+| **Integration test** | Kiểm nhiều phần ghép lại với thứ thật (database thật chạy trong container) | 3 test gọi API thật với PostgreSQL |
+| **Coverage** | Bao nhiêu phần trăm dòng code được test chạy qua | Không đo (coverage cao không có nghĩa là test tốt) |
+| **Format, lint** | Kiểm cách viết: thụt lề, kiểu dữ liệu, lỗi hay gặp, mà không chạy code | `tsc` kiểm kiểu TypeScript của frontend |
+| **Quét secret** | Tìm mật khẩu, token lỡ commit vào Git | gitleaks |
+| **Quét thư viện** | So các thư viện bạn dùng với danh sách lỗ hổng đã công bố | `dotnet list package --vulnerable`, Dependabot |
+| **SAST** | Đọc source tìm mẫu code nguy hiểm (ghép chuỗi SQL...) | Không dùng ở khóa này |
+| **Quét image** | Tìm lỗ hổng trong các gói Linux bên trong image | Trivy, đọc thêm ở [[Bài 15 - Quan sát, bảo mật và xử lý sự cố\|Bài 15]] |
+
+Dự án **chưa có test nào** thì `dotnet test` vẫn xanh: không có gì để sai. CI khi đó chỉ chứng minh "build được". Đó là lý do dự án mẫu có sẵn vài test để bạn thấy CI đỏ thật khi code sai ([[Lab 2 - CI đầu tiên và image trên GHCR|Lab 2]]).
+
+CI đỏ → [[Branch protection|branch protection]] (luật của GitHub cho nhánh `main`) chặn merge. CI **không** bảo đảm code tốt nhất: test sơ sài thì CI xanh vẫn có thể sai. Thiết kế và logic là việc của code review (người khác đọc PR trước khi merge).
 
 ## Phần 3. CD: Delivery hay Deployment?
 
@@ -83,14 +97,22 @@ CI đỏ → **branch protection** chặn merge. CI **không** bảo đảm code
 | Lên production | **Người bấm duyệt** | Tự động hoàn toàn |
 | Hợp với | Đa số team, hệ thống cần kiểm soát | Bộ test rất mạnh, giám sát và rollback tự động |
 
-**[Chính thức]** ([Martin Fowler: Continuous Delivery](https://martinfowler.com/bliki/ContinuousDelivery.html)). Ondo-Shop đi theo **Continuous Delivery**: staging tự động, production có người duyệt ([[Bài 12 - CD tự động qua SSH|Bài 12]]).
+**[Chính thức]** ([Martin Fowler: Continuous Delivery](https://martinfowler.com/bliki/ContinuousDelivery.html)).
+
+### Staging là gì, có cần thêm VPS không?
+
+**[[Staging]]** là một bản sao của production để thử bản mới trước khi khách thấy: chạy **cùng image**, cấu hình giống, nhưng **database và bí mật riêng**, dữ liệu giả, tên miền riêng (ví dụ `staging.shop.example.com`). Có staging thì đường đi là: merge → tự deploy lên staging → người kiểm tra → người duyệt → production nhận **đúng image** đó.
+
+Staging tốn thêm: hoặc một VPS nữa, hoặc chạy chung VPS (thư mục, project Compose, database, tên miền con khác) và chịu rủi ro staging ăn hết RAM của production. [[Bài 12 - CD tự động qua SSH#Staging: có cần không?|Bài 12]] so sánh ba lựa chọn.
+
+**Khóa này không dựng staging.** Bạn có một VPS, một môi trường `production`. Bù lại: CI chặn lỗi trước khi merge, job deploy chờ **người duyệt** bấm nút ([[GitHub Environment]]: một "phòng" trên GitHub có bí mật riêng và có thể bắt chờ duyệt), backup trước migration, và rollback được trong một lệnh. Vậy khóa này đi theo **Continuous Delivery** không có staging: production có người duyệt ([[Bài 12 - CD tự động qua SSH|Bài 12]]).
 
 "Em có `deploy.sh` rồi, cần gì CD?" Script là bước tiến tốt, nhưng chạy từ **máy cá nhân** nghĩa là khóa SSH production nằm trên laptop; vẫn phải nhớ chạy đúng commit; không có lịch sử. CD là **đem script đó lên hệ thống tự động**: secret tập trung, mỗi lần có log, có người duyệt, có rollback.
 
 | Bước tay | CD làm thay |
 |---|---|
-| 4. Sửa config | Secret theo môi trường (GitHub Environments) |
-| 5. Copy file | Pull image từ registry, **cùng một image** cho staging và production |
+| 4. Sửa config | Secret theo môi trường (GitHub Environment), `.env` riêng trên mỗi máy |
+| 5. Copy file | Pull image từ registry, **cùng một image** đã qua CI (và qua staging nếu có) |
 | 6. Backup bản cũ | Image cũ vẫn trên registry; backup DB trước migration |
 | 7, 8, 10. Dừng, ghi đè, khởi động | Thay container theo chiến lược deploy |
 | 9. Migration | Bước migration tự động, trước app mới |
@@ -107,6 +129,8 @@ CI đỏ → **branch protection** chặn merge. CI **không** bảo đảm code
 
 Ondo-Shop một VPS, một container API dùng **Recreate**: vài giây gián đoạn khi thay container. Chấp nhận được ở quy mô này; [[Bài 16 - Khi một VPS không còn đủ|Bài 16]] bàn khi nào cần hơn.
 
+**Trong vài giây đó khách thấy gì?** Container API cũ dừng, container mới đang khởi động. Request đến lúc ấy tới Nginx, Nginx không kết nối được API nên trả **502 Bad Gateway** (người mở trang thấy trang lỗi của Nginx; frontend đang mở thì báo lỗi khi gọi API). Vài giây sau mọi thứ bình thường lại. Request **đang xử lý dở** khi container cũ nhận lệnh dừng: Docker gửi tín hiệu dừng và chờ tối đa 10 giây, ASP.NET Core dùng thời gian đó để trả nốt các request đang chạy. Request đến **sau** thì nhận 502 và không được lưu: người dùng phải bấm gửi lại. Vì vậy deploy vào giờ vắng khách, và ứng dụng có thanh toán cần thao tác "gửi lại không bị trùng" (idempotent).
+
 > [!warning] Rolling và Canary đòi hỏi schema tương thích
 > Hai phiên bản cùng chạy trên một DB nghĩa là schema phải dùng được cho **cả hai**. Đây là lý do của expand–contract ở [[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8]].
 
@@ -116,14 +140,15 @@ Ondo-Shop một VPS, một container API dùng **Recreate**: vài giây gián đ
 - CI kiểm tra code **sau khi ghép**, mỗi lần, tự động. Đỏ thì chặn merge.
 - CI xanh ≠ code tốt; chỉ là qua mọi kiểm tra team đặt ra.
 - Delivery: production có người duyệt. Deployment: tự động hết.
-- Build một lần, deploy nhiều nơi: staging và production cùng image.
-- Recreate đơn giản nhưng có downtime ngắn; rolling/canary cần schema tương thích.
+- Build một lần, deploy nhiều nơi: staging (nếu có) và production cùng image.
+- Staging = bản sao production với DB, bí mật riêng. Khóa này không dựng staging; bù bằng CI, người duyệt, backup, rollback.
+- Recreate đơn giản nhưng có vài giây 502; rolling/canary cần schema tương thích.
 
 ## Nguồn chính nên đọc
 - [Martin Fowler: Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html): bài gốc, đọc phần *Practices of Continuous Integration*.
 
 > [!tip] Chỗ nào chưa rõ?
-> - Tự kiểm tra: kể lại "vì sao Git không bắt được lỗi `GetAll`" bằng lời của bạn trong ba câu, rồi so với phần giải thích.
+> - Tự kiểm tra: kể lại "vì sao Git không bắt được lỗi `GetAll`" bằng lời của bạn trong ba câu, rồi so với phần giải thích. Nói được staging tốn thêm những gì.
 > - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
 > - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
@@ -165,7 +190,16 @@ Ondo-Shop một VPS, một container API dùng **Recreate**: vài giây gián đ
 > > [!success]- Đáp án: D
 > > CI chỉ kiểm tra những gì team đặt ra. Chất lượng thiết kế cần code review.
 
-> [!question] 5. Ondo-Shop một VPS, một container API. Chiến lược deploy nào hợp lý nhất lúc đầu?
+> [!question] 5. Bạn muốn có staging nhưng chỉ có một VPS 4 GB. Điều nào **bắt buộc**?
+> - A. Staging dùng chung database với production
+> - B. Staging dùng chung file `.env` với production
+> - C. Staging có database và bí mật riêng biệt
+> - D. Staging build image riêng từ source code
+>
+> > [!success]- Đáp án: C
+> > Dùng chung database thì một migration lỗi ở staging phá dữ liệu thật. D sai: staging phải chạy **đúng image** sẽ lên production.
+
+> [!question] 6. Ondo-Shop một VPS, một container API. Chiến lược deploy nào hợp lý nhất lúc đầu?
 > - A. Canary, chia 10% traffic sang bản mới
 > - B. Blue-Green với hai VPS chạy song song
 > - C. Recreate, chấp nhận vài giây gián đoạn
@@ -182,12 +216,25 @@ Với mỗi bước trong 11 bước deploy tay ở Phần 1, ghi vào bảng: C
 ### Bài tập 2: Phản biện
 Viết 3 câu phản biện kiểu "cần gì CI/CD, em làm tay cẩn thận là được", rồi tự trả lời mỗi câu bằng một tình huống cụ thể của Ondo-Shop.
 
+### Bài tập 3: Thấy 502 của Recreate
+**Máy cá nhân · PowerShell**, thư mục `ondo-shop-mau`, lab đang chạy. Mở hai cửa sổ. Cửa sổ 1 gọi API mỗi nửa giây qua proxy:
+
+```powershell
+while ($true) { "$(Get-Date -Format HH:mm:ss.f) " + (curl.exe -s -o NUL -w "%{http_code}" http://localhost:8000/api/v1/version); Start-Sleep -Milliseconds 500 }
+```
+
+Cửa sổ 2 thay container API như một lần deploy: `docker compose up -d --force-recreate api`. Xem cửa sổ 1, rồi `Ctrl+C`.
+
+> [!success]- Điều nên thấy
+> Một chuỗi `200`, xen vào một vài dòng `502` trong lúc container mới khởi động, rồi `200` trở lại. Số dòng 502 chính là "vài giây downtime" của Recreate trên máy bạn. [Đã chạy] 30 lần gọi cách nhau 0,3 giây: 29 lần `200`, 1 lần `502`. API .NET nhỏ khởi động rất nhanh; app lớn hơn sẽ có nhiều dòng 502 hơn.
+
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích ví dụ `GetAll` cho người chưa biết CI.
 > - [ ] Phân biệt Delivery và Deployment trong một câu.
-> - [ ] Chọn chiến lược deploy cho Ondo-Shop và nêu lý do.
+> - [ ] Chọn chiến lược deploy cho Ondo-Shop và nêu lý do; nói được khách thấy gì trong lúc Recreate.
+> - [ ] Giải thích staging là gì và vì sao khóa này không dựng.
 
 ## Liên quan
 - Bài trước: [[Bài 8 - Database, migration và seed]] · Tiếp theo: [[Bài 10 - CI với GitHub Actions và GHCR]]
-- Khái niệm: [[Continuous Integration]] · [[Continuous Delivery]] · [[Chiến lược deploy]] · [[Rollback]]
+- Khái niệm: [[Continuous Integration]] · [[Continuous Delivery]] · [[Staging]] · [[GitHub Environment]] · [[Branch protection]] · [[Chiến lược deploy]] · [[Rollback]]
 - [[00 - Mục lục]]

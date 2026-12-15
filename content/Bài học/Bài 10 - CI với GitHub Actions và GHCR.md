@@ -8,8 +8,8 @@ nguon_kiem_tra: 2026-12-09
 # Bài 10: CI với GitHub Actions và GHCR
 
 > [!abstract] Mục tiêu bài
-> Viết [[Workflow GitHub Actions|workflow]] CI cho Ondo-Shop: backend build + test (có PostgreSQL thật), frontend lint + build, quét secret. Khi merge vào `main`, CI **đóng gói hai image** (`api` và `web`) và đẩy lên **GHCR** ([[Registry]]), ghi lại **[[Tag và digest|digest]]**. Từ đây về sau, VPS **chỉ kéo image về**, không bao giờ nhận file chép tay.
-> **Thời gian:** khoảng 100 phút · **Cần:** [[Bài 9 - CI-CD là gì và vì sao cần|Bài 9]], repo Ondo-Shop trên GitHub
+> Đọc và chạy [[Workflow GitHub Actions|workflow]] CI của dự án mẫu: backend build + test (có PostgreSQL thật), frontend lint + build, quét secret. Khi merge vào `main`, CI **đóng gói hai image** (`api` và `web`) và đẩy lên **GHCR** ([[Registry]]), ghi lại **[[Tag và digest|digest]]**. Từ đây về sau, VPS **chỉ kéo image về**, không bao giờ nhận file chép tay.
+> **Thời gian:** khoảng 100 phút · **Cần:** [[Bài 9 - CI-CD là gì và vì sao cần|Bài 9]], [[Git tối thiểu cho khóa này]], tài khoản GitHub
 
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Ba nhóm việc của CI là gì?
@@ -19,7 +19,7 @@ nguon_kiem_tra: 2026-12-09
 > Trả lời ra giấy hoặc nói thành lời, rồi mới đọc tiếp.
 
 > [!warning] Mức kiểm chứng
-> Cú pháp và hành vi GHCR theo [GitHub Docs](https://docs.github.com/en/actions) được dẫn link; workflow **chưa chạy** trên repo Ondo-Shop lúc soạn. Phiên bản action (`@v4`, `@v6`...) đổi theo thời gian: kiểm tra trang của action trước khi dùng.
+> Workflow trong bài là file `.github/workflows/ci.yml` của dự án mẫu. Các lệnh bên trong (`dotnet tool restore`, `restore --locked-mode`, `build`, `has-pending-model-changes`, 12 test với PostgreSQL thật, `npm run lint`, `npm run build`, build hai image) đã chạy thật trên máy; cú pháp workflow theo [GitHub Docs](https://docs.github.com/en/actions). Phiên bản action (`@v7`...) đổi theo thời gian: lần đầu chạy mà báo không tìm thấy phiên bản, mở trang của action đó trên GitHub xem bản mới nhất.
 
 ## Vấn đề mở đầu
 
@@ -42,9 +42,9 @@ Vì runner là máy mới mỗi lần, **không** có gì từ lần trước, t
 
 ## Phần 2. Frontend cũng thành một image
 
-Để VPS không phải nhận thư mục `dist/`, frontend được đóng gói thành image `web`: một Nginx nhỏ chỉ phục vụ file tĩnh **[Đề xuất]**. Bộ `deploy-playbook` của bạn cũng làm vậy.
+Để VPS không phải nhận thư mục `dist/`, frontend được đóng gói thành image `web`: một Nginx nhỏ chỉ phục vụ file tĩnh **[Đề xuất]**. Bạn đã build nó ở [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]] (`ondo-shop-web:lab`).
 
-`frontend/Dockerfile`:
+`frontend/Dockerfile` của dự án mẫu:
 
 ```dockerfile
 FROM node:22-alpine AS build
@@ -52,37 +52,46 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build                 # VITE_API_ORIGIN rỗng → gọi /api cùng origin
+# Rỗng = gọi API cùng tên miền (/api/...). Giá trị này bị nhúng vào JavaScript lúc build.
+ARG VITE_API_ORIGIN=""
+ENV VITE_API_ORIGIN=$VITE_API_ORIGIN
+RUN npm run build
 
-FROM nginx:1.27-alpine AS final
-COPY deploy/web.conf /etc/nginx/conf.d/default.conf
+FROM nginx:1.30-alpine AS final
+COPY web.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
+EXPOSE 80
 ```
 
-`frontend/deploy/web.conf`:
+`frontend/web.conf` (đây là bản đầy đủ, dùng đúng bản này):
 
 ```nginx
 server {
     listen 80;
+    server_name _;
     root /usr/share/nginx/html;
 
+    # File trong /assets có mã băm trong tên (index-3f9a.js): nội dung đổi thì tên đổi,
+    # nên cho trình duyệt giữ 1 năm mà không cần hỏi lại.
     location /assets/ {
-        try_files $uri =404;
         expires 1y;
         add_header Cache-Control "public, immutable";
+        try_files $uri =404;
     }
 
+    # index.html không được giữ lâu: deploy bản mới thì khách phải nhận index.html mới.
     location / {
-        try_files $uri $uri/ /index.html;   # SPA fallback cho React Router
         add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;   # SPA: đường dẫn lạ vẫn trả index.html
     }
 }
 ```
 
 - Đây là [[Multi-stage build]] giống [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core|Bài 1]]: Node chỉ có ở giai đoạn build, image cuối chỉ có Nginx + file tĩnh.
-- Thêm `frontend/.dockerignore` loại `node_modules`, `dist`, `.env*`.
-- `web` **không** gọi API. Nginx trên host chia đường: `/api`, `/hubs` → API; còn lại → `web` ([[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]).
-- Phiên bản Node và Nginx trong ví dụ là mốc gợi ý; dùng đúng phiên bản dự án của bạn.
+- `frontend/.dockerignore` loại `node_modules`, `dist`, `.env*`.
+- `web` **không** gọi API và **không** chia đường. [[Nginx]] trên VPS chia: `/api`, `/health` → API; còn lại → `web` ([[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]). Vậy có **hai** Nginx: một trên VPS (cổng 80/443, HTTPS, chia đường), một trong image `web` (cổng 80 nội bộ, trả file).
+- **SPA** (single-page app): cả website là một file `index.html` + JavaScript; JavaScript tự đổi nội dung theo đường dẫn. Vì vậy đường dẫn lạ như `/san-pham/5` cũng phải trả `index.html` (dòng `try_files ... /index.html`).
+- Dự án của bạn dùng `pnpm` hoặc `yarn`: đổi `npm ci` thành `pnpm install --frozen-lockfile` hoặc `yarn install --immutable`, và chép đúng file khóa (`pnpm-lock.yaml`, `yarn.lock`).
 
 ## Phần 3. Registry, tag và digest
 
@@ -95,61 +104,74 @@ server {
 
 Tag `latest` không có nghĩa "mới nhất", chỉ là tag mặc định. VPS chạy image theo **digest**: thứ CI đã test chính xác là thứ VPS chạy **[Chính thức]** ([docker pull: by digest](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)).
 
-## Phần 4. Workflow CI cho Ondo-Shop
+## Phần 4. Workflow CI của dự án mẫu
 
-`.github/workflows/ci.yml`:
+`.github/workflows/ci.yml`, phần CI (job `deploy-production` ở cuối file để dành cho [[Bài 12 - CD tự động qua SSH|Bài 12]]):
 
 ```yaml
+# CI/CD của Ondo-Shop mẫu (Bài 10, 12; Lab 2, 4).
+# PR: kiểm tra backend, frontend, bí mật. Merge vào main: thêm đóng gói 2 image lên GHCR.
+# Deploy production chỉ chạy khi bạn đặt biến repo DEPLOY_ENABLED=true (Lab 4).
+
 name: ci
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
-
-permissions:
-  contents: read            # quyền tối thiểu mặc định cho mọi job
+  schedule:
+    - cron: "17 3 1 * *"    # 03:17 UTC ngày 1 hằng tháng: build lại để lấy base image đã vá (Bài 15)
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true  # PR push liên tục thì hủy lần chạy cũ
+  # PR: lượt mới hủy lượt cũ cho đỡ tốn phút chạy.
+  # main: KHÔNG hủy, vì lượt cũ có thể đang deploy giữa chừng (đang migration).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: postgres:17
         env:
-          POSTGRES_PASSWORD: ci_only
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ondo_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-retries 20
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      # Job chạy thẳng trên máy runner (không nằm trong container), còn service postgres được publish
+      # cổng 5432 ra runner. Vì vậy ở ĐÂY "localhost" đúng là nơi có database.
+      TEST_DB_CONNECTION: Host=localhost;Port=5432;Database=ondo_test;Username=postgres;Password=postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json      # hoặc dotnet-version: '10.0.x'
-          cache: true
-          cache-dependency-path: '**/packages.lock.json'
-      - run: dotnet restore System/MySystem.slnx --locked-mode
+          global-json-file: global.json
+      - name: Cài công cụ dotnet-ef (khai báo trong dotnet-tools.json)
+        run: dotnet tool restore
+      - name: Restore đúng phiên bản đã khóa
+        run: dotnet restore System/MySystem.slnx --locked-mode
       - run: dotnet build System/MySystem.slnx -c Release --no-restore
-      - run: dotnet test System/MySystem.slnx -c Release --no-build
-        env:
-          ConnectionStrings__PostgresSql: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=ci_only
-      - run: dotnet ef migrations has-pending-model-changes --project System/src/MySystem.Repository --startup-project System/src/MySystem.API
-      - run: dotnet list System/MySystem.slnx package --vulnerable --include-transitive
+      - name: Model và migration phải khớp (không có thay đổi chưa tạo migration)
+        run: dotnet ef migrations has-pending-model-changes --project System/src/MySystem.API --configuration Release --no-build
+      - name: Test (đơn vị + tích hợp với PostgreSQL thật)
+        run: dotnet test --solution System/MySystem.slnx -c Release --no-build
 
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -157,92 +179,134 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
-      - run: "! grep -rq 'localhost:5000' dist/assets"   # chặn bundle còn localhost
 
   secrets:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # quét cả lịch sử commit, không chỉ bản mới nhất
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Repo thuộc một ORGANIZATION thì action này cần license miễn phí:
+          # GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
   publish:
     needs: [backend, frontend, secrets]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write                       # chỉ job này được đẩy image
-    outputs:                                # Bài 12 dùng hai digest này để deploy
+      packages: write
+    outputs:
       api_digest: ${{ steps.api.outputs.digest }}
       web_digest: ${{ steps.web.outputs.digest }}
-    env:
-      PREFIX: ghcr.io/${{ github.repository_owner }}/ondo-shop
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - name: Tên image (GHCR bắt buộc chữ thường)
+        run: echo "PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ondo-shop" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
       - id: api
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile
+          pull: true
           push: true
-          tags: ${{ env.PREFIX }}-api:${{ github.sha }}
+          tags: ${{ env.PREFIX }}/api:sha-${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
       - id: web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: frontend
-          file: frontend/Dockerfile
+          pull: true
           push: true
-          tags: ${{ env.PREFIX }}-web:${{ github.sha }}
+          tags: ${{ env.PREFIX }}/web:sha-${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
-      - run: |
-          echo "api digest = ${{ steps.api.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "web digest = ${{ steps.web.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Ghi digest vào trang tóm tắt của lượt chạy
+        run: |
+          {
+            echo "### Image đã đẩy lên GHCR"
+            echo "- api: \`$PREFIX/api@${{ steps.api.outputs.digest }}\`"
+            echo "- web: \`$PREFIX/web@${{ steps.web.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 ```
 
 | Khối | Vì sao |
 |---|---|
+| `on: pull_request`, `push` lên `main` | Mỗi PR được kiểm; mỗi lần merge vào `main` thì kiểm lại rồi đóng gói |
+| `schedule` hằng tháng | Build lại để image nhận bản vá mới của base image, kể cả khi code không đổi ([[Bài 15 - Quan sát, bảo mật và xử lý sự cố\|Bài 15]]) |
+| `concurrency` có điều kiện | PR: lượt mới hủy lượt cũ cho đỡ tốn. `main`: **không** hủy, vì lượt cũ có thể đang deploy giữa chừng (đang migration). Đặt `cancel-in-progress: true` cho mọi thứ là một lỗi hay gặp |
 | `permissions: contents: read` ở đầu | `GITHUB_TOKEN` chỉ đọc repo; job nào cần hơn thì xin riêng **[Chính thức]** ([Controlling permissions for GITHUB_TOKEN](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/controlling-permissions-for-github_token)) |
 | `services: postgres` | Integration test chạy với **PostgreSQL thật** (cùng image production), xóa khi job xong |
+| `Host=localhost` trong `TEST_DB_CONNECTION` | [[Bài 2 - Cổng, mạng, dữ liệu và bí mật\|Bài 2]] dặn không dùng `localhost` để gọi DB **từ trong container**. Ở đây job chạy thẳng trên máy runner (không trong container), còn service postgres publish cổng 5432 ra runner: `localhost` đúng là nơi có database |
+| `dotnet tool restore` | Runner mới tinh không có `dotnet-ef`. Lệnh này cài đúng phiên bản ghi trong `dotnet-tools.json`; thiếu bước này thì bước `dotnet ef` báo không tìm thấy lệnh |
 | `--locked-mode`, `npm ci` | Cài **đúng** phiên bản trong lockfile; lockfile lệch là lỗi, không tự "sửa" |
-| `has-pending-model-changes` | Bắt drift schema ([[Bài 8 - Database, migration và seed#Phần 4. Drift: build xanh chưa chắc schema khớp|Bài 8]]) |
-| `grep localhost` | Biến bài học [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]] thành **cổng kiểm tra** tự động |
-| `publish` chỉ khi `push` lên `main` | PR chỉ kiểm tra; image chỉ sinh ra từ code **đã merge** |
+| `has-pending-model-changes` | Bắt quên migration ([[Bài 8 - Database, migration và seed#Phần 4. Drift: build xanh chưa chắc schema khớp\|Bài 8]]); mã 1 làm job đỏ |
+| `npm run lint` | Ở dự án mẫu là `tsc --noEmit`: kiểm kiểu TypeScript, không sinh file |
+| `fetch-depth: 0` | Lấy cả lịch sử commit để gitleaks quét mọi commit cũ, không chỉ bản mới nhất |
+| `publish` chỉ khi không phải PR và ở `main` | PR chỉ kiểm tra; image chỉ sinh ra từ code **đã merge** |
 | `needs` ở `publish` | Không có image nào lên registry nếu một kiểm tra đỏ |
 | `packages: write` chỉ ở `publish` | Đẩy GHCR bằng `GITHUB_TOKEN`, không cần token cá nhân **[Chính thức]** ([Publishing Docker images](https://docs.github.com/en/actions/use-cases-and-examples/publishing-packages/publishing-docker-images)) |
+| `PREFIX` với `${GITHUB_REPOSITORY_OWNER,,}` | GHCR bắt buộc tên chữ thường. `,,` là cú pháp Bash đổi chuỗi thành chữ thường: tài khoản `NguyenVanA` thành `ghcr.io/nguyenvana/ondo-shop` |
+| `pull: true` | Luôn kéo base image mới nhất khi build, để nhận bản vá |
+| `cache-from/to: type=gha` | Lưu các lớp image vào bộ nhớ đệm của GitHub Actions; lần sau chỉ build lại lớp đổi |
 | `outputs` `api_digest`, `web_digest` | Job deploy ở [[Bài 12 - CD tự động qua SSH\|Bài 12]] nhận đúng hai digest vừa đẩy |
-| Label `revision` | Sau này kiểm tra container đang chạy đúng commit nào ([[Bài 12 - CD tự động qua SSH|Bài 12]]) |
-| `GITHUB_STEP_SUMMARY` | Digest hiện ngay trên trang kết quả workflow, để bạn chép dùng ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]] |
+| Label `revision` | Sau này kiểm tra container đang chạy đúng commit nào |
+| `GITHUB_STEP_SUMMARY` | Một file đặc biệt: ghi gì vào đó thì hiện trên trang kết quả của lượt chạy. Digest hiện ngay ở đó để bạn chép dùng ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS\|Bài 11]] |
 
-> [!info] Cần chuẩn bị trong repo
-> `global.json` (khóa phiên bản SDK), `packages.lock.json` (bật `RestorePackagesWithLockFile` trong `Directory.Build.props`), `frontend/.nvmrc`, script `lint` trong `package.json`, và hai Dockerfile. Thiếu cái nào thì sửa workflow theo repo thật, đừng xóa bước kiểm tra cho xanh.
+> [!info] Các file chuẩn bị trong repo (dự án mẫu có sẵn, dự án của bạn thì tạo thế này)
+> | File | Để làm gì | Tạo bằng |
+> |---|---|---|
+> | `global.json` | Khóa phiên bản .NET SDK | `dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature` |
+> | `dotnet-tools.json` | Khai báo công cụ `dotnet-ef` | `dotnet new tool-manifest` rồi `dotnet tool install dotnet-ef` |
+> | `packages.lock.json` | Khóa phiên bản NuGet | Thêm `<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>` vào `<PropertyGroup>` của mỗi `.csproj`, chạy `dotnet restore`, commit file sinh ra |
+> | `frontend/.nvmrc` | Phiên bản Node | Một dòng: `22` |
+> | `frontend/package-lock.json` | Khóa phiên bản npm | `npm install` một lần rồi commit |
+> | Script `lint` trong `package.json` | Kiểm tra code frontend | `"lint": "tsc --noEmit"` (hoặc ESLint nếu dự án có) |
+>
+> Thiếu cái nào thì tạo cái đó, đừng xóa bước kiểm tra cho xanh.
 
-> [!tip] Tên image phải chữ thường
-> GHCR yêu cầu tên owner và image viết thường. Nếu tên tài khoản GitHub có chữ hoa, đổi `github.repository_owner` thành chuỗi chữ thường cố định.
+> [!warning] Repo thuộc một organization: gitleaks cần license
+> `gitleaks-action` miễn phí cho repo của **tài khoản cá nhân**. Repo nằm trong một **organization** thì job `secrets` đỏ với thông báo thiếu `GITLEAKS_LICENSE`. Xin license miễn phí ở [gitleaks.io](https://gitleaks.io), lưu thành secret `GITLEAKS_LICENSE`, rồi bỏ dấu `#` ở dòng tương ứng trong workflow.
+
+### Image trên GHCR: riêng tư hay công khai?
+
+Image mới đẩy lên GHCR mặc định **riêng tư**. Đổi thành công khai ở trang package → **Package settings → Change visibility**.
+
+| | Riêng tư (mặc định, khóa này dùng) | Công khai |
+|---|---|---|
+| VPS kéo về | Cần token `read:packages` ([[Bài 6 - SSH và chuẩn bị VPS Ubuntu\|Bài 6]]), token hết hạn phải thay | Không cần token |
+| Ai tải được | Chỉ bạn và người được cấp quyền | Bất kỳ ai |
+| Rủi ro | Quên gia hạn token thì deploy hỏng | Ai cũng đọc được mọi file trong image: code đã biên dịch (dịch ngược được), cấu hình; lỡ đóng gói bí mật thì lộ |
+
+Image đúng cách không chứa bí mật (bí mật nằm ở `.env` trên VPS), nên công khai không phải thảm họa. Nhưng riêng tư là mặc định an toàn hơn, và việc quản lý token là kỹ năng bạn cần cho dự án thật.
 
 ## Phần 5. Đặt cổng: branch protection
 
-CI đỏ mà vẫn merge được thì CI chỉ là trang trí. Vào **Settings → Branches** (hoặc **Rules → Rulesets**) cho `main`:
+CI đỏ mà vẫn merge được thì CI chỉ là trang trí. [[Branch protection]] là luật GitHub áp lên nhánh `main`.
 
-- Bắt buộc qua pull request.
-- **Require status checks to pass**: chọn `backend`, `frontend`, `secrets`.
-- Yêu cầu nhánh cập nhật với `main` trước khi merge.
-- Không cho force push, không cho xóa nhánh.
+> [!warning] Repo phải công khai (gói Free)
+> Với gói GitHub Free, branch protection và ruleset chỉ có hiệu lực cho **repo công khai**. Repo riêng tư cần gói trả phí ([GitHub plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)). Dự án mẫu không có bí mật nào trong code, nên để repo **công khai** là hợp lý cho khóa này.
 
-**[Chính thức]** ([About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches))
+Vào **Settings → Rules → Rulesets → New branch ruleset** (hoặc **Settings → Branches** ở giao diện cũ), áp cho `main`:
+
+- **Require a pull request before merging.**
+- **Require status checks to pass**: thêm `backend`, `frontend`, `secrets`. Tên chỉ hiện trong danh sách chọn **sau khi** workflow đã chạy ít nhất một lần.
+- **Block force pushes**, **Restrict deletions**.
+- **Bypass list để trống**. Bạn là chủ repo (admin); nếu ruleset cho admin vượt qua (hoặc ở giao diện cũ, không tích **Do not allow bypassing the above settings**) thì bạn vẫn push thẳng được lên `main` và tưởng cấu hình sai.
+
+**[Chính thức]** ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets))
 
 `publish` không nằm trong danh sách bắt buộc vì nó không chạy trên PR.
 
@@ -251,9 +315,11 @@ CI đỏ mà vẫn merge được thì CI chỉ là trang trí. Vào **Settings 
 - Secret khai báo ở **Settings → Secrets and variables → Actions**, đọc bằng `${{ secrets.TEN }}`. GitHub che giá trị trong log, nhưng **đừng** `echo` hay ghi ra file artifact.
 - Workflow `pull_request` từ **fork** không nhận secret và `GITHUB_TOKEN` chỉ đọc **[Chính thức]** ([Using secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)). Đó là lý do CI của PR **không** đẩy image.
 - Không dùng `pull_request_target` để "lấy được secret cho PR fork" khi chưa hiểu rủi ro: nó chạy với quyền của repo gốc.
-- Ghim action bên thứ ba theo **commit SHA** khi muốn chặt hơn: tag `@v2` có thể bị dời.
+- Ghim action bên thứ ba theo **commit SHA** khi muốn chặt hơn: tag `@v3` là một nhãn chủ action có thể dời sang code khác, còn SHA thì không. Ví dụ `uses: gitleaks/gitleaks-action@<40 ký tự SHA> # v3`. Dependabot (file `.github/dependabot.yml` của dự án mẫu) tự mở PR khi có bản mới.
 
-## Phần 7. Workflow dùng lại (`workflow_call`)
+## Phần 7. Đọc thêm: workflow dùng lại (`workflow_call`)
+
+> [!note] Phần này không cần cho lab. Bỏ qua được nếu bạn mới làm quen GitHub Actions.
 
 Khi có nhiều repo (hoặc nhiều app) cùng cách build image, tách thành workflow dùng lại:
 
@@ -280,16 +346,17 @@ jobs:
     secrets: inherit
 ```
 
-Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `environment` của riêng nó **[Chính thức]** ([Reusing workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows)). Bộ `workflow-framework` trong [[Nguồn đã kiểm chứng#Tài liệu gốc|tài liệu gốc]] của bạn đi theo kiểu này.
+Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `environment` của riêng nó **[Chính thức]** ([Reusing workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows)).
 
 ## Tóm tắt nhớ nhanh
 
 - Event → job (song song, runner mới) → step. Phụ thuộc bằng `needs`.
 - `permissions: contents: read` mặc định; `packages: write` chỉ ở job đẩy image.
-- Test với PostgreSQL thật qua `services`, cùng image production.
+- Test với PostgreSQL thật qua `services`, cùng image production. Runner mới tinh: `dotnet tool restore` trước khi dùng `dotnet ef`.
+- `concurrency` chỉ hủy lượt cũ của PR, không bao giờ hủy lượt trên `main`.
 - Frontend là image `web` (Nginx + `dist`), backend là image `api`.
 - Chỉ code đã merge mới thành image; image gọi bằng **digest**.
-- Branch protection mới làm CI đỏ chặn được merge.
+- Branch protection mới làm CI đỏ chặn được merge: repo công khai, không cho ai bypass.
 - PR từ fork không có secret; CI của PR không đẩy image.
 
 ## Nguồn chính nên đọc
@@ -339,7 +406,25 @@ Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `e
 > > [!success]- Đáp án: D
 > > Điều kiện `if` chỉ cho phép sau merge. Ngoài ra PR từ fork cũng không có quyền ghi package.
 
-> [!question] 5. Vì sao frontend được đóng gói thành image `web` thay vì chép thư mục `dist/` lên VPS?
+> [!question] 5. Job `backend` đỏ ở bước `dotnet ef migrations has-pending-model-changes` với lỗi "Could not execute because the specified command or file was not found". Thiếu gì?
+> - A. Thiếu service `postgres` trong job
+> - B. Thiếu bước `dotnet tool restore`
+> - C. Thiếu quyền `packages: write`
+> - D. Thiếu file `frontend/.nvmrc`
+>
+> > [!success]- Đáp án: B
+> > `dotnet ef` là công cụ cài thêm, runner mới không có. `dotnet tool restore` cài nó theo `dotnet-tools.json`.
+
+> [!question] 6. Bạn đặt `cancel-in-progress: true` cho cả workflow. Merge hai PR cách nhau một phút. Rủi ro?
+> - A. Lượt thứ hai bị chặn vĩnh viễn
+> - B. GHCR từ chối image thứ hai
+> - C. Lượt đầu bị hủy khi đang deploy dở
+> - D. Không rủi ro, chỉ tốn thêm phút chạy
+>
+> > [!success]- Đáp án: C
+> > Lượt đầu có thể đang chạy migration hay thay container thì bị hủy ngang. Vì vậy dự án mẫu chỉ hủy với `pull_request`.
+
+> [!question] 7. Vì sao frontend được đóng gói thành image `web` thay vì chép thư mục `dist/` lên VPS?
 > - A. Vì Nginx trên host không đọc được file tĩnh
 > - B. Để VPS chỉ kéo image, không nhận file chép tay
 > - C. Vì Vite chỉ build được bên trong container
@@ -355,22 +440,36 @@ Phần thực hành chính là [[Lab 2 - CI đầu tiên và image trên GHCR]].
 ### Bài tập 1: Tag và digest
 Trên máy: `docker pull nginx:alpine`, rồi `docker image inspect nginx:alpine --format '{{index .RepoDigests 0}}'`. Chạy `docker run --rm nginx@sha256:...` bằng digest vừa lấy.
 
-### Bài tập 2: Image `web` trên máy
-Tạo `frontend/Dockerfile` và `web.conf` (Phần 2). Chạy:
+### Bài tập 2: Image `web` và SPA fallback
+**Máy cá nhân · PowerShell**, lab đang chạy (image `ondo-shop-web:lab` đã build ở Lab 1):
 
 ```powershell
-docker build -t ondo-shop-web:local frontend
-docker run --rm -p 127.0.0.1:8081:80 ondo-shop-web:local
+curl.exe -s -o NUL -w "%{http_code}`n" http://127.0.0.1:8081/route-bat-ky
+curl.exe -s -I http://127.0.0.1:8081/ | Select-String "Cache-Control"
 ```
 
-Mở `http://127.0.0.1:8081/route-bat-ky`.
+> [!success]- Kết quả mong đợi
+> `200` (Nginx trả `index.html` cho đường dẫn lạ) và `Cache-Control: no-cache`. Mở `http://127.0.0.1:8081` trên trình duyệt: giao diện hiện ra nhưng danh sách sản phẩm báo lỗi, vì cổng 8081 chỉ có `web`, không có ai chuyển `/api` vào API. Qua `http://localhost:8000` (proxy) thì đầy đủ.
+
+### Bài tập 3: Chạy CI ở máy trước khi đẩy
+Các bước của job `backend` và `frontend` chạy được trên máy bạn. Thư mục `ondo-shop-mau`, PowerShell:
+
+```powershell
+dotnet tool restore
+dotnet restore System/MySystem.slnx --locked-mode
+dotnet build System/MySystem.slnx -c Release --no-restore
+dotnet ef migrations has-pending-model-changes --project System/src/MySystem.API --configuration Release --no-build
+dotnet test --solution System/MySystem.slnx -c Release --no-build
+cd frontend; npm ci; npm run lint; npm run build; cd ..
+```
 
 > [!success]- Kết quả mong đợi
-> Giao diện React hiện ra (danh sách sản phẩm lỗi vì chưa có API là bình thường). Bỏ dòng `try_files` rồi build lại: route con trả 404.
+> Mọi lệnh thoát mã 0. `dotnet test` chạy 9 test đơn vị; 3 test tích hợp **bỏ qua** vì máy bạn chưa đặt `TEST_DB_CONNECTION` (trên CI có service postgres nên cả 12 test chạy). Muốn chạy cả 12 ở máy: đặt `$env:TEST_DB_CONNECTION` trỏ tới một PostgreSQL thử.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích được từng job và vì sao `publish` cần `needs` + `if`.
-> - [ ] Image `web` build được trên máy và phục vụ đúng route con.
+> - [ ] Image `web` phục vụ đúng route con; giải thích được vì sao cổng 8081 không có sản phẩm.
+> - [ ] Chạy được các bước CI trên máy; biết vì sao cần `dotnet tool restore`.
 > - [ ] Phân biệt tag và digest bằng ví dụ đẩy đè.
 
 ## Liên quan
