@@ -137,6 +137,14 @@ Model **không** nằm trong image Ollama. Nó tải một lần và lưu trong 
 > [!warning] Đổi model embedding = phải reindex
 > Vector từ hai model khác nhau không so sánh được, và số chiều có thể khác. Đổi `Ollama__EmbedModel` thì đổi cả `Ai__EmbeddingDimensions` cho khớp, rồi reindex. Quên thì mọi câu hỏi báo lỗi `Embedding has N dimensions, expected 768` trong log và khách nhận 503.
 
+> [!question]- Câu hỏi hay gặp
+> - **`api` có cần `depends_on: ollama` không?** Không. `api` chỉ gọi Ollama khi có người hỏi; Ollama chưa lên hoặc chưa có model thì câu hỏi đó nhận 503, shop vẫn chạy. Thêm `depends_on` lại làm `api` không lên được khi Ollama hỏng: trái nguyên tắc "AI lỗi không kéo shop sập".
+> - **Chọn `OLLAMA_VERSION` thế nào?** Lấy một tag cụ thể trên [trang phát hành của Ollama](https://github.com/ollama/ollama/releases) (dự án mẫu ghim `0.40.22`), thử trên lab, rồi mới đổi trên VPS. Không dùng `latest`: mỗi lần tạo lại container có thể ra bản khác.
+> - **Có cần ghim phiên bản model không?** Nên. `ollama pull nomic-embed-text` lấy tag `latest`; nếu tag đó được cập nhật, vector mới có thể lệch vector cũ. Ghim bằng tag cụ thể (ví dụ `nomic-embed-text:v1.5`, xem trên [thư viện Ollama](https://ollama.com/library/nomic-embed-text/tags)), đặt cả `Ollama__EmbedModel` cùng tag, và reindex sau mỗi lần đổi.
+> - **Groq có miễn phí không?** Groq có gói miễn phí với hạn mức theo phút và theo ngày, đủ để học và thử; giá và hạn mức thay đổi, xem trên [console.groq.com](https://console.groq.com). Đăng ký bằng email, tạo API key ở mục *API Keys*.
+> - **Tuyến C (Ollama ở máy khác qua VPN)** nằm ngoài phạm vi khóa này.
+> - **Dựng lại VPS thì sao?** Model và vector đều tạo lại được: `ollama pull` rồi reindex. Có trong [[Dựng lại VPS từ đầu]].
+
 > [!info] Thêm sản phẩm mới thì sao?
 > Sản phẩm mới chưa có vector nên **không** xuất hiện trong kết quả AI cho tới khi admin bấm reindex. Dự án thật nên tạo vector ngay khi thêm sản phẩm; dự án mẫu giữ đơn giản.
 

@@ -22,6 +22,20 @@ nguon_kiem_tra: 2026-12-09
 
 Ondo-Shop chạy ổn. Bạn đọc một bài về Kubernetes và bắt đầu nghĩ phải "chuẩn bị cho scale". Trước khi thêm bất kỳ thứ gì, câu hỏi đúng là: **chỉ số nào** cho thấy một máy không đủ, và **nút thắt nằm ở đâu**?
 
+> [!info] Từ dùng trong bài, nói bằng lời thường
+> | Từ | Nghĩa |
+> |---|---|
+> | **p95** | Sắp xếp thời gian phản hồi của mọi request từ nhanh tới chậm; p95 là con số mà 95% request nhanh hơn. Dùng p95 thay vì trung bình vì trung bình che mất những khách phải chờ lâu |
+> | **Profile** (profiling) | Chạy app kèm công cụ đo xem thời gian và CPU tiêu vào **hàm nào** |
+> | **Cache** | Giữ sẵn kết quả đã tính để lần sau trả ngay, khỏi hỏi lại database |
+> | **Index** | "Mục lục" của một bảng: database tìm thẳng tới dòng cần, không phải đọc hết bảng. Thiếu index thì bảng càng lớn truy vấn càng chậm |
+> | **Scale up / scale out** | Up: thay máy mạnh hơn. Out: thêm nhiều máy (hay nhiều container) chạy song song |
+> | **Load balancer** | Thứ đứng trước nhiều instance API, chia request cho chúng (Nginx làm được) |
+> | **Stateless** (không trạng thái) | Instance không giữ gì riêng trong RAM hay đĩa của nó; request nào tới instance nào cũng như nhau |
+> | **Failover** | Máy chính hỏng thì máy dự phòng tự nhận việc |
+> | **CDN** | Mạng nhiều máy chủ khắp nơi giữ bản sao file tĩnh, trả cho khách từ chỗ gần nhất |
+> | **PITR** (point-in-time recovery) | Khôi phục database về **bất kỳ thời điểm nào**, không chỉ thời điểm của bản backup đêm. Ngoài phạm vi khóa này |
+
 ---
 
 ## Phần 1. Dấu hiệu thật
@@ -29,8 +43,9 @@ Ondo-Shop chạy ổn. Bạn đọc một bài về Kubernetes và bắt đầu 
 | Dấu hiệu (đo được) | Nút thắt khả dĩ | Bước đầu tiên |
 |---|---|---|
 | CPU API cao liên tục khi đông người | Code API | Profile, cache, rồi mới nâng CPU |
-| CPU API thấp, request vẫn chậm | Truy vấn DB | Xem query chậm, thêm index ([[Bài 4 - Từ Render đến VPS|Bài 4]] quiz 5) |
-| RAM cạn, OOM (137) | API hoặc model AI chung máy với DB | Giới hạn RAM, tách Ollama ra máy khác |
+| CPU API thấp, request vẫn chậm | Truy vấn DB, hoặc chờ dịch vụ ngoài | Đo từng chặng ([[Bài 4 - Từ Render đến VPS#Bài tập 4: Đọc số đo trước khi kết luận\|Bài 4 Bài tập 4]]); nếu là DB thì `EXPLAIN ANALYZE`, thêm index |
+| RAM cạn, OOM (137) | API hoặc model AI chung máy với DB | Giới hạn RAM (`mem_limit`), tách Ollama ra máy khác |
+| Trợ lý AI chậm dần khi thêm sản phẩm | Cosine tính trong RAM API trên **mọi** sản phẩm ([[Bài 14 - Đưa phần AI của Ondo-Shop lên production\|Bài 14]]) | Chuyển sang pgvector có index vector |
 | Downtime khi deploy không chấp nhận được | Một instance, Recreate | Nhiều instance + rolling/blue-green |
 | RPO/RTO yêu cầu chặt hơn khả năng backup | Một DB tự quản | DB dịch vụ quản lý có PITR |
 | Mất VPS = mất tất cả, không chấp nhận được | Một điểm lỗi | Tách thành phần, dự phòng |
@@ -61,18 +76,21 @@ flowchart LR
 
 ## Phần 3. Chạy nhiều instance API: điều kiện trước
 
-Ondo-Shop hiện có những thứ **gắn với một tiến trình**:
+Những thứ **gắn với một tiến trình** (hoặc một máy), ở dự án mẫu và ở Ondo-Shop thật:
 
-| Thứ | Vấn đề khi có 2 instance | Hướng giải |
-|---|---|---|
-| `AddDistributedMemoryCache()` | Mỗi instance một cache riêng; OTP lưu ở A, xác minh ở B thì thất bại | Redis (lúc này mới thật sự cần) |
-| SignalR `/hubs/chat` | Người dùng ở instance A không nhận tin gửi từ B | SignalR backplane (Redis) hoặc dịch vụ SignalR quản lý **[Chính thức]** ([SignalR scale out](https://learn.microsoft.com/en-us/aspnet/core/signalr/scale)) |
-| Data Protection keys | Cookie/antiforgery tạo ở A không giải được ở B | Lưu key chung **[Chính thức]** ([Data Protection configuration](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview)) |
-| Migration lúc khởi động | Nhiều instance cùng migrate | Đã tách bước riêng ([[Bài 8 - Database, migration và seed|Bài 8]]) ✓ |
-| File upload ghi đĩa local | File chỉ có trên một máy | Object storage |
-| Rate limit trong bộ nhớ | Mỗi instance đếm riêng | Rate limit ở proxy hoặc kho chung |
+| Thứ | Vấn đề khi có 2 instance | Dự án mẫu | Ondo-Shop thật | Hướng giải |
+|---|---|---|---|---|
+| Khóa cookie (Data Protection keys) | Cookie tạo ở A không giải được ở B: người dùng bị đăng xuất ngẫu nhiên | Lưu ở volume `dpkeys`: 2 container **cùng máy** dùng chung volume là đủ | Chưa lưu | Nhiều máy: lưu key ở chỗ chung (database, Redis, blob) **[Chính thức]** ([Data Protection configuration](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview)) |
+| Cache trong RAM (`AddDistributedMemoryCache`) | OTP lưu ở A, xác minh ở B thất bại | Không dùng | Có | Redis (lúc này mới thật sự cần) |
+| SignalR `/hubs/chat` | Người ở A không nhận tin gửi từ B | Không có | Có | Backplane Redis hoặc dịch vụ SignalR **[Chính thức]** ([SignalR scale out](https://learn.microsoft.com/en-us/aspnet/core/signalr/scale)) |
+| Rate limit trong RAM | Mỗi instance đếm riêng: 2 instance = gấp đôi hạn mức | Có (`login`, `ai`) | Có | Rate limit ở Nginx (`limit_req`) hoặc kho đếm chung |
+| Migration lúc khởi động | Nhiều instance cùng migrate | Đã tách ✓ | Đã tách sau Bài 8 ✓ | |
+| File upload ghi đĩa local | File chỉ có trên một máy | Chỉ lưu link ảnh ✓ | Cloudinary ✓ | [[Object storage]] |
 
-Đây là lý do "thêm một container API" không phải việc 5 phút. Bài [[Bài 8 - Database, migration và seed|migration riêng]], [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|cấu hình qua biến môi trường]] và [[Bài 12 - CD tự động qua SSH|image theo digest]] bạn đã làm là nền móng đúng cho bước này.
+> [!question]- "Một instance thôi, mỗi lần deploy tạo lại container `api` thì có bị đăng xuất không?"
+> Có, **nếu** khóa cookie nằm trong container: container mới sinh khóa mới, cookie cũ không giải được. Dự án mẫu đặt `DataProtection__KeysDirectory=/keys` và mount volume `dpkeys:/keys`, nên khóa sống qua mọi lần deploy. [Đã chạy] trên lab: đăng nhập, `docker compose up -d --force-recreate api`, tải lại trang vẫn còn đăng nhập. Ondo-Shop thật (dùng JWT) gặp vấn đề tương tự với JWT key: đó là lý do key phải nằm ở `.env` và không đổi qua các lần deploy.
+
+Đây là lý do "thêm một container API" không phải việc 5 phút. [[Bài 8 - Database, migration và seed|Migration riêng]], [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|cấu hình qua biến môi trường]] và [[Bài 12 - CD tự động qua SSH|image theo digest]] bạn đã làm là nền móng đúng cho bước này.
 
 ## Phần 4. Bạn đã có gì sau khóa học
 
@@ -89,7 +107,8 @@ Những thứ này **không đổi** khi chuyển lên nền tảng lớn hơn; 
 
 - Scale theo **chỉ số đo được**, không theo cảm giác.
 - Thứ tự: tối ưu → nâng máy → DB quản lý → CDN → nhiều instance → điều phối.
-- Nhiều instance đòi app không trạng thái: cache, SignalR, Data Protection, file, rate limit.
+- Nhìn p95, không nhìn trung bình.
+- Nhiều instance đòi app không trạng thái: khóa cookie, cache, SignalR, rate limit, file.
 - Nền móng (image, cấu hình, migration riêng, digest, backup) dùng lại được ở mọi bậc.
 
 ## Nguồn chính nên đọc
@@ -111,7 +130,7 @@ Những thứ này **không đổi** khi chuyển lên nền tảng lớn hơn; 
 > > [!success]- Đáp án: D
 > > Nút thắt ở DB. Thêm API chỉ gửi thêm truy vấn vào DB đang quá tải.
 
-> [!question] 2. Chạy 2 instance API; người dùng nhận OTP nhưng xác minh thường báo "mã không đúng". Nguyên nhân khả dĩ?
+> [!question] 2. Ondo-Shop thật chạy 2 instance API; người dùng nhận OTP nhưng xác minh thường báo "mã không đúng". Nguyên nhân khả dĩ?
 > - A. SMTP gửi trùng một mã OTP cho nhiều người
 > - B. Cache trong bộ nhớ riêng ở mỗi instance
 > - C. PostgreSQL không lưu được bảng chứa OTP
@@ -150,16 +169,43 @@ Những thứ này **không đổi** khi chuyển lên nền tảng lớn hơn; 
 ## Thực hành
 
 ### Bài tập 1: Đo trước khi nghĩ tới scale
-Dùng một công cụ tải đơn giản (ví dụ `k6` hoặc `hey`) gửi 20 request/giây tới `GET /api/v1/product` trên VPS **lab** trong 1 phút. Theo dõi `docker stats` cùng lúc. Ghi: thời gian phản hồi p95, CPU API, CPU DB, RAM.
+Dùng **k6** (công cụ đo tải, chạy bằng Docker, không cần cài) gửi đều 20 request/giây trong 30 giây tới `GET /api/v1/product` của **lab**, cùng lúc xem `docker stats`.
+
+Tạo file `tai.js` trong thư mục đang đứng:
+
+```javascript
+import http from 'k6/http';
+import { check } from 'k6';
+export const options = {
+  scenarios: { tai: { executor: 'constant-arrival-rate', rate: 20, timeUnit: '1s', duration: '30s', preAllocatedVUs: 20 } },
+};
+export default function () {
+  const r = http.get('http://proxy/api/v1/product?pageSize=10', { headers: { Host: 'localhost' } });
+  check(r, { 'status 200': (x) => x.status === 200 });
+}
+```
+
+```powershell
+# Máy cá nhân · PowerShell, cửa sổ 1
+docker run --rm --network ondo-lab_appnet -v "${PWD}/tai.js:/tai.js:ro" grafana/k6:1.5.0 run --quiet /tai.js
+# Cửa sổ 2, trong lúc cửa sổ 1 đang chạy
+docker stats
+```
+
+- k6 chạy **trong** mạng Docker của lab và gọi thẳng service `proxy`, nên không đo mạng nhà bạn. Header `Host: localhost` cần vì `AllowedHosts` của lab chỉ nhận `localhost;127.0.0.1` ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]]).
+- Ghi: `p(95)` của `http_req_duration`, `checks_succeeded`, CPU của `api` và `db`.
+
+> [!success]- Kết quả [Đã chạy] trên laptop
+> `checks_succeeded: 100.00% 601 out of 601`, `http_req_duration ... med=2.08ms ... p(95)=3.08ms`. Với 6 sản phẩm, máy chưa hề chịu tải: đây là con số **nền** để so khi dữ liệu lớn lên.
 
 > [!warning] Chỉ thử tải trên hệ thống của bạn
-> Không bắn tải vào website của người khác hay dịch vụ bên thứ ba (SMTP, Groq).
+> Không bắn tải vào website của người khác hay dịch vụ bên thứ ba (Groq...). Đo trên VPS thật thì chạy k6 từ **một máy khác** (máy bạn, hoặc một VPS nhỏ thứ hai), **không** chạy trên chính VPS đang đo: k6 sẽ tranh CPU với app. Từ máy nhà thì kết quả gồm cả độ trễ mạng nhà bạn; ghi rõ khi so sánh.
 
 ### Bài tập 2: Bảng trạng thái
-Lập bảng Phần 3 cho source Ondo-Shop **hiện tại**: mỗi thứ gắn với tiến trình, file nào, cần gì để chạy 2 instance.
+Lập bảng Phần 3 cho **dự án của bạn**: mỗi thứ gắn với tiến trình, nằm ở file nào (`Program.cs:dòng`), cần gì để chạy 2 instance.
 
 ### Bài tập 3: Tổng kết khóa
-Vẽ (canvas hoặc giấy) toàn bộ hệ thống Ondo-Shop sau khóa học: máy, container, luồng request, luồng deploy, luồng backup. So với [[Sơ đồ kiến trúc.canvas|sơ đồ kiến trúc]] của khóa.
+Vẽ (giấy, hoặc canvas trong Obsidian) toàn bộ hệ thống Ondo-Shop sau khóa học: máy, container, luồng request, luồng deploy, luồng backup, giám sát. Rồi mới mở [[Sơ đồ kiến trúc.canvas|sơ đồ kiến trúc]] của khóa (trang web hiển thị được) và so: bạn thiếu khối nào?
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Có số liệu tải thật, nói được nút thắt đầu tiên.

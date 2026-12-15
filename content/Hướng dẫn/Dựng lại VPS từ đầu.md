@@ -31,9 +31,10 @@ Những thứ này **không** nằm trên VPS cũ, hoặc bạn phải giả đ�
 | 4 | Chép `compose.yaml`, `init-db.sh`, `.env` vào `/opt/ondo-shop/run`; `.env` quyền 600. `API_IMAGE`/`WEB_IMAGE` = digest **của bản đang chạy trên VPS cũ** (đọc ở `release.json` cũ, hoặc dòng cuối `deploy-history.log`, hoặc tab Deployments trên GitHub) | Bài 11 | `docker compose config --images` in đúng hai digest |
 | 5 | **Chỉ** bật database: `docker compose up -d --wait db` | | Log `db` có dòng `init-db.sh: role ondo_app created.` |
 | 6 | **Khôi phục** bản backup vào database còn trống (xem bên dưới). **Không** chạy migrate trước | [[Bài 13 - Rollback, backup và khôi phục]] | `pg_restore` thoát `0` và **không** có dòng `warning: errors ignored` |
-| 7 | Chạy migrate (đề phòng backup cũ hơn bản app), rồi bật app: `run --rm migrate` → `up -d --wait api web` | | `curl.exe` tới `127.0.0.1:8080/health/ready` trả `{"status":"ready"}`; số sản phẩm đúng như trước |
+| 7 | Chạy migrate (đề phòng backup cũ hơn bản app), rồi bật app: `run --rm migrate` → `up -d --wait api web` | | Trên VPS, `curl` tới `127.0.0.1:8080/health/ready` trả `{"status":"ready"}`; số sản phẩm đúng như trước |
 | 8 | Nginx + Certbot, rồi đổi bản ghi DNS sang IP mới | [[Bài 5 - DNS, HTTPS và reverse proxy]], Bài 11 | Từ máy cá nhân: `https://shop.example.com/health/ready` trả 200, đăng nhập admin được |
 | 9 | Cài lại wrapper, sudoers, khóa CI (`authorized_keys`), backup, timer; cập nhật `VPS_HOST` và `VPS_KNOWN_HOSTS` trên GitHub | [[Bài 12 - CD tự động qua SSH]], Bài 13, [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]] | Merge một thay đổi nhỏ → job deploy xanh; `systemctl list-timers ondo-*` có 2 dòng |
+| 10 | (Nếu bật AI) `COMPOSE_PROFILES=ai` trong `.env`, `docker compose up -d ollama`, `ollama pull` đúng tag model cũ, đăng nhập admin bấm **Cập nhật AI** | [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]] | `/api/v1/ai/status` có `"enabled":true`; hỏi thử trả đúng sản phẩm |
 
 > [!warning] Người dùng bị đăng xuất
 > Khóa mã hóa cookie (Data Protection keys) nằm trong volume `dpkeys` trên VPS cũ, không nằm trong backup database. VPS mới tạo khóa mới nên mọi người phải **đăng nhập lại**. Chấp nhận được với khóa học. Muốn tránh thì backup thêm volume `dpkeys` (`docker run --rm -v ondo-shop_dpkeys:/k alpine tar -C /k -czf - .`).

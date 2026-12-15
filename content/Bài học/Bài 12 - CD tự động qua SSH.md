@@ -251,7 +251,19 @@ Lỗi ở bất kỳ pha nào: script in `DEPLOY FAILED in phase: <tên pha>` v�
 Trên GitHub, tab **Deployments** của repo (cột bên phải trang chính → *Environments* → `production`) cũng ghi mỗi lần job `deploy-production` chạy: commit nào, ai kích hoạt, ai duyệt. Hai nguồn bổ sung nhau: GitHub biết ai bấm, VPS biết thứ gì thật sự đang chạy.
 
 - Digest mới chỉ được ghi vào `.env` **sau khi** verify qua. Lỗi ở `migrate` hay trước đó thì container cũ vẫn chạy và `.env` vẫn trỏ bản cũ. Lỗi ở `verify` thì container **mới** đang chạy: dùng `sudo ondo-rollback 1`, đừng chỉ `docker compose up -d`.
-- `flock` chặn hai lần deploy chạy cùng lúc trên VPS, kể cả khi bạn chạy tay lúc CI đang chạy (mã 75).
+- `flock` chặn hai lần deploy chạy cùng lúc trên VPS, kể cả khi bạn chạy tay lúc CI đang chạy (mã 75). `exec 9>FILE` mở file khóa với số hiệu 9; `flock -n 9` giữ khóa trên số hiệu đó tới khi script thoát.
+- `set -Eeuo pipefail` ở đầu script: dừng ngay khi một lệnh lỗi (`-e`), coi biến chưa đặt là lỗi (`-u`), lỗi ở giữa một chuỗi `|` cũng tính (`pipefail`), và `trap ... ERR` vẫn chạy trong hàm (`-E`).
+- Lỗi ở pha nào xem ở đâu: dòng `DEPLOY FAILED in phase: ...` nằm trong log của bước "Gửi lệnh deploy cho wrapper" trên GitHub Actions (SSH chuyển nguyên output về). Bản pre-deploy dump giữ 10 bản gần nhất, tự xóa bản cũ hơn.
+
+### Khi bạn đổi `compose.yaml` hoặc thêm biến
+
+Pipeline **chỉ** đổi ba dòng image trong `.env`. Thêm một biến môi trường mới hay sửa `compose.yaml` là việc **bằng tay**, theo thứ tự:
+
+1. **Trước khi merge** code cần biến mới: `scp` `compose.yaml` mới lên VPS, thêm biến vào `.env`, chạy `docker compose config --quiet`. Code cũ đang chạy bỏ qua biến lạ, nên làm trước an toàn.
+2. Merge. Pipeline deploy image mới; container được tạo lại nên đọc `compose.yaml` và `.env` mới.
+3. Ghi thay đổi vào sổ vận hành.
+
+Làm ngược (merge trước, sửa VPS sau) thì bản mới khởi động thiếu biến và hỏng ở pha `verify`.
 
 ## Phần 3. Job deploy và Environments
 
@@ -309,6 +321,8 @@ Nơi đặt từng giá trị (Settings của repo):
 | `VPS_KNOWN_HOSTS` | Variable | Environment `production` | Kết quả `ssh-keyscan -t ed25519 IP_VPS` |
 | `VPS_HOST` | Variable | Environment `production` | IP hoặc tên miền VPS |
 | `SITE_HOST` | Variable | Environment `production` | `shop.example.com` |
+
+**Variable** khác **Secret**: variable hiện rõ trong log và trang cài đặt, dùng cho giá trị công khai (IP, tên miền, host key). Secret bị che trong log và không đọc lại được sau khi lưu, dùng cho khóa riêng, mật khẩu.
 
 ### Staging: có cần không?
 
