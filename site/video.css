@@ -5,6 +5,10 @@
 .vp-head b { color: #fff; }
 .vp-head span { color: #8b97a6; }
 .vp-head .vp-resume { margin-left: auto; color: #5eead4; }
+.vp-note { margin: 0; padding: 8px 16px; font-size: 13.5px; line-height: 1.5; color: #b6c2cf; background: #101a24; border-bottom: 1px solid #1e2a36; }
+.vp-note b { color: #fde68a; }
+.vp-note code { color: #e6edf3; }
+.vplayer:fullscreen .vp-note { display: none; }
 .vp-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; container-type: inline-size; background: #0e1621; cursor: pointer; }
 .vs { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; transform: scale(var(--k, .5)); font-family: var(--font); color: #e6edf3;
   background: radial-gradient(1200px 600px at 85% -10%, #15324a 0%, transparent 60%), radial-gradient(900px 500px at -10% 110%, #13332f 0%, transparent 55%), #0e1621; }

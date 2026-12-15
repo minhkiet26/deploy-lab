@@ -385,6 +385,7 @@ for (const v of await loadVideos(ROOT)) {
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   page.video = `<section class="vplayer" data-video="${v.slug}" tabindex="0" aria-label="Video bài giảng">
 <div class="vp-head"><b>▶ Video bài giảng</b><span>${mins} phút · ${v.scenes.length} chương · giọng đọc tự động, có phụ đề</span><span class="vp-resume"></span></div>
+<p class="vp-note">ℹ️ Video và phần chữ cùng theo dự án mẫu <code>ondo-shop-mau</code>. Chỗ video nói "Ondo-Shop thật từng…" là ví dụ lỗi cũ để minh họa. Nếu thấy video và phần chữ khác nhau, <b>làm theo phần chữ</b>: phần chữ luôn được cập nhật trước.</p>
 <div class="vp-frame"><div class="vs">${v.scenes.map((sc, i) => `<div class="scene" data-i="${i}">${clampCues(sc.html, sc.say.length)}</div>`).join('')}</div>
 <div class="vp-pause" hidden><small>Dừng lại suy nghĩ</small><p></p><button type="button">Mình đã có câu trả lời, xem tiếp</button></div>
 <button class="vp-big" type="button" aria-label="Phát">▶</button></div>
