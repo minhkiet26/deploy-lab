@@ -100,13 +100,14 @@ ${box(50, 520, 1180, 110, '🧗 Mở <b>thêm</b> một phiên mới để thử
 ${head('Phần 4 · Cài đặt', 'Docker từ kho chính thức')}
 ${term(50, 150, 680, 200, [{ cmd: 'cat /etc/os-release && uname -m', in: 1 }, { out: 'Ubuntu 24.04 … x86_64', in: 1, tone: 'muted' }, { cmd: 'sudo apt update && sudo apt upgrade', in: 1 }, { cmd: 'sudo apt install ca-certificates curl git ufw nginx jq …', in: 1 }], { title: 'VPS · Bash' })}
 ${box(760, 150, 450, 200, '<b>❌ Không dùng</b><small>gói <code>docker.io</code> cũ</small><small>script không rõ nguồn</small><small style="margin-top:8px"><b>✅</b> kho apt của Docker, có chữ ký GPG</small>', { in: 2, tone: 'amber' })}
-${term(50, 365, 680, 230, [{ cmd: '… thêm khóa GPG + kho download.docker.com …', in: 2 }, { cmd: 'sudo apt install docker-ce docker-ce-cli containerd.io \\', in: 3 }, { out: '  docker-buildx-plugin docker-compose-plugin', in: 3, tone: 'muted' }, { cmd: 'sudo docker run --rm hello-world', in: 3 }, { cmd: 'sudo systemctl enable --now docker nginx', in: 3 }], { title: 'VPS · Bash' })}
-${box(760, 370, 450, 200, '<b>💡 VPS không cần</b><small>.NET SDK hay Node: chúng nằm trong image hoặc chạy trên máy CI</small>', { in: 4, tone: 'green' })}
-${text(50, 610, '📖 Cách khai báo kho apt có thể đổi: đối chiếu trang chính thức trước khi chạy', { in: 2, size: 18, tone: 'muted', w: 1160 })}`,
+${term(50, 360, 680, 268, [{ cmd: '… thêm khóa GPG + kho download.docker.com …', in: 2 }, { cmd: 'sudo apt install docker-ce docker-ce-cli containerd.io \\', in: 3 }, { out: '  docker-buildx-plugin docker-compose-plugin', in: 3, tone: 'muted' }, { cmd: 'sudo docker run --rm hello-world', in: 3 }, { cmd: 'sudo systemctl enable --now docker nginx', in: 3 }, { cmd: 'sudo usermod -aG docker deploy', in: 4 }], { title: 'VPS · Bash' })}
+${box(760, 370, 450, 200, '<b>⚠️ Nhóm docker ≈ root</b><small><code>deploy</code> chạy <code>docker compose</code> không sudo, để dùng token GHCR trong thư mục nhà của nó · đổi lại: giữ key của <code>deploy</code> cẩn thận như key root</small><small style="margin-top:6px">💡 VPS không cần .NET SDK hay Node</small>', { in: 4, tone: 'amber' })}
+${text(50, 640, '📖 Cách khai báo kho apt có thể đổi: đối chiếu trang chính thức trước khi chạy', { in: 2, size: 18, tone: 'muted', w: 1160 })}`,
       say: [
         'Phần bốn, cài đặt. Đầu tiên kiểm tra đúng là Ubuntu 24 chấm 04, chip x86 64. Cập nhật hệ thống, rồi cài mấy công cụ cơ bản: chứng chỉ, curl, git, ufw, nginx, jq.',
         'Riêng Docker, đừng cài gói docker chấm io cũ của Ubuntu, cũng đừng chạy script không rõ nguồn trên mạng. Thêm kho apt chính thức của Docker, có kèm chữ ký GPG để chắc gói không bị sửa. Cách khai báo kho này thỉnh thoảng thay đổi, nên mở trang hướng dẫn chính thức ra đối chiếu trước khi gõ.',
         'Rồi cài Docker Engine, CLI, containerd, cùng hai plugin buildx và compose. Chạy thử hello world, thấy chào là ổn. Cuối cùng bật Docker và Nginx tự khởi động cùng máy.',
+        'Cuối cùng cho user deploy vào nhóm docker, để mọi bài sau chạy docker compose không cần sudo. Lý do: token GHCR nằm trong thư mục nhà của deploy, chạy bằng sudo thì Docker đi tìm token trong thư mục của root, và pull báo denied. Nhưng nhớ: ai điều khiển được Docker thì gần như có quyền root, vì gắn được cả ổ đĩa của máy vào container. Nên key SSH của deploy phải giữ cẩn thận như key root. Đăng xuất rồi vào lại để nhóm mới có hiệu lực.',
         'Để ý: VPS không cần cài .NET SDK hay Node. Mấy thứ đó hoặc nằm trong image, hoặc chạy trên máy CI. VPS càng ít đồ, càng ít thứ phải vá.',
       ],
     },
@@ -143,10 +144,10 @@ ${box(700, 500, 510, 140, '🌐 Mở <code>http://IP_VPS</code> thấy <b>“Wel
 ${head('Phần 6 · Dọn chỗ', 'Thư mục ứng dụng và giờ hệ thống')}
 ${term(70, 160, 1140, 200, [{ cmd: 'sudo install -d -m 755 -o deploy -g deploy /opt/ondo-shop/run', in: 1 }, { cmd: 'sudo install -d -m 700 -o deploy -g deploy /var/backups/ondo-shop', in: 1 }, { cmd: 'timedatectl status', in: 2 }, { out: 'System clock synchronized: <b style="color:#4ade80">yes</b>', in: 2, tone: 'green' }], { title: 'VPS · Bash' })}
 ${box(70, 400, 560, 220, '<span class="big">📁</span><b>/opt/ondo-shop/run</b><small>compose, .env, lịch sử deploy · chủ là deploy</small><small><b>/var/backups/ondo-shop</b> quyền 700</small>', { in: 1, tone: 'blue' })}
-${box(650, 400, 560, 220, '<span class="big">⏰</span><b>Đồng hồ phải đồng bộ</b><small>TLS, JWT và log đều dựa vào giờ · lệch giờ = chứng chỉ “chưa có hiệu lực”, token “hết hạn” vô cớ</small>', { in: 2, tone: 'amber' })}`,
+${box(650, 400, 560, 220, '<span class="big">⏰</span><b>Đồng hồ phải đồng bộ</b><small>TLS, cookie đăng nhập và log đều dựa vào giờ · lệch giờ = chứng chỉ “chưa có hiệu lực”, phiên “hết hạn” vô cớ</small>', { in: 2, tone: 'amber' })}`,
       say: [
         'Phần sáu, dọn chỗ cho ứng dụng. Tạo thư mục opt ondo shop run để chứa file compose, file env và lịch sử deploy, chủ sở hữu là deploy. Và thư mục backup với quyền bảy không không.',
-        'Một thứ nhỏ mà hay bị quên: đồng hồ. Chạy timedatectl, phải thấy dòng System clock synchronized bằng yes. TLS, JWT và log đều dựa vào giờ. Đồng hồ lệch là bạn sẽ gặp những lỗi rất khó hiểu, kiểu chứng chỉ chưa có hiệu lực, hay token hết hạn vô cớ.',
+        'Một thứ nhỏ mà hay bị quên: đồng hồ. Chạy timedatectl, phải thấy dòng System clock synchronized bằng yes. TLS, hạn của cookie đăng nhập, và log đều dựa vào giờ. Đồng hồ lệch là bạn sẽ gặp những lỗi rất khó hiểu, kiểu chứng chỉ chưa có hiệu lực, hay phiên đăng nhập hết hạn vô cớ.',
       ],
     },
     // ================================================================ 9

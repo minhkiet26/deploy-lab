@@ -55,7 +55,7 @@ ${box(70, 530, 1140, 120, '<b>Multi-stage build</b><small style="font-size:20px"
     {
       title: 'Dockerfile mẫu 4 giai đoạn',
       html: `
-${head('Phần 1 · Dockerfile Rider sinh ra', 'Bốn giai đoạn, bốn chữ FROM')}
+${head('Phần 1 · Dockerfile IDE sinh ra', 'Bốn giai đoạn, bốn chữ FROM')}
 ${code(50, 150, 760, [
   { t: `${kw('FROM')} …/aspnet:8.0 ${kw('AS')} base`, in: 1, hl: '1' },
   { t: `${kw('USER')} $APP_UID · ${kw('WORKDIR')} /app · ${kw('EXPOSE')} 8080`, in: 1, hl: '1' },
@@ -69,13 +69,13 @@ ${code(50, 150, 760, [
   { t: `${kw('FROM')} base ${kw('AS')} final`, in: 4, hl: '4' },
   { t: `${kw('COPY')} --from=publish /app/publish .`, in: 4, hl: '4' },
   { t: `${kw('ENTRYPOINT')} [${s('"dotnet"')}, ${s('"TetPee.Api.dll"')}]`, in: 4, hl: '4' },
-], { title: 'Dockerfile (Rider)', size: 18 })}
+], { title: 'Dockerfile (Rider / Visual Studio sinh)', size: 18 })}
 ${box(840, 150, 380, 100, '🏬 <b>base</b><small>showroom trống: chỉ runtime</small>', { in: 1, tone: 'teal', hl: '1' })}
 ${box(840, 265, 380, 100, '🪚 <b>build</b><small>xưởng mộc: SDK, restore, build</small>', { in: 2, tone: 'amber', hl: '2' })}
 ${box(840, 380, 380, 100, '📦 <b>publish</b><small>vẫn trong xưởng: gom bản chạy được</small>', { in: 3, tone: 'amber', hl: '3' })}
 ${box(840, 495, 380, 120, '✅ <b>final = image cuối</b><small>dựa trên base, chỉ chép /app/publish sang</small>', { in: 4, tone: 'green', hl: '4-5' })}`,
       say: [
-        'Giờ mình mở Dockerfile mà Rider tự sinh cho một dự án ASP.NET Core. Đếm thử xem: có bốn chữ FROM, tức là bốn giai đoạn.',
+        'Giờ mình mở Dockerfile mà IDE, như Rider hay Visual Studio, tự sinh cho một dự án ASP.NET Core. Đếm thử xem: có bốn chữ FROM, tức là bốn giai đoạn.',
         'Giai đoạn đầu tên là base, dựa trên image aspnet, chỉ có runtime. Bạn cứ coi nó là cái showroom trống, chưa bày gì.',
         'Giai đoạn hai tên build, dựa trên image sdk, có đủ đồ nghề biên dịch. Đây là xưởng mộc: chép file project vào, tải thư viện, chép mã nguồn, rồi build.',
         'Giai đoạn ba tên publish, vẫn ở trong xưởng. Nó gom những gì cần để chạy vào thư mục app publish.',
@@ -230,7 +230,7 @@ ${pill(70, 590, '📦 kết quả nằm ở /out, chờ chở sang showroom', { 
         'Chép ba file csproj của API, Service và Repository trước, rồi restore. Đúng bài học layer cache vừa rồi.',
         'Sau đó mới chép cả thư mục System, tức là toàn bộ mã nguồn.',
         'Rồi publish ra thư mục out. Để ý cờ no restore: mình vừa restore ở trên rồi, khỏi làm lại.',
-        'Bạn thấy mình gộp lại thành hai giai đoạn thay vì bốn như bản của Rider. Ý tưởng vẫn y vậy: xưởng làm hết, rồi chỉ chở thành phẩm sang showroom.',
+        'Bạn thấy mình gộp lại thành hai giai đoạn thay vì bốn như bản IDE sinh ra. Ý tưởng vẫn y vậy: xưởng làm hết, rồi chỉ chở thành phẩm sang showroom.',
       ],
     },
     // ================================================================ 10

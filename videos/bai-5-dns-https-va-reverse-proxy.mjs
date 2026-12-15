@@ -30,7 +30,7 @@ ${box(70, 545, 1140, 90, '🎯 Mục tiêu: nhìn triệu chứng là biết <b>
       title: 'DNS: cuốn danh bạ',
       html: `
 ${head('Phần 1 · DNS', 'Cuốn danh bạ của Internet')}
-${box(70, 160, 1140, 80, '<code style="font-size:22px">https://<b style="color:#60a5fa">shop.example.com</b>/api/v1/product?Paginator.PageSize=10</code>', { in: 1, tone: 'muted' })}
+${box(70, 160, 1140, 80, '<code style="font-size:22px">https://<b style="color:#60a5fa">shop.example.com</b>/api/v1/product?pageSize=10</code>', { in: 1, tone: 'muted' })}
 ${text(70, 250, 'tên miền <code>example.com</code> · tên miền phụ <code>shop.example.com</code> · URL = địa chỉ đầy đủ', { in: 1, size: 18, tone: 'muted', w: 1140, align: 'center' })}
 ${box(70, 300, 360, 200, '<span class="big">🏪</span><b>Registrar</b><small>nơi đăng ký, gia hạn tên miền</small><small><i>nơi cấp số điện thoại</i></small>', { in: 2, tone: 'blue' })}
 ${box(460, 300, 360, 200, '<span class="big">☎️</span><b>Nameserver có thẩm quyền</b><small>trả lời <b>chính thức</b> các bản ghi</small><small><i>tổng đài chính chủ</i></small>', { in: 3, tone: 'teal' })}
@@ -66,7 +66,7 @@ ${box(850, 470, 360, 165, '<b>📱 Điện thoại không vào được?</b><sma
       title: 'Đọc mã trạng thái',
       html: `
 ${head('Phần 2 · Mã trạng thái', 'Lỗi nằm ở lớp nào?')}
-${code(70, 155, 560, [{ t: 'GET /api/v1/product?Paginator.PageSize=10 HTTP/1.1', in: 0 }, { t: '<b style="color:#fbbf24">Host: shop.example.com</b>', in: 0, hl: '0' }, { t: 'Accept: application/json', in: 0 }], { title: 'request', size: 16 })}
+${code(70, 155, 560, [{ t: 'GET /api/v1/product?pageSize=10 HTTP/1.1', in: 0 }, { t: '<b style="color:#fbbf24">Host: shop.example.com</b>', in: 0, hl: '0' }, { t: 'Accept: application/json', in: 0 }], { title: 'request', size: 16 })}
 ${text(70, 312, '<code>Host</code>: cho Nginx biết bạn muốn <b>website nào</b> trên cùng một IP', { in: 0, size: 18, tone: 'muted', w: 560 })}
 ${table(660, 155, 550, [['Mã', 'Nghĩ tới'], ['3xx', 'chuyển hướng: đích, vòng lặp'], ['400', 'dữ liệu / Host không hợp lệ'], ['401 / 403', 'chưa xác thực / bị từ chối'], ['404', 'tầng nào trả? Nginx hay API'], ['413', 'body quá lớn'], ['500', 'lỗi trong app'], ['<b style="color:#f87171">502</b>', 'proxy <b>không nhận được</b> phản hồi từ app'], ['503', 'chưa sẵn sàng'], ['<b style="color:#f87171">504</b>', 'proxy <b>chờ</b> app quá hạn']], { in: 1, size: 16, rowIn: [1, 1, 1, 1, 1, 1, 2, 1, 2] })}
 ${box(70, 385, 560, 255, '<span class="big">🚫</span><b>Không có mã HTTP nào?</b><small>timeout · could not resolve host · lỗi chứng chỉ</small><small style="margin-top:8px">→ chưa tới được tầng HTTP: lỗi ở <b>DNS, TCP, firewall hoặc TLS</b></small>', { in: 3, tone: 'amber' })}`,
@@ -173,6 +173,22 @@ ${box(70, 545, 1140, 90, '🩹 <code>AllowAnyOrigin()</code> không chữa mọi
         'Và đừng coi AllowAnyOrigin là thuốc chữa bách bệnh. Nó không sửa lỗi mixed content, tức trang https gọi API http. Nó cũng không sửa một backend đang trả 502. Luôn nhìn URL, mã trạng thái và nội dung phản hồi của request lỗi trước đã.',
       ],
     },
+    // ================================================================ 9b
+    {
+      title: 'Cookie Secure: vì sao phải có HTTPS',
+      html: `
+${head('Phần 6 · Cookie', 'Đăng nhập “thành công” mà không giữ được phiên')}
+${code(50, 150, 640, [{ t: 'POST /api/v1/auth/login → 200', in: 0 }, { t: 'Set-Cookie: ondo_auth=…; path=/;', in: 0 }, { t: '  <b>secure</b>; samesite=lax; <b>httponly</b>', in: 0, hl: '0' }], { title: 'phản hồi của API', size: 17 })}
+${table(50, 330, 640, [['Cờ', 'Nghĩa'], ['<code>HttpOnly</code>', 'JavaScript không đọc được'], ['<code>SameSite=Lax</code>', 'trang khác gửi form tới shop → không kèm cookie'], ['<code>Secure</code>', '<b>chỉ lưu và gửi qua HTTPS</b>']], { in: 1, size: 17, rowIn: [1, 1, 2] })}
+${box(720, 150, 510, 230, '<span class="big">🚫</span><b>Trên http://IP_VPS</b><small>trình duyệt <b>từ chối lưu</b> cookie <code>Secure</code> · request <code>me</code> sau đó không có cookie → <b>401</b></small><small style="margin-top:6px">ngoại lệ: <code>localhost</code></small>', { in: 2, tone: 'red' })}
+${box(720, 400, 510, 235, '<span class="big">🔍</span><b>Ba chỗ xem trong DevTools</b><small>① Network → <code>login</code> → <code>set-cookie</code> có cảnh báo vàng</small><small>② Application → Cookies: không có <code>ondo_auth</code></small><small>③ request <code>me</code>: không có header <code>cookie</code></small>', { in: 3, tone: 'blue' })}`,
+      say: [
+        'Còn một lý do nữa khiến HTTPS là bắt buộc, chứ không chỉ để có ổ khóa xanh. Ondo-Shop giữ phiên đăng nhập bằng cookie tên ondo auth. Đăng nhập đúng, API trả header Set Cookie, trình duyệt lưu lại và tự gửi kèm mọi request sau.',
+        'Cookie này có ba cờ. HttpOnly: JavaScript không đọc được, nên một đoạn script độc chèn vào trang không lấy được phiên. SameSite Lax: khi một trang web khác gửi form tới shop, trình duyệt không gửi kèm cookie, chặn kiểu tấn công lừa trình duyệt.',
+        'Và Secure: cookie chỉ được lưu và gửi qua HTTPS. Nên nếu bạn thử shop trên http và địa chỉ IP, bấm đăng nhập báo thành công, nhưng trình duyệt từ chối lưu cookie. Request tiếp theo không có cookie, API trả 401, và bạn vẫn chưa đăng nhập. Riêng localhost là ngoại lệ, nên trên máy bạn không gặp.',
+        'Muốn chắc là do cờ Secure, xem ba chỗ trong DevTools: header set cookie của request login có cảnh báo vàng, tab Application không có cookie ondo auth, và request me không có header cookie. Sửa bằng HTTPS, không bằng cách tắt Secure hay mở CORS.',
+      ],
+    },
     // ================================================================ 10
     {
       title: 'Thử đoán: tầng nào lỗi',
@@ -195,7 +211,7 @@ ${bullets(70, 160, 1140, [
   [3, '🚫 Không có mã HTTP → DNS / TCP / firewall / TLS · 502 → proxy không tới được app'],
   [4, '🔒 HTTP-01 cần DNS đúng, cổng 80 mở, Nginx chạy'],
   [5, '🛎️ Nginx kết thúc TLS, trả file React, chuyển <code>/api</code> tới Kestrel'],
-  [6, '🏠 Cùng origin thì không cần CORS cho frontend đó'],
+  [6, '🏠 Cùng origin thì không cần CORS · 🍪 cookie <code>Secure</code> cần HTTPS'],
 ], { size: 22 })}
 ${box(70, 550, 1140, 90, '📝 Quiz → tra DNS một tên miền thật bằng <code>Resolve-DnsName</code> → <b>Bài 6:</b> SSH và chuẩn bị VPS', { in: 7, tone: 'teal', style: 'font-size:20px' })}`,
       say: [
@@ -205,7 +221,7 @@ ${box(70, 550, 1140, 90, '📝 Quiz → tra DNS một tên miền thật bằng 
         'Ba: không có mã HTTP nghĩa là lỗi ở DNS, TCP, firewall hoặc TLS. Còn 502 là proxy không tới được app.',
         'Bốn: xin chứng chỉ kiểu HTTP 01 cần DNS đúng, cổng 80 mở và Nginx đang chạy.',
         'Năm: Nginx kết thúc TLS, trả file React, chuyển đường dẫn api vào Kestrel.',
-        'Sáu: frontend và API cùng origin thì không cần CORS. Làm quiz và thử tra DNS một tên miền thật nhé. Bài sau mình bắt đầu đụng vào VPS thật, với SSH.',
+        'Sáu: frontend và API cùng origin thì không cần CORS, và cookie Secure chỉ chạy trên HTTPS. Làm quiz và thử tra DNS một tên miền thật nhé. Bài sau mình bắt đầu đụng vào VPS thật, với SSH.',
       ],
     },
   ],

@@ -193,7 +193,7 @@ ${box(70, 550, 1140, 90, '📝 Quiz → chạy <code>has-pending-model-changes</
         'Ba: migration là một bước riêng, thoát với mã đúng, và chạy trước API mới.',
         'Bốn: kiểm tra drift và đọc SQL script trước mỗi lần phát hành.',
         'Năm: không seed demo trên production. Bootstrap admin một lần rồi xóa mật khẩu.',
-        'Sáu: expand contract để rollback code không vỡ vì schema. Làm quiz nhé. Bài sau mình bước sang chặng mới: CI CD là gì và vì sao cần.',
+        'Sáu: expand contract để rollback code không vỡ vì schema. Làm quiz nhé. Bài sau, vẫn trong chặng ba, mình hỏi: CI CD là gì và vì sao cần.',
       ],
     },
   ],

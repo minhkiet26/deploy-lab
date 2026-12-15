@@ -264,12 +264,12 @@ ${head('Phần 4 · cấm', 'Ba nơi không bao giờ giữ bí mật backend')}
 ${box(70, 170, 360, 300, '<span class="big">📢</span><b>Biến VITE_* của frontend</b><small>Vite nhúng vào JavaScript gửi cho trình duyệt → <b>ai cũng đọc được</b></small>', { in: 1, tone: 'red' })}
 ${box(460, 170, 360, 300, '<span class="big">📦</span><b>ENV / ARG trong Dockerfile</b><small>COPY file credential rồi xóa ở lớp sau? <b>Lớp cũ vẫn còn</b>. Cần token lúc build → dùng <b>build secret</b></small>', { in: 2, tone: 'red' })}
 ${box(850, 170, 360, 300, '<span class="big">🌍</span><b>Git, log, ảnh chụp, issue công khai</b><small>Lỡ lộ lên GitHub: <b>thu hồi</b> khóa trước, dọn lịch sử sau</small>', { in: 3, tone: 'red' })}
-${box(70, 510, 1140, 120, '🔐 Ondo-Shop: <code>.env</code> trên VPS, quyền <b>600</b> (chỉ chủ đọc được), chứa <code>POSTGRES_PASSWORD</code>, <code>JWT_KEY</code> · compose dùng <code>${JWT_KEY:?Set JWT_KEY}</code>', { in: 4, tone: 'green', style: 'font-size:20px' })}`,
+${box(70, 510, 1140, 120, '🔐 Ondo-Shop: <code>.env</code> trên VPS, quyền <b>600</b> (chỉ chủ đọc được), chứa <code>POSTGRES_PASSWORD</code>, <code>APP_DB_PASSWORD</code> · compose dùng <code>${APP_DB_PASSWORD:?…}</code>', { in: 4, tone: 'green', style: 'font-size:20px' })}`,
       say: [
         'Và đây là ba nơi không bao giờ được để bí mật của backend. Thứ nhất: biến bắt đầu bằng VITE của frontend. Vite nhúng chúng thẳng vào file JavaScript gửi cho trình duyệt. Mở công cụ dev ra là ai cũng đọc được. Nó giống như dán mật khẩu lên bảng tin công cộng.',
         'Thứ hai: ENV hay ARG trong Dockerfile. Cũng đừng nghĩ chép file chứa mật khẩu vào rồi xóa ở lớp sau là xong. Lớp cũ vẫn còn trong image. Nếu thật sự cần token lúc build, dùng tính năng build secret của Docker.',
         'Thứ ba: Git, log, ảnh chụp màn hình, issue công khai. Lỡ đẩy mật khẩu lên GitHub thì việc đầu tiên là thu hồi, đổi khóa ngay. Dọn lịch sử Git là việc làm sau.',
-        'Còn Ondo-Shop làm thế nào? File env nằm trên VPS, đặt quyền sáu không không, tức là chỉ chủ file đọc được. Trong đó có mật khẩu database, khóa JWT. Compose đọc qua cú pháp chấm hỏi, thiếu là dừng.',
+        'Còn Ondo-Shop làm thế nào? File env nằm trên VPS, đặt quyền sáu không không, tức là chỉ chủ file đọc được. Trong đó có hai mật khẩu database: của postgres và của ondo app. Compose đọc qua cú pháp chấm hỏi, thiếu là dừng.',
       ],
     },
     // ================================================================ 14

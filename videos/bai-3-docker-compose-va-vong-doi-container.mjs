@@ -70,7 +70,7 @@ ${term(70, 160, 600, 330, [
   { cmd: 'docker volume create pgdata', in: 1 },
   { cmd: 'docker run -d --name db --network appnet \\', in: 1 },
   { out: '  -e POSTGRES_PASSWORD=… -v pgdata:… \\', in: 1, tone: 'muted' },
-  { out: '  --restart unless-stopped pgvector/…', in: 1, tone: 'muted' },
+  { out: '  --restart unless-stopped postgres:17', in: 1, tone: 'muted' },
   { cmd: 'docker run -d --name api --network appnet \\', in: 1 },
   { out: '  -e … -e … -e … -p 127.0.0.1:8080:8080 …', in: 1, tone: 'muted' },
   { out: '😵 quên một cờ = khác lần trước', in: 1, tone: 'red' },
@@ -91,14 +91,14 @@ ${box(70, 525, 1140, 110, '<b>⚠️ Compose = một ứng dụng trên một m�
       html: `
 ${head('Phần 3 · compose.yaml Ondo-Shop', 'Tên project và khối dùng chung')}
 ${code(50, 150, 700, [
-  { t: `<b>name: ondo-shop</b>`, in: 1, hl: '1-2' },
+  { t: `<b>name: ondo-lab</b>`, in: 1, hl: '1-2' },
   { t: '', in: 1 },
   { t: `x-api-env: <span style="color:#fbbf24">&amp;api-env</span>`, in: 3, hl: '3' },
   { t: '  ASPNETCORE_ENVIRONMENT: Production', in: 3 },
   { t: '  ASPNETCORE_HTTP_PORTS: "8080"', in: 3 },
-  { t: '  Deployment__Release: ${RELEASE_ID:-manual-v1}', in: 4, hl: '4' },
-  { t: '  AllowedHosts: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS}', in: 4, hl: '4' },
-  { t: '  JwtOption__AccessTokenKey: ${JWT_KEY:?Set JWT_KEY}', in: 4, hl: '4' },
+  { t: '  Deployment__Release: ${RELEASE_ID:-lab}', in: 4, hl: '4' },
+  { t: '  AllowedHosts: "localhost;127.0.0.1"', in: 3 },
+  { t: '  Ai__Enabled: ${AI_ENABLED:-false}', in: 4, hl: '4' },
   { t: '', in: 3 },
   { t: 'x-logging: <span style="color:#fbbf24">&amp;logs</span>', in: 5, hl: '5' },
   { t: '  driver: json-file', in: 5 },
@@ -110,10 +110,10 @@ ${box(780, 375, 430, 100, '<b>⚓ &amp;api-env</b><small>đặt tên một khố
 ${box(780, 485, 430, 80, '<code>:-</code> mặc định · <code>:?</code> thiếu thì dừng', { in: 4, tone: 'violet', hl: '4', style: 'font-size:19px' })}
 ${box(780, 575, 430, 80, '🧻 log: tối đa 3 file × 10 MB', { in: 5, tone: 'green', hl: '5', style: 'font-size:19px' })}`,
       say: [
-        'Giờ mình đọc file compose thật của Ondo-Shop. Dòng đầu tiên: name bằng ondo shop. Nó cố định tên project. Thiếu dòng này, Compose lấy tên thư mục làm tên project, và như bài trước, đổi thư mục là sinh ra volume mới trống trơn.',
+        'Giờ mình đọc file compose của lab Ondo-Shop trong dự án mẫu. Dòng đầu tiên: name bằng ondo lab. Nó cố định tên project. Thiếu dòng này, Compose lấy tên thư mục làm tên project, và như bài trước, đổi thư mục là sinh ra volume mới trống trơn.',
         'Nếu có nhiều chỗ cùng đặt tên, thứ tự ưu tiên là: cờ trừ p trên dòng lệnh thắng, rồi tới biến COMPOSE PROJECT NAME, rồi tới dòng name trong file, cuối cùng mới là tên thư mục.',
         'Tiếp theo là khối x api env, có dấu và api env. Đây là tính năng anchor của YAML: đặt tên cho một khối cấu hình, để chỗ khác dán lại nguyên khối, khỏi viết hai lần. API và migrate sẽ dùng chung khối này.',
-        'Trong đó có hai cú pháp nhỏ. Hai chấm gạch ngang là giá trị mặc định nếu thiếu biến. Hai chấm chấm hỏi là thiếu biến thì dừng hẳn. Phiên bản release thì có mặc định, còn khóa JWT thì bắt buộc.',
+        'Trong đó có hai cú pháp nhỏ. Hai chấm gạch ngang là giá trị mặc định nếu thiếu biến. Hai chấm chấm hỏi là thiếu biến thì dừng hẳn. Phiên bản release và công tắc AI có mặc định. Còn mật khẩu database ở service db thì dùng chấm hỏi: thiếu trong file env là Compose dừng, không chạy với mật khẩu rỗng.',
         'Khối logging giới hạn mỗi container tối đa ba file log, mỗi file mười mê ga. Không có cái này, log cứ phình ra tới lúc đầy ổ đĩa.',
       ],
     },
@@ -124,7 +124,7 @@ ${box(780, 575, 430, 80, '🧻 log: tối đa 3 file × 10 MB', { in: 5, tone: '
 ${head('Phần 3 · compose.yaml Ondo-Shop', 'Service db và api')}
 ${code(50, 150, 590, [
   { t: '<b>db:</b>', in: 0 },
-  { t: '  image: pgvector/pgvector:pg17', in: 0 },
+  { t: '  image: postgres:17', in: 0 },
   { t: '  restart: unless-stopped', in: 4, hl: '4' },
   { t: '  volumes: [pgdata:…, ./init-db.sh:…:ro]', in: 0 },
   { t: '  healthcheck:', in: 1, hl: '1' },
@@ -134,11 +134,12 @@ ${code(50, 150, 590, [
 ], { title: 'service db', size: 17 })}
 ${code(660, 150, 570, [
   { t: '<b>api:</b>', in: 2 },
-  { t: '  image: ${API_IMAGE:-ondo-shop-api:manual-v1}', in: 2 },
+  { t: '  image: ondo-shop-api:lab', in: 2 },
   { t: '  restart: unless-stopped', in: 4, hl: '4' },
   { t: '  environment:', in: 2 },
   { t: '    <span style="color:#fbbf24">&lt;&lt;: *api-env</span>', in: 2 },
   { t: '    ConnectionStrings__PostgresSql: …', in: 2 },
+  { t: '  volumes: [dpkeys:/keys]', in: 2 },
   { t: '  ports: ["127.0.0.1:8080:8080"]', in: 2 },
   { t: '  depends_on:', in: 3, hl: '3' },
   { t: '    db: { condition: service_healthy }', in: 3, hl: '3' },
@@ -147,9 +148,9 @@ ${box(50, 520, 380, 120, '🩺 <b>healthcheck</b><small>5 giây hỏi một lầ
 ${box(450, 520, 380, 120, '⏳ <b>depends_on: service_healthy</b><small>API <b>chờ</b> db healthy mới khởi động</small>', { in: 3, tone: 'blue' })}
 ${box(850, 520, 380, 120, '🔄 <b>unless-stopped</b><small>tiến trình chết hay máy reboot → tự chạy lại, trừ khi bạn chủ động stop</small>', { in: 4, tone: 'green' })}`,
       say: [
-        'Tiếp theo là service db, dùng image pgvector bản mười bảy, có volume và script khởi tạo như bài trước, và không có ports.',
+        'Tiếp theo là service db, dùng image postgres bản mười bảy chuẩn, có volume và script khởi tạo như bài trước, và không có ports.',
         'Phần mới là healthcheck. Cứ năm giây, Docker chạy lệnh pg isready để hỏi: PostgreSQL đã nhận kết nối chưa? Hỏi tối đa ba mươi lần. Qua thì container được đánh dấu healthy.',
-        'Service api dùng image có tên lấy từ biến, dán khối api env bằng dòng nhỏ hơn nhỏ hơn hai chấm sao api env, thêm chuỗi kết nối, và chỉ publish cổng trên 127 chấm không chấm không chấm một.',
+        'Service api dùng image ondo shop api tag lab, dán khối api env bằng dòng nhỏ hơn nhỏ hơn hai chấm sao api env, thêm chuỗi kết nối. Volume dpkeys giữ khóa mã hóa cookie đăng nhập, nên tạo lại container api không làm mọi người bị đăng xuất. Và chỉ publish cổng trên 127 chấm không chấm không chấm một.',
         'Rồi tới depends on với điều kiện service healthy: API phải chờ db healthy rồi mới được khởi động. Đây là lời giải cho triệu chứng thứ ba, API không còn chạy trước database nữa.',
         'Cả hai service đều có restart unless stopped: tiến trình chết hay máy khởi động lại thì Docker tự chạy lại, trừ khi chính bạn chủ động stop.',
       ],
@@ -161,7 +162,7 @@ ${box(850, 520, 380, 120, '🔄 <b>unless-stopped</b><small>tiến trình chết
 ${head('Phần 3 · compose.yaml Ondo-Shop', 'Service migrate: chạy một lần rồi nghỉ')}
 ${code(50, 150, 640, [
   { t: '<b>migrate:</b>', in: 0 },
-  { t: '  image: ${API_IMAGE:-ondo-shop-api:manual-v1}', in: 1, hl: '1' },
+  { t: '  image: ondo-shop-api:lab', in: 1, hl: '1' },
   { t: '  profiles: [tools]', in: 2, hl: '2' },
   { t: '  command: [--migrate]', in: 1, hl: '1' },
   { t: '  restart: "no"', in: 2, hl: '2' },

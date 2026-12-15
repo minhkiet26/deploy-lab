@@ -39,12 +39,12 @@ ${box(780, 225, 180, 80, '⚙️ <b>api</b>', { in: 2, tone: 'amber' })}
 ${arrow(965, 265, 1015, 265, { in: 2 })}
 ${box(1020, 225, 210, 80, '🗄️ <b>db</b>', { in: 2, tone: 'green' })}
 ${box(1020, 130, 210, 80, '📦 GHCR', { in: 3, tone: 'muted' })}
-${table(50, 340, 1180, [['Thành phần', 'Chạy ở đâu', 'Đến từ đâu', 'Ai bật lại khi reboot'], ['Nginx', 'systemd trên host', '<code>apt</code> (Bài 6)', '<code>systemctl enable nginx</code>'], ['web, api, migrate', 'container', 'GHCR theo <b>digest</b>', 'Docker + <code>unless-stopped</code>'], ['db', 'container', '<code>pgvector/pgvector:pg17</code>', 'Docker'], ['Chứng chỉ', '<code>/etc/letsencrypt</code>', 'Certbot', 'timer của Certbot']], { in: 3, size: 17 })}`,
+${table(50, 340, 1180, [['Thành phần', 'Chạy ở đâu', 'Đến từ đâu', 'Ai bật lại khi reboot'], ['Nginx', 'systemd trên host', '<code>apt</code> (Bài 6)', '<code>systemctl enable nginx</code>'], ['web, api, migrate', 'container', 'GHCR theo <b>digest</b>', 'Docker + <code>unless-stopped</code>'], ['db', 'container', '<code>postgres:17</code>', 'Docker'], ['Chứng chỉ', '<code>/etc/letsencrypt</code>', 'Certbot', 'timer của Certbot']], { in: 3, size: 17 })}`,
       say: [
         'Phần một: bức tranh sau khi deploy xong. Trình duyệt gọi HTTPS cổng 443 tới Nginx chạy trực tiếp trên host.',
         'Vì sao Nginx nằm trên host mà không trong container? Vì Certbot sửa được cấu hình của nó trực tiếp, và nếu Compose có lỗi thì cổng 443 vẫn còn đó.',
         'Nginx chia đường: gạch chéo api và hubs vào container api ở cổng 8080. Còn lại vào container web ở cổng 8081. API nói chuyện với database qua mạng nội bộ.',
-        'Bảng này cho biết từng thứ đến từ đâu, và ai bật nó lại khi VPS khởi động lại. Nginx từ apt, systemd bật lại. Web, api, migrate kéo từ GHCR theo digest, Docker bật lại. Database dùng image pgvector. Chứng chỉ do Certbot cấp, và một timer tự gia hạn.',
+        'Bảng này cho biết từng thứ đến từ đâu, và ai bật nó lại khi VPS khởi động lại. Nginx từ apt, systemd bật lại. Web, api, migrate kéo từ GHCR theo digest, Docker bật lại. Database dùng image postgres mười bảy chuẩn. Chứng chỉ do Certbot cấp, và một timer tự gia hạn.',
       ],
     },
     // ================================================================ 3
@@ -54,14 +54,14 @@ ${table(50, 340, 1180, [['Thành phần', 'Chạy ở đâu', 'Đến từ đâu
 ${head('Phần 2 · Thư mục chạy', 'Ba file, không có source')}
 ${table(50, 150, 560, [['File', 'Đến từ đâu', 'Bí mật?'], ['<code>compose.yaml</code>', 'bạn tạo', 'không'], ['<code>init-db.sh</code>', 'Bài 8', 'không'], ['<code>.env</code>', '<b>tạo trên VPS</b>', '🔒 quyền 600']], { in: 0, size: 18 })}
 ${code(640, 150, 590, [{ t: 'api:', in: 1 }, { t: '  image: <b>${API_IMAGE:?Set API_IMAGE}</b>', in: 1, hl: '1' }, { t: '  ports: ["127.0.0.1:8080:8080"]', in: 1 }, { t: 'web:', in: 1 }, { t: '  image: ${WEB_IMAGE:?Set WEB_IMAGE}', in: 1, hl: '1' }, { t: '  ports: ["127.0.0.1:8081:80"]', in: 1 }, { t: 'networks: appnet: … subnet: 172.30.70.0/24', in: 2, hl: '2' }], { title: 'compose.yaml (phần khác Bài 3)', size: 16 })}
-${code(50, 350, 560, [{ t: 'API_IMAGE=ghcr.io/owner/ondo-shop-api<b>@sha256:…</b>', in: 3, hl: '3' }, { t: 'WEB_IMAGE=ghcr.io/owner/ondo-shop-web@sha256:…', in: 3, hl: '3' }, { t: 'POSTGRES_PASSWORD=…', in: 3 }, { t: 'APP_DB_PASSWORD=…', in: 3 }, { t: 'JWT_KEY=… ' + c('# ổn định mãi'), in: 3 }], { title: '.env (umask 077, nano)', size: 15 })}
+${code(50, 350, 560, [{ t: 'API_IMAGE=ghcr.io/owner/ondo-shop/api<b>@sha256:…</b>', in: 3, hl: '3' }, { t: 'WEB_IMAGE=ghcr.io/owner/ondo-shop/web@sha256:…', in: 3, hl: '3' }, { t: 'POSTGRES_PASSWORD=…', in: 3 }, { t: 'APP_DB_PASSWORD=…', in: 3 }, { t: 'ALLOWED_HOSTS=shop.example.com;localhost;127.0.0.1', in: 3 }], { title: '.env (umask 077, nano)', size: 15 })}
 ${box(640, 420, 590, 100, '🏗️ Không còn khối <code>build:</code> · <code>:?</code> = thiếu biến thì <b>dừng</b>, không chạy bừa', { in: 1, tone: 'blue', style: 'font-size:18px' })}
 ${box(640, 540, 590, 95, '🛎️ Subnet cố định → gateway <code>172.30.70.1</code> cho KnownProxy (Bài 7)', { in: 2, tone: 'violet', style: 'font-size:18px' })}`,
       say: [
         'Phần hai: thư mục chạy trên VPS chỉ có ba file. Compose yaml do bạn tạo, init db sh từ bài 8, cả hai không bí mật. Và file env, tạo trực tiếp trên VPS, quyền sáu không không, không bao giờ qua Git.',
         'File compose khác bài 3 ở chỗ: không còn khối build nữa. Image đọc từ biến API IMAGE. Dấu hai chấm hỏi nghĩa là thiếu biến thì dừng ngay với thông báo, không chạy bừa. Cổng chỉ mở trên 127.0.0.1, người ngoài không vào thẳng được.',
         'Mạng được đặt subnet cố định, để gateway luôn là 172 chấm 30 chấm 70 chấm 1. Đó chính là IP bạn khai báo cho KnownProxy ở bài 7.',
-        'File env chứa hai image theo digest, chép từ trang tóm tắt của CI ở bài 10, cùng các mật khẩu sinh bằng openssl. Tạo nó với umask không bảy bảy, để file sinh ra chỉ mình bạn đọc được. Và khóa JWT giữ ổn định qua mọi lần deploy.',
+        'File env chứa hai image theo digest, chép từ trang tóm tắt của CI ở bài 10, cùng các mật khẩu sinh bằng openssl. Tạo nó với umask không bảy bảy, để file sinh ra chỉ mình bạn đọc được. ALLOWED HOSTS gồm tên miền thật cộng localhost, để lệnh kiểm tra trên VPS không bị 400. Dự án mẫu không có khóa JWT nào: khóa cookie nằm trong volume dpkeys.',
       ],
     },
     // ================================================================ 4
@@ -159,7 +159,7 @@ ${box(650, 390, 580, 240, '<span class="big">⚠️</span><b>Đừng thử đi t
       title: 'Kiểm tra theo luồng nghiệp vụ',
       html: `
 ${head('Phần 6 · Bằng chứng', '“Up” không phải bằng chứng')}
-${term(50, 145, 720, 265, [{ cmd: 'Resolve-DnsName shop.example.com -Type A', in: 1 }, { cmd: 'curl.exe -I http://shop.example.com', in: 1 }, { out: 'HTTP/1.1 301 → https', in: 1, tone: 'muted' }, { cmd: 'curl.exe -I https://shop.example.com', in: 1 }, { out: 'HTTP/1.1 200 (index.html từ web)', in: 1, tone: 'green' }, { cmd: 'curl.exe -s "https://…/api/v1/product?Paginator.PageSize=1"', in: 1 }], { title: 'Máy cá nhân · PowerShell' })}
+${term(50, 145, 720, 265, [{ cmd: 'Resolve-DnsName shop.example.com -Type A', in: 1 }, { cmd: 'curl.exe -I http://shop.example.com', in: 1 }, { out: 'HTTP/1.1 301 → https', in: 1, tone: 'muted' }, { cmd: 'curl.exe -I https://shop.example.com', in: 1 }, { out: 'HTTP/1.1 200 (index.html từ web)', in: 1, tone: 'green' }, { cmd: 'curl.exe -s "https://…/api/v1/product?pageSize=1"', in: 1 }], { title: 'Máy cá nhân · PowerShell' })}
 ${box(800, 150, 430, 240, '<b>🪜 Từ ngoài vào, mỗi dòng một tầng</b><small>DNS → chuyển hướng → TLS + web → API + DB</small>', { in: 1, tone: 'blue' })}
 ${bullets(50, 430, 720, [[2, '🏠 tải trang chủ → danh sách sản phẩm'], [2, '🔑 đăng nhập admin bootstrap'], [3, '💬 mở chat: <code>/hubs/chat</code> trả <b>101 Switching Protocols</b>'], [3, '🔄 F5 ở một route con vẫn ra trang']], { size: 19 })}
 ${box(800, 420, 430, 210, '<b>💡 /health/ready từ ngoài?</b><small>chỉ <code>/api/</code>, <code>/hubs/</code> vào API → <code>/health</code> rơi vào web, nhận <code>index.html</code> · giám sát gọi <code>/api/…</code> thật</small>', { in: 4, tone: 'amber' })}`,

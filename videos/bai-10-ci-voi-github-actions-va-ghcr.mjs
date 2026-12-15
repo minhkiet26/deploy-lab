@@ -12,7 +12,7 @@ export default {
     {
       title: 'Năm câu hỏi còn lại',
       html: `
-${head('Chặng 4 · Bài 10', 'CI với GitHub Actions và GHCR')}
+${head('Chặng 3 · Bài 10', 'CI với GitHub Actions và GHCR')}
 ${box(70, 160, 210, 170, '<span class="big">🖥️</span><b>Máy nào</b><small>chạy?</small>', { in: 1, tone: 'blue' })}
 ${box(300, 160, 210, 170, '<span class="big">⏰</span><b>Khi nào</b><small>chạy?</small>', { in: 1, tone: 'blue' })}
 ${box(530, 160, 210, 170, '<span class="big">🔐</span><b>Quyền gì</b><small>được cấp?</small>', { in: 1, tone: 'blue' })}
@@ -89,7 +89,7 @@ ${box(650, 480, 580, 150, '<b>🔀 web không gọi API</b><small>Nginx trên ho
 ${head('Phần 3 · Registry', 'Tag là nhãn dán, digest là vân tay')}
 ${box(70, 155, 1140, 80, '📦 <b>Registry</b> = kho chứa image, như NuGet/npm cho image · GHCR: <code>ghcr.io/OWNER/TEN-IMAGE</code>', { in: 0, tone: 'blue', style: 'font-size:20px' })}
 ${box(70, 265, 560, 230, '<span class="big">🏷️</span><b>Tag</b><small><code>…/ondo-shop-api:a1b2c3d…</code></small><small style="margin-top:6px">dễ đọc · <b>có thể bị đẩy đè</b> · như nhãn dán, bóc ra dán sang hộp khác được</small>', { in: 1, tone: 'amber' })}
-${box(650, 265, 560, 230, '<span class="big">🔏</span><b>Digest</b><small><code>…/ondo-shop-api@sha256:9f…</code></small><small style="margin-top:6px">mã băm nội dung · <b>không đổi</b> · như vân tay</small>', { in: 2, tone: 'green' })}
+${box(650, 265, 560, 230, '<span class="big">🔏</span><b>Digest</b><small><code>…/ondo-shop/api@sha256:9f…</code></small><small style="margin-top:6px">mã băm nội dung · <b>không đổi</b> · như vân tay</small>', { in: 2, tone: 'green' })}
 ${box(70, 525, 560, 110, '⚠️ <code>latest</code> <b>không</b> có nghĩa “mới nhất”, chỉ là tag mặc định', { in: 3, tone: 'red', style: 'font-size:19px' })}
 ${box(650, 525, 560, 110, '🎯 VPS chạy theo <b>digest</b>: thứ CI đã test chính xác là thứ VPS chạy', { in: 4, tone: 'teal', style: 'font-size:19px' })}`,
       say: [
@@ -112,12 +112,12 @@ ${code(50, 145, 560, [
   { t: 'permissions:', in: 1, hl: '1' },
   { t: '  contents: read ' + c('# tối thiểu'), in: 1, hl: '1' },
   { t: 'concurrency:', in: 2 },
-  { t: '  cancel-in-progress: true', in: 2 },
+  { t: '  cancel-in-progress: <i>chỉ khi PR</i>', in: 2 },
 ], { title: '.github/workflows/ci.yml', size: 16 })}
 ${code(640, 145, 590, [
   { t: 'backend:', in: 3 },
   { t: '  services:', in: 3, hl: '3' },
-  { t: '    postgres: { image: pgvector/pgvector:pg17 }', in: 3, hl: '3' },
+  { t: '    postgres: { image: postgres:17 }', in: 3, hl: '3' },
   { t: '  steps:', in: 4 },
   { t: '    - dotnet restore … --locked-mode', in: 4, hl: '4' },
   { t: '    - dotnet build -c Release', in: 4 },
@@ -130,10 +130,10 @@ ${box(640, 450, 590, 180, '<b>🧪 Test với PostgreSQL thật</b><small>cùng 
       say: [
         'Phần bốn, file workflow thật. Đầu file: chạy khi có pull request vào main, hoặc push lên main.',
         'Rồi permissions contents read. Đây là quyền mặc định cho mọi job: token tự động của GitHub chỉ được đọc repo. Job nào cần nhiều hơn thì xin riêng. Nguyên tắc quyền tối thiểu.',
-        'Concurrency với cancel in progress: bạn push liên tục lên một PR thì lần chạy cũ bị hủy, chỉ chạy lần mới nhất, đỡ tốn thời gian.',
-        'Job backend có khối services: GitHub dựng sẵn một container PostgreSQL, dùng đúng image pgvector như production, để integration test chạy với database thật. Job xong là xóa.',
+        'Concurrency với cancel in progress có điều kiện: bạn push liên tục lên một PR thì lần chạy cũ bị hủy, chỉ chạy lần mới nhất, đỡ tốn thời gian. Nhưng trên main thì không hủy, vì lượt cũ có thể đang deploy dở, đang chạy migration.',
+        'Job backend có khối services: GitHub dựng sẵn một container PostgreSQL, dùng đúng image postgres mười bảy như production, để integration test chạy với database thật. Job xong là xóa.',
         'Các bước: restore với locked mode, tức là cài đúng phiên bản ghi trong lockfile, lệch là báo lỗi chứ không tự sửa. Rồi build bản Release, chạy test.',
-        'Hai bước cuối: kiểm tra drift schema như bài 8, và liệt kê package có lỗ hổng đã biết.',
+        'Hai bước cuối: dotnet tool restore để cài công cụ dotnet ef đúng phiên bản đã ghim, vì máy CI mới tinh chưa có, rồi kiểm tra drift schema như bài 8, và liệt kê package có lỗ hổng đã biết.',
       ],
     },
     // ================================================================ 6

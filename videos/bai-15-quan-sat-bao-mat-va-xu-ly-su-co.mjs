@@ -24,7 +24,7 @@ ${box(70, 555, 1140, 75, '🎯 Biết production khỏe hay không <b>trước</
         'Chào bạn. Sáng thứ Hai, bạn bè nhắn tin: shop của bạn không vào được từ tối qua.',
         'Bạn SSH vào: ổ đĩa đầy một trăm phần trăm vì log. PostgreSQL không ghi được nữa, API trả 500. Và nó đã như vậy cả đêm.',
         'Điều đáng tiếc là mọi thứ đều có thể biết trước: log không có giới hạn, không ai theo dõi dung lượng, không có gì kiểm tra từ bên ngoài.',
-        'Bài cuối của chặng này: làm sao biết production khỏe hay không trước khi khách báo, chẩn đoán thế nào khi có lỗi, và giữ bảo mật theo thời gian.',
+        'Bài này trả lời: làm sao biết production khỏe hay không trước khi khách báo, chẩn đoán thế nào khi có lỗi, và giữ bảo mật theo thời gian.',
       ],
     },
     // ================================================================ 2
@@ -88,14 +88,14 @@ ${box(650, 350, 560, 280, '<span class="big">☠️</span><b>KHÔNG trên produc
       title: 'Bảo mật theo thời gian',
       html: `
 ${head('Phần 3 · Bảo mật', 'Bảo mật không xong sau Bài 6')}
-${table(50, 150, 1180, [['Tần suất', 'Việc'], ['🤖 Tự động', '<code>unattended-upgrades</code> cho bản vá Ubuntu · Dependabot cho NuGet, npm, Docker, Actions'], ['🔁 Mỗi lần CI', 'quét secret, thư viện lỗ hổng, image (Trivy)'], ['📅 Hằng tháng', 'build lại image lấy base image vá mới · xem <code>last</code>, <code>journalctl -u ssh</code> có đăng nhập lạ'], ['🚪 Khi người rời nhóm / nghi lộ', 'xoay vòng: khóa SSH, token GHCR, mật khẩu DB, JWT key, SMTP']], { in: 1, size: 18, rowIn: [1, 2, 3, 4] })}
+${table(50, 150, 1180, [['Tần suất', 'Việc'], ['🤖 Tự động', '<code>unattended-upgrades</code> cho bản vá Ubuntu · Dependabot cho NuGet, npm, Docker, Actions'], ['🔁 Mỗi lần CI', 'quét secret, thư viện lỗ hổng, image (Trivy)'], ['📅 Hằng tháng', 'build lại image lấy base image vá mới · xem <code>last</code>, <code>journalctl -u ssh</code> có đăng nhập lạ'], ['🚪 Khi người rời nhóm / nghi lộ', 'xoay vòng: khóa SSH, token GHCR, mật khẩu DB, key Groq, khóa cookie, SMTP']], { in: 1, size: 18, rowIn: [1, 2, 3, 4] })}
 ${box(50, 445, 1180, 185, '<b>🚨 Lộ secret trên GitHub</b><small style="font-size:20px">xóa commit <b>không</b> đủ → coi như đã lộ · <b>thu hồi và tạo mới trước</b>, rồi mới dọn lịch sử · secret scanning của GitHub có thể đã báo cho nhà cung cấp</small>', { in: 5, tone: 'red' })}`,
       say: [
         'Phần ba: bảo mật không phải làm xong một lần ở bài 6 là thôi. Đây là lịch tối thiểu.',
         'Tự động: bật unattended upgrades để Ubuntu tự cài bản vá bảo mật. Bật Dependabot để GitHub tự mở PR khi thư viện NuGet, npm, Docker hay Actions có bản mới.',
         'Mỗi lần CI: quét secret, quét thư viện có lỗ hổng, quét image bằng Trivy.',
         'Hằng tháng: build lại image để lấy base image đã được vá, kể cả khi code không đổi. Và xem lịch sử đăng nhập SSH có gì lạ không.',
-        'Khi có người rời nhóm, hoặc nghi bị lộ: xoay vòng hết, khóa SSH, token GHCR, mật khẩu database, khóa JWT, chấp nhận mọi người bị đăng xuất, và mật khẩu email.',
+        'Khi có người rời nhóm, hoặc nghi bị lộ: xoay vòng hết, khóa SSH, token GHCR, mật khẩu database, key Groq, khóa ký cookie đăng nhập, chấp nhận mọi người bị đăng xuất, và mật khẩu email.',
         'Và nếu lỡ đẩy secret lên GitHub: xóa commit không đủ, coi như nó đã lộ. Việc đầu tiên là thu hồi và tạo secret mới, rồi mới dọn lịch sử. Có khi GitHub đã tự báo cho nhà cung cấp trước cả bạn.',
       ],
     },

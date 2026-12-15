@@ -11,7 +11,7 @@ export default {
     {
       title: 'Phiên bản mới đi bằng cách nào',
       html: `
-${head('Chặng 4 · Bài 9', 'CI/CD là gì và vì sao cần')}
+${head('Chặng 3 · Bài 9', 'CI/CD là gì và vì sao cần')}
 ${box(70, 170, 330, 200, '<span class="big">💻</span><b>Máy bạn</b><small>code mới</small>', { in: 0, tone: 'blue' })}
 ${arrow(405, 270, 875, 270, { in: 0, label: '❓ bằng cách nào', labelDy: -18 })}
 ${box(880, 170, 330, 200, '<span class="big">🖥️</span><b>VPS</b><small>đã dựng xong</small>', { in: 0, tone: 'green' })}
@@ -19,7 +19,7 @@ ${box(70, 410, 360, 220, '<span class="big">📅</span><b>Mỗi ngày</b><small>
 ${box(460, 410, 360, 220, '<span class="big">👥</span><b>Thêm hai bạn cùng code</b><small>ai deploy bản nào?</small>', { in: 1, tone: 'amber' })}
 ${box(850, 410, 360, 220, '<span class="big">🏖️</span><b>Người duy nhất biết deploy</b><small>đi nghỉ phép</small>', { in: 1, tone: 'red' })}`,
       say: [
-        'Chào bạn, mình sang chặng mới. Đến giờ Ondo-Shop đã sẵn sàng: cấu hình tách khỏi code, migration là bước riêng, VPS đã dựng xong. Câu hỏi tiếp theo: phiên bản mới đi từ máy bạn tới VPS bằng cách nào?',
+        'Chào bạn, mình đi tiếp chặng ba. Đến giờ Ondo-Shop đã sẵn sàng: cấu hình tách khỏi code, migration là bước riêng, VPS đã dựng xong. Câu hỏi tiếp theo: phiên bản mới đi từ máy bạn tới VPS bằng cách nào?',
         'Cách truyền thống là deploy tay: build trên máy, chép file lên server, chạy lệnh. Giờ tưởng tượng làm việc đó mỗi ngày, có thêm hai bạn cùng code, và một hôm người duy nhất biết deploy lại đi nghỉ phép. Bài này giải thích vì sao khóa học không đi đường đó, mà dựng CI CD ngay từ đầu.',
       ],
     },
@@ -85,13 +85,14 @@ ${box(650, 470, 560, 160, '<b>⚠️ CI xanh ≠ code tốt</b><small>chỉ là 
       html: `
 ${head('Phần 3 · CD', 'Delivery hay Deployment?')}
 ${table(70, 150, 1140, [['', 'Continuous <b>Delivery</b>', 'Continuous <b>Deployment</b>'], ['Lên staging', 'tự động', 'tự động'], ['Lên production', '<b>👤 người bấm duyệt</b>', '🤖 tự động hoàn toàn'], ['Hợp với', 'đa số team, cần kiểm soát', 'test rất mạnh, giám sát + rollback tự động']], { in: 1, size: 19, rowIn: [1, 2, 2] })}
-${box(70, 385, 1140, 90, '🎯 Ondo-Shop chọn <b>Continuous Delivery</b>: staging tự động, production có người duyệt (Bài 12)', { in: 3, tone: 'green', style: 'font-size:21px' })}
-${box(70, 500, 1140, 135, '<b>💬 “Em có deploy.sh rồi, cần gì CD?”</b><small style="font-size:19px">chạy từ laptop = khóa SSH production nằm trên laptop · phải nhớ đúng commit · không lịch sử → CD là <b>đem script đó lên hệ thống tự động</b>: secret tập trung, log, người duyệt, rollback</small>', { in: 4, tone: 'blue' })}`,
+${box(70, 385, 1140, 90, '🎭 <b>Staging</b> = bản sao production, DB và secret riêng · khóa này: <b>không</b> dựng staging, production có người duyệt (Bài 12)', { in: 3, tone: 'green', style: 'font-size:20px' })}
+${box(70, 500, 1140, 135, '<b>💬 “Em có deploy.sh rồi, cần gì CD?”</b><small style="font-size:19px">chạy từ laptop = khóa SSH production nằm trên laptop · phải nhớ đúng commit · không lịch sử → CD là <b>đem script đó lên hệ thống tự động</b>: secret tập trung, log, người duyệt, rollback</small>', { in: 5, tone: 'blue' })}`,
       say: [
         'Phần ba, CD. CD lấy sản phẩm đã qua CI, tức là image, và đưa lên server tự động, lần nào cũng giống nhau, có kiểm tra, có đường lùi.',
         'Nhưng chữ D có hai nghĩa. Continuous Delivery: lên staging tự động, nhưng lên production cần một người bấm duyệt. Continuous Deployment: tự động hoàn toàn, merge xong là lên production.',
         'Deployment hoàn toàn hợp với team có bộ test rất mạnh, giám sát và rollback tự động. Đa số team, và những hệ thống cần kiểm soát, chọn Delivery.',
-        'Ondo-Shop chọn Continuous Delivery: staging tự động, production có người duyệt. Bài 12 mình dựng nó.',
+        'Chữ staging xuất hiện ở đây là gì? Staging là một bản sao của production, chạy đúng image sẽ lên production, nhưng database và bí mật riêng, dữ liệu giả. Giống buổi tổng duyệt trước đêm diễn: cùng sân khấu, cùng kịch bản, khán giả là người nhà.',
+        'Có staging thì tốn thêm một VPS, hoặc thêm RAM, thêm công. Khóa này không dựng staging: merge xong, một người bấm duyệt, rồi lên production. Vẫn là Continuous Delivery. Bài 12 mình dựng nó, và nói khi nào nên thêm staging.',
         'Có bạn sẽ hỏi: em có script deploy chấm sh rồi, cần gì CD? Script là bước tiến tốt. Nhưng chạy từ máy cá nhân nghĩa là khóa SSH vào production nằm trên laptop, vẫn phải nhớ chạy đúng commit, và không có lịch sử. CD chính là đem cái script đó lên một hệ thống tự động: secret tập trung một chỗ, mỗi lần có log, có người duyệt, có rollback.',
       ],
     },

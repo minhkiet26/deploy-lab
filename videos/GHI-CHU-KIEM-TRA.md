@@ -37,19 +37,31 @@ Mẹo: bật tốc độ phát 1.5× để nghe nhanh. Ưu tiên nghe kỹ **Bà
 | 9 | Bài 5 · cảnh "Let's Encrypt và HTTP-01" và Bài 11 · cảnh "HTTPS bằng Certbot" | Lời đọc dùng "Let's Encrypt" theo từ điển ("lét s en críp"). Nghe xem có tự nhiên không. |
 | 10 | Bài 9 · cảnh "Bốn chiến lược deploy" | Mình thêm một ý ngoài bài gốc: nguồn gốc cái tên Canary (chim hoàng yến trong hầm mỏ). Nếu bạn muốn bám sát bài gốc, mình bỏ câu đó đi. |
 | 11 | Bài 16 · cảnh cuối | Lời chào kết khóa ("Chúc bạn deploy suôn sẻ!") do mình viết thêm. Bạn muốn giữ hay đổi? |
-| 12 | Chưa commit lên remote | Mọi thay đổi mới chỉ **commit trên máy** (Bài 4–16, cách thu âm mới). Mình **chưa push**. Bạn duyệt xong thì báo mình để push. |
+| 12 | Chưa commit lên remote | Mọi thay đổi mới chỉ **commit trên máy**. Mình **chưa push**. Bạn duyệt xong thì báo mình để push. |
 
-## ⚠️ Cập nhật: thu âm nền đã bị dừng giữa chừng
-Máy báo **thiếu RAM**, nên Claude Code tự dừng ba tiến trình nền: vòng thu âm, server xem trang (`npm run serve`) và tiến trình chờ. Đếm lại lúc 10/12 sáng: đã có **629/887 câu**. Đủ: Bài 0–3, 10–16. Còn thiếu: Bài 4 (20/56), Bài 5–9 (gần như chưa có). Sau đó terminal của mình cũng không chạy được lệnh nữa. Mình **không** tự bật lại khi máy đang thiếu RAM. Sáng mai, trước Bước 0, bạn làm như sau:
-1. Đóng bớt ứng dụng nặng (trình duyệt nhiều tab…).
-2. Mở terminal ở thư mục dự án, chạy `npm run voice`. Lệnh này chỉ đọc những câu còn thiếu, mất khoảng 2 giờ. Đọc lỗi giữa chừng thì cứ chạy lại.
-3. Chạy `npm run build`, rồi `npm run serve`, sau đó làm tiếp từ Bước 0.
-Trong lúc chờ thu âm, bạn vẫn xem được **Bài 0–3 và Bài 10–16**: các bài này đã có đủ âm thanh.
+## Cập nhật 15/12/2026: video sửa theo câu hỏi học viên
+Kịch bản đã sửa cho khớp bài viết mới và dự án mẫu `ondo-shop-mau`. Chỉ những câu đổi lời mới được thu lại. Nên xem lại các cảnh sau:
 
-## Tình trạng lúc mình viết file này (01:35)
-- Kịch bản: đủ 17 bài (0–16), cả 17 đều qua kiểm tra bố cục tự động, `npm run check` báo hợp lệ.
-- Âm thanh: Bài 0, 1 đủ; các bài còn lại đang được thu nền (khoảng 5 câu/phút, tổng khoảng 890 câu). Xem Bước 0.2 để biết số mới nhất.
-- File liên quan:
-  - `scripts/tts_batch.py`: đọc cả cảnh rồi cắt ra từng câu.
-  - `scripts/audio-check.mjs`: rà độ dài từng câu.
-  - `scripts/terms-check.mjs`: liệt kê những từ tiếng Anh chưa có trong từ điển.
+| Bài | Cảnh | Đổi gì |
+|---|---|---|
+| 1 | "Dockerfile IDE sinh ra" | Rider → IDE (Rider hoặc Visual Studio) |
+| 2 | "Ba nơi không giữ bí mật" | `.env` chứa hai mật khẩu DB, bỏ JWT |
+| 3 | "Đọc compose" phần đầu, db và api | compose của lab (`name: ondo-lab`, `postgres:17`, `dpkeys`), bỏ JWT |
+| 5 | **Cảnh mới** "Cookie Secure: vì sao phải có HTTPS" | ba cờ cookie, đăng nhập trên `http://IP` không giữ phiên, ba chỗ xem trong DevTools; `pageSize` |
+| 6 | "Cài Docker", "Thư mục và đồng hồ" | cho `deploy` vào nhóm docker và vì sao nhóm này gần như root; bỏ JWT |
+| 7 | "Backend: cấu hình", "Thử đoán" | bảng biến của dự án mẫu, AllowedHosts, KnownProxy phải vào container, khóa cookie `dpkeys` |
+| 7–10 | nhãn chặng | Bài 7–10 cùng "Chặng 3" |
+| 9 | "Bốn chiến lược deploy" | thêm định nghĩa staging, khóa này không dựng staging |
+| 10 | workflow | `postgres:17`, `dotnet tool restore`, concurrency chỉ hủy PR |
+| 11 | "Bức tranh", "Thư mục chạy" | `postgres:17`, image `ondo-shop/api@`, `ALLOWED_HOSTS` |
+| 12 | gần như mọi cảnh | wrapper thật, nhóm docker ≈ root nên bắt buộc `command=`, `sudo -u deploy env`, 7 pha, `release.json`, `ondo-rollback 0`, biến/secret `VPS_SSH_KEY`, `VPS_HOST`, `SITE_HOST`, `DEPLOY_ENABLED` |
+| 13 | "Ba loại quay lại", "3-2-1", "Script ondo-backup", "systemd timer", "Restore thử" | `ondo-rollback`, script backup thật (key chỉ ghi, lifecycle rule), giờ chạy theo giờ VPS, lệch tối đa 10 phút |
+| 14 | cảnh 2, 4–10 | trợ lý AI nói bằng lời thường (RAG), `real[]` không cần pgvector, `profiles: [ai]`, ba lớp chặn lạm dụng đã thử, Ollama dừng → 503 mà shop vẫn 200 |
+| 15 | "Bảo mật theo thời gian" | xoay vòng key Groq, khóa cookie thay cho JWT |
+
+Kiểm tra: `node scripts/audio-check.mjs`, rồi `npm run build`.
+
+## File liên quan
+- `scripts/tts_batch.py`: đọc cả cảnh rồi cắt ra từng câu.
+- `scripts/audio-check.mjs`: rà độ dài từng câu.
+- `scripts/terms-check.mjs`: liệt kê những từ tiếng Anh chưa có trong từ điển.

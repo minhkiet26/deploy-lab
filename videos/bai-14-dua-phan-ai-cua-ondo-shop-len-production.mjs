@@ -27,22 +27,31 @@ ${box(850, 500, 360, 130, '🪙 <b>Mỗi request tốn</b><small>tiền hoặc R
     },
     // ================================================================ 2
     {
-      title: 'Chat AI thật sự gọi gì',
+      title: 'Trợ lý AI làm gì',
       html: `
-${head('Phần 1 · Đọc source', 'Chat AI thật sự gọi gì')}
-${table(50, 150, 1180, [['Việc', 'Gọi ai', 'Model mặc định'], ['Tạo <b>embedding</b> (sản phẩm, câu hỏi)', '<b>luôn là Ollama</b> <code>/api/embed</code>', '<code>nomic-embed-text</code> (768 chiều)'], ['Tạo câu trả lời', '<b>Groq</b> nếu có ApiKey, không thì Ollama', 'Groq <code>llama-3.3-70b</code> · Ollama <code>qwen3:8b</code>'], ['Groq lỗi', '<b>tự chuyển sang Ollama</b>', '<code>Ollama__ChatModel</code>'], ['Tìm sản phẩm gần nhất', 'cosine <b>trong RAM của API</b>, lấy 5', '']], { in: 1, size: 17, rowIn: [1, 2, 3, 4] })}
-${box(50, 420, 380, 215, '<b>① Dùng Groq vẫn phải có Ollama</b><small>Groq không có model embedding, code luôn gọi Ollama</small>', { in: 5, tone: 'blue' })}
-${box(450, 420, 380, 215, '<b>② Fallback có thể là bẫy</b><small>Groq lỗi → gọi <code>qwen3:8b</code>: chưa tải (lỗi ngay) hoặc ngốn hết RAM</small>', { in: 6, tone: 'red' })}
-${box(850, 420, 380, 215, '<b>③ Chưa dùng index pgvector</b><small>vài nghìn sản phẩm thì ổn · lớn hơn → việc của code, không phải deploy</small>', { in: 7, tone: 'amber' })}`,
+${head('Phần 1 · Nói bằng lời thường', 'Trợ lý AI làm gì')}
+${pill(50, 160, '💬 câu hỏi', { in: 1, tone: 'blue', style: 'font-size:19px' })}
+${arrow(190, 182, 230, 182, { in: 1 })}
+${pill(240, 160, '🔢 vector (Ollama)', { in: 1, tone: 'violet', style: 'font-size:19px' })}
+${arrow(450, 182, 490, 182, { in: 2 })}
+${pill(500, 160, '📏 so với mọi sản phẩm', { in: 2, tone: 'teal', style: 'font-size:19px' })}
+${arrow(770, 182, 810, 182, { in: 2 })}
+${pill(820, 160, '🏆 5 gần nhất', { in: 2, tone: 'green', style: 'font-size:19px' })}
+${arrow(975, 182, 1015, 182, { in: 3 })}
+${pill(1025, 160, '✍️ Groq viết', { in: 3, tone: 'amber', style: 'font-size:19px' })}
+${table(50, 240, 1180, [['Việc', 'Ai làm', 'Trong dự án mẫu'], ['Biến chữ thành <b>vector</b> (embedding)', '<b>luôn là Ollama</b>', '<code>nomic-embed-text</code>, 768 số'], ['Tìm sản phẩm gần nhất', 'API tự tính cosine trong RAM', 'vector lưu cột <code>real[]</code>, không cần pgvector'], ['Viết câu trả lời', '<b>Groq</b> có key · không: Ollama chat · không: câu chung', 'Groq <code>llama-3.1-8b-instant</code>']], { in: 4, size: 17, rowIn: [4, 5, 6] })}
+${box(50, 525, 560, 110, '<b>① Dùng Groq vẫn phải có Ollama</b><small>Groq không làm embedding · code luôn gọi Ollama cho bước đó</small>', { in: 7, tone: 'blue' })}
+${box(650, 525, 580, 110, '<b>② Đây gọi là RAG</b><small>tìm tài liệu liên quan trước (5 sản phẩm), rồi mới nhờ model viết · model không bịa ra sản phẩm không có</small>', { in: 8, tone: 'green' })}`,
       say: [
-        'Phần một: như bài 7, đọc source trước khi chọn máy. Chat AI của Ondo-Shop làm mấy việc.',
-        'Tạo embedding, tức là biến sản phẩm và câu hỏi thành vector số. Việc này luôn luôn gọi Ollama, model nomic embed text, vector bảy trăm sáu mươi tám chiều, khớp với cột vector trong database.',
-        'Tạo câu trả lời: nếu có API key của Groq thì gọi Groq, model llama 70 tỷ tham số. Không thì gọi Ollama, model qwen3 tám tỷ.',
-        'Nếu Groq lỗi, app tự chuyển sang Ollama với model chat đã cấu hình.',
-        'Còn tìm sản phẩm gần nhất thì API tự tính độ tương đồng cosine ngay trong bộ nhớ, trên mọi sản phẩm, lấy năm cái gần nhất.',
-        'Ba kết luận. Một: dùng Groq vẫn phải có Ollama, vì Groq không có model embedding, và code luôn gọi Ollama để làm việc đó.',
-        'Hai: cơ chế dự phòng có thể là cái bẫy. Groq lỗi, app gọi qwen3 tám tỷ trên VPS nhỏ: hoặc model chưa được tải, lỗi ngay, hoặc tải được nhưng ăn hết RAM.',
-        'Ba: tìm kiếm chưa dùng index của pgvector. Vài nghìn sản phẩm thì ổn. Lớn hơn nhiều thì nên chuyển phép tính xuống PostgreSQL. Đó là việc của code, bài này chỉ ghi nhận.',
+        'Phần một: trước khi chọn máy, hiểu trợ lý AI của shop làm gì, nói bằng lời thường.',
+        'Khách gõ một câu hỏi, ví dụ tôi cần đồ uống cà phê. Bước một: câu hỏi được biến thành một dãy bảy trăm sáu mươi tám con số, gọi là vector, hay embedding. Hai câu có nghĩa gần nhau sẽ cho hai dãy số gần nhau.',
+        'Bước hai: API so dãy số đó với vector của từng sản phẩm, bằng một phép đo gọi là cosine, rồi lấy năm sản phẩm gần nhất.',
+        'Bước ba: gửi câu hỏi cùng năm sản phẩm đó cho một model ngôn ngữ, ở đây là Groq, để nó viết câu trả lời cho dễ đọc.',
+        'Ai làm bước nào? Biến chữ thành vector thì luôn luôn là Ollama, chạy ngay trên VPS, model nomic embed text.',
+        'Tìm sản phẩm gần nhất thì API tự tính trong bộ nhớ. Vector lưu trong một cột mảng số thực bình thường của PostgreSQL, nên không cần extension pgvector.',
+        'Viết câu trả lời: có key Groq thì gọi Groq. Không có thì dùng model chat của Ollama nếu bạn đặt. Không có cả hai thì khách vẫn nhận năm sản phẩm, kèm một câu chung chung.',
+        'Kết luận đầu tiên: dùng Groq vẫn phải có Ollama, vì Groq không làm bước biến chữ thành vector.',
+        'Cách làm tìm trước rồi mới nhờ model viết này có tên là RAG. Lợi ích: model chỉ nói về những sản phẩm shop thật sự có, không bịa ra.',
       ],
     },
     // ================================================================ 3
@@ -66,70 +75,64 @@ ${box(650, 530, 580, 105, '<b>Cách 2</b><small>không tải model chat · khác
     },
     // ================================================================ 4
     {
-      title: 'Thêm Ollama vào Compose',
+      title: 'Bật Ollama trong Compose',
       html: `
-${head('Phần 3 · Compose', 'Ollama chỉ trong mạng nội bộ')}
+${head('Phần 3 · Compose', 'Ollama có sẵn, chỉ chưa bật')}
 ${code(50, 145, 640, [
   { t: 'ollama:', in: 0 },
-  { t: '  image: ollama/ollama:${OLLAMA_VERSION:?…} ' + c('# ghim'), in: 0 },
-  { t: '  volumes: [ollama-models:/root/.ollama]', in: 0 },
-  { t: '  environment:', in: 2 },
-  { t: '    OLLAMA_KEEP_ALIVE: "24h"', in: 2, hl: '2' },
-  { t: '    OLLAMA_NUM_PARALLEL: "1"', in: 2, hl: '2' },
-  { t: '    OLLAMA_MAX_LOADED_MODELS: "1"', in: 2, hl: '2' },
-  { t: '  deploy: { resources: { limits: { <b>memory: 1g</b> } } }', in: 3, hl: '3' },
+  { t: '  image: ollama/ollama:${OLLAMA_VERSION:-0.40.22} ' + c('# ghim'), in: 0 },
+  { t: '  <b>profiles: [ai]</b>', in: 0, hl: '0' },
+  { t: '  volumes: [ollama:/root/.ollama]', in: 0 },
+  { t: '  <b>mem_limit: ${OLLAMA_MEM_LIMIT:-1g}</b>', in: 2, hl: '2' },
   { t: '  networks: [appnet]', in: 1 },
   { t: '  ' + c('# KHÔNG có ports:'), in: 1, hl: '1' },
-  { t: 'api: environment:', in: 4 },
-  { t: '  Ollama__BaseUrl: http://ollama:11434', in: 4, hl: '4' },
-  { t: '  Groq__ApiKey: ${GROQ_API_KEY:-}', in: 4 },
-], { title: 'compose.yaml', size: 15 })}
-${box(720, 145, 510, 155, '<b>🚪 Không có ports</b><small>API của Ollama <b>không có xác thực</b> · <code>-p 11434</code> mở mọi interface, có thể vượt UFW</small>', { in: 1, tone: 'red' })}
-${box(720, 315, 510, 155, '<b>🧠 Giữ model trong RAM 24h</b><small>mặc định rời RAM sau 5 phút rảnh · 1 request, 1 model một lúc</small>', { in: 2, tone: 'blue' })}
-${box(720, 485, 510, 150, '<b>🧱 Giới hạn 1 GB</b><small>vượt thì <b>chỉ Ollama</b> bị kill, PostgreSQL không bị kéo theo</small>', { in: 3, tone: 'green' })}`,
+  { t: c('# x-api-env (đã có):'), in: 3 },
+  { t: 'Ai__Enabled: ${AI_ENABLED:-false}', in: 3, hl: '3' },
+  { t: 'Ollama__BaseUrl: http://ollama:11434', in: 3 },
+  { t: 'Groq__ApiKey: ${GROQ_API_KEY:-}', in: 3 },
+], { title: 'deploy/vps/compose.yaml (trích)', size: 15 })}
+${box(720, 145, 510, 155, '<b>🎛️ profiles: [ai]</b><small>chỉ chạy khi <code>.env</code> có <code>COMPOSE_PROFILES=ai</code> · không làm AI thì không tốn chút RAM nào</small>', { in: 0, tone: 'blue' })}
+${box(720, 315, 510, 155, '<b>🚪 Không có ports</b><small>API của Ollama <b>không có xác thực</b> · <code>-p 11434</code> mở mọi interface, có thể vượt UFW</small>', { in: 1, tone: 'red' })}
+${box(720, 485, 510, 150, '<b>🧱 Giới hạn 1 GB</b><small>đo được ~870 MB · vượt thì <b>chỉ Ollama</b> bị kill, PostgreSQL không bị kéo theo</small>', { in: 2, tone: 'green' })}`,
       say: [
-        'Phần ba: thêm Ollama vào compose. Image ollama chính thức, ghim đúng phiên bản đã thử. Model lưu trong volume ollama models.',
+        'Phần ba: file compose trên VPS ở bài 11 đã có sẵn service ollama, chỉ chưa bật. Dòng profiles ai nghĩa là service này chỉ chạy khi file env có COMPOSE PROFILES bằng ai. Chưa làm AI thì nó không tốn chút RAM nào.',
         'Điều quan trọng nhất: không có mục ports. API của Ollama không có xác thực gì cả. Ví dụ trong tài liệu dùng trừ p 11434, mở trên mọi interface, và như bài 2, có thể vượt qua UFW. Ai trên Internet cũng gọi được model của bạn. Trong Compose, api gọi ollama qua mạng nội bộ là đủ.',
-        'Ba biến môi trường. Keep alive hai mươi tư giờ: giữ model trong RAM, vì mặc định model bị gỡ sau năm phút rảnh, câu hỏi sau phải chờ nạp lại. Num parallel bằng một và max loaded models bằng một: mỗi lúc chỉ một request, một model, vì mỗi thứ thêm vào đều tốn RAM.',
-        'Và giới hạn bộ nhớ một gigabyte cho tuyến A. Ollama vượt giới hạn thì chỉ riêng container Ollama bị kill, không kéo PostgreSQL chết theo.',
-        'Bên api, thêm địa chỉ Ollama là http ollama cổng 11434, tên service làm tên máy. Và key Groq đọc từ file env, bí mật như mật khẩu database.',
+        'Giới hạn bộ nhớ một gigabyte. Đo thật với model nomic embed text: khoảng tám trăm bảy mươi megabyte, vừa đủ, không còn chỗ cho model chat. Ollama vượt giới hạn thì chỉ riêng container Ollama bị kill, không kéo PostgreSQL chết theo.',
+        'Bên api, các biến AI cũng đã có trong khối x api env: bật tắt AI, địa chỉ Ollama là http ollama cổng 11434, và key Groq đọc từ file env, bí mật như mật khẩu database.',
       ],
     },
     // ================================================================ 5
     {
-      title: 'Tải model',
+      title: 'Bật lên và tạo vector',
       html: `
-${head('Phần 3 · Model', 'Model không nằm trong image')}
-${term(70, 160, 1140, 200, [{ cmd: 'docker compose up -d ollama', in: 0 }, { cmd: 'docker compose exec ollama ollama pull nomic-embed-text', in: 0 }, { cmd: 'docker compose exec ollama ollama list', in: 0 }, { cmd: 'docker compose up -d --no-deps api', in: 1 }], { title: 'VPS · deploy' })}
-${box(70, 390, 560, 240, '<span class="big">📥</span><b>Tải lại được → không backup</b><small>model nằm trong volume <code>ollama-models</code>; mất thì pull lại</small><small style="margin-top:6px">vector sản phẩm nằm trong PostgreSQL, đã có trong pg_dump</small>', { in: 2, tone: 'green' })}
-${box(650, 390, 560, 240, '<span class="big">⚠️</span><b>Đổi model embedding = reindex</b><small>vector của hai model không so được với nhau · số chiều có thể khác cột <code>vector(768)</code> → đổi schema nếu cần, rồi gọi <code>ReindexProducts</code></small>', { in: 3, tone: 'red' })}`,
+${head('Phần 3 · Bật lên', 'Model không nằm trong image')}
+${term(70, 145, 1140, 262, [{ cmd: 'nano .env    ' + c('# COMPOSE_PROFILES=ai · AI_ENABLED=true · GROQ_API_KEY=…'), in: 0 }, { cmd: 'docker compose up -d ollama', in: 0 }, { cmd: 'docker compose exec ollama ollama pull nomic-embed-text', in: 0 }, { cmd: 'docker compose up -d --no-deps api', in: 1 }, { cmd: 'curl -fsS http://127.0.0.1:8080/api/v1/ai/status', in: 1 }, { out: '{"enabled":true,"chatProvider":"groq"}', in: 1, tone: 'muted' }], { title: 'VPS · deploy' })}
+${box(70, 420, 560, 215, '<span class="big">🔄</span><b>Admin bấm “Cập nhật chỉ mục AI”</b><small>tạo vector cho mọi sản phẩm · 6 sản phẩm ≈ 1,2 giây · sản phẩm mới chưa có vector cho tới lần bấm sau</small><small style="margin-top:6px">model, vector đều tạo lại được → <b>không</b> backup volume <code>ollama</code></small>', { in: 2, tone: 'green' })}
+${box(650, 420, 560, 215, '<span class="big">⚠️</span><b>Đổi model embedding = reindex</b><small>vector của hai model không so được với nhau · đổi cả <code>Ai__EmbeddingDimensions</code> cho khớp · ghim tag model, đừng dùng <code>latest</code></small>', { in: 3, tone: 'red' })}`,
       say: [
-        'Model không nằm sẵn trong image Ollama. Bật container ollama, rồi exec vào chạy ollama pull nomic embed text. Ollama list để xem đã có. Rồi bật lại api với no deps để nó nhận biến môi trường mới.',
-        'Bật lại api là bước hay quên: sửa biến môi trường xong mà không tạo lại container, app vẫn chạy với cấu hình cũ.',
-        'Model là thứ tải lại được, nên không cần backup volume của nó. Vector của sản phẩm thì nằm trong PostgreSQL, đã có trong pg dump rồi.',
-        'Và một cảnh báo: đổi model embedding là phải tính lại toàn bộ vector. Vector của hai model khác nhau không so sánh được, giống đo một cái bằng mét, một cái bằng inch. Số chiều cũng có thể khác cột hiện tại. Đổi schema nếu cần, rồi gọi ReindexProducts.',
+        'Bật lên: sửa file env, đặt COMPOSE PROFILES bằng ai, AI ENABLED bằng true, và key Groq nếu có. Bật container ollama, rồi exec vào chạy ollama pull nomic embed text, vì model không nằm sẵn trong image.',
+        'Rồi bật lại api với no deps để nó nhận biến môi trường mới, và gọi status để chắc AI đã bật. Bật lại api là bước hay quên: sửa biến xong mà không tạo lại container, app vẫn chạy với cấu hình cũ.',
+        'Cuối cùng, đăng nhập admin trên trang web, bấm nút cập nhật chỉ mục AI để tạo vector cho mọi sản phẩm. Sáu sản phẩm mất khoảng một giây. Model và vector đều tạo lại được, nên không cần backup volume của Ollama.',
+        'Một cảnh báo: đổi model embedding là phải tính lại toàn bộ vector. Vector của hai model khác nhau không so sánh được, giống đo một cái bằng mét, một cái bằng inch. Vì vậy ghim một tag model cụ thể, đừng để latest tự đổi.',
       ],
     },
     // ================================================================ 6
     {
       title: 'Chặn lạm dụng',
       html: `
-${head('Phần 4 · Chặn lạm dụng', 'Trước khi công khai')}
-${box(50, 150, 1180, 70, '⚠️ Hiện tại <code>ReindexProducts</code> và chat <b>không cần đăng nhập</b>, giới hạn chung 250 request/giây/IP', { in: 0, tone: 'red', style: 'font-size:19px' })}
-${code(50, 240, 600, [{ t: '[Authorize(Policy = JwtExtensions.AdminPolicy)]', in: 1, hl: '1' }, { t: 'public class RagAdminController …', in: 1 }], { title: 'RagAdminController.cs', size: 16 })}
-${code(50, 360, 600, [{ t: 'options.AddPolicy(<span class="s">"ai"</span>, context =&gt;', in: 2 }, { t: '  GetFixedWindowLimiter(User ?? IP ?? "anonymous",', in: 2 }, { t: '    <b>PermitLimit = 10, Window = 1 phút</b>));', in: 2, hl: '2' }, { t: '[EnableRateLimiting(<span class="s">"ai"</span>)] RagChatController', in: 2, hl: '2' }], { title: 'RateLimitExtensions.cs', size: 16 })}
-${box(680, 240, 550, 120, '<b>🛎️ Theo IP chỉ đúng khi thấy IP thật</b><small>forwarded headers sai → mọi khách chung IP Nginx, bị chặn cùng lúc</small>', { in: 3, tone: 'amber' })}
-${box(680, 375, 550, 110, '<b>✂️ Giới hạn độ dài câu hỏi</b><small>vd. 500 ký tự · câu dài = nhiều token = nhiều tiền</small>', { in: 4, tone: 'blue' })}
-${box(680, 500, 550, 135, '<b>📊 Groq giới hạn theo tổ chức</b><small>không theo user của bạn · vượt → <code>429</code> + <code>retry-after</code></small>', { in: 5, tone: 'violet' })}
-${box(50, 555, 600, 80, '🔐 Tuyến A gửi câu hỏi + mô tả sản phẩm sang Groq → ghi rõ trong chính sách riêng tư', { in: 6, tone: 'muted', style: 'font-size:16px' })}`,
+${head('Phần 4 · Chặn lạm dụng', 'Ba lớp, đã thử thật')}
+${table(50, 150, 1180, [['Lớp', 'Trong dự án mẫu', 'Đã chạy'], ['Việc tốn kém chỉ cho admin', '<code>reindex</code> có <code>.RequireAuthorization("Admin")</code>', 'không đăng nhập → <b>401</b>'], ['Giới hạn tần suất', 'policy <code>ai</code>: 10 câu/phút mỗi tài khoản, hoặc mỗi IP', '11 câu liền → <b>429</b>'], ['Giới hạn độ dài', '3–300 ký tự', 'câu 2 ký tự → <b>400</b>']], { in: 0, size: 17, rowIn: [1, 2, 3] })}
+${box(50, 375, 580, 125, '<b>🛎️ Theo IP chỉ đúng khi thấy IP thật</b><small><code>KNOWN_PROXY</code> sai → mọi khách chung IP Nginx, cả shop chỉ được 10 câu/phút</small>', { in: 4, tone: 'amber' })}
+${box(650, 375, 580, 125, '<b>📊 Hai loại 429</b><small>shop trả cho khách (đúng thiết kế) · Groq trả cho shop (cả shop hết hạn mức, chỉ thấy trong log)</small>', { in: 5, tone: 'violet' })}
+${box(50, 520, 1180, 110, '🔐 Tuyến A gửi câu hỏi + mô tả 5 sản phẩm sang Groq → nếu câu hỏi có thể chứa thông tin cá nhân, ghi rõ trong chính sách riêng tư', { in: 6, tone: 'muted', style: 'font-size:18px' })}`,
       say: [
-        'Phần bốn: chặn lạm dụng trước khi công khai. Hiện tại endpoint ReindexProducts và hai endpoint chat không yêu cầu đăng nhập, chỉ bị giới hạn chung hai trăm năm mươi request mỗi giây cho mỗi IP. Mà mỗi câu hỏi tốn một lần embedding cộng một lần gọi model.',
-        'Sửa thứ nhất: gắn Authorize với policy admin cho RagAdminController. Chỉ admin được tính lại vector toàn bộ sản phẩm.',
-        'Sửa thứ hai: thêm một policy giới hạn tên ai: mỗi người dùng, hoặc mỗi IP nếu chưa đăng nhập, tối đa mười câu hỏi mỗi phút. Gắn nó lên controller chat.',
-        'Nhưng giới hạn theo IP chỉ đúng khi API thấy IP thật của khách, tức là forwarded headers phải cấu hình đúng như bài 7. Sai chỗ đó thì mọi khách chung một IP của Nginx, và bị chặn cùng lúc.',
-        'Thêm: giới hạn độ dài câu hỏi, ví dụ năm trăm ký tự. Câu càng dài càng nhiều token, càng nhiều tiền.',
-        'Và nhớ rằng Groq giới hạn theo tổ chức của bạn, không theo từng khách. Vượt thì nhận mã 429 kèm thời gian chờ.',
-        'Cuối cùng về dữ liệu: tuyến A gửi câu hỏi của khách và mô tả sản phẩm sang Groq. Nếu câu hỏi có thể chứa thông tin cá nhân, ghi rõ trong chính sách riêng tư, hoặc chọn tuyến B, C.',
+        'Phần bốn: chặn lạm dụng trước khi công khai. Mỗi câu hỏi tốn một lần tạo vector trên VPS, và có thể một lần gọi Groq. Dự án mẫu có ba lớp chặn, mình đã thử cả ba.',
+        'Lớp một: việc tốn kém như reindex chỉ admin được gọi. Không đăng nhập mà gọi thì nhận 401.',
+        'Lớp hai: policy giới hạn tên ai, mỗi tài khoản, hoặc mỗi IP nếu chưa đăng nhập, tối đa mười câu mỗi phút. Hỏi mười một câu liền thì những câu cuối nhận 429.',
+        'Lớp ba: câu hỏi phải từ ba tới ba trăm ký tự. Câu càng dài càng nhiều token, càng nhiều tiền.',
+        'Nhưng giới hạn theo IP chỉ đúng khi API thấy IP thật của khách, tức là KNOWN PROXY phải đúng như bài 7. Sai chỗ đó thì mọi khách chung một IP của Nginx, và cả shop chỉ được mười câu mỗi phút.',
+        'Và phân biệt hai loại 429. Shop trả 429 cho một khách hỏi quá nhiều: đúng thiết kế. Còn Groq trả 429 cho shop nghĩa là cả tài khoản Groq của bạn đã hết hạn mức, chỉ thấy trong log API.',
+        'Cuối cùng về dữ liệu: tuyến A gửi câu hỏi của khách và mô tả năm sản phẩm sang Groq. Nếu câu hỏi có thể chứa thông tin cá nhân, ghi rõ trong chính sách riêng tư, hoặc chọn tuyến B.',
       ],
     },
     // ================================================================ 7
@@ -137,14 +140,13 @@ ${box(50, 555, 600, 80, '🔐 Tuyến A gửi câu hỏi + mô tả sản phẩm
       title: 'Khi AI lỗi',
       html: `
 ${head('Phần 5 · Khi AI lỗi', 'AI lỗi không được kéo cả shop sập')}
-${table(50, 150, 1180, [['Sự cố', 'App làm gì', 'Khách thấy'], ['Groq 429 / sập', 'log cảnh báo, gọi Ollama dự phòng', 'chậm hơn, hoặc lỗi nếu không có dự phòng'], ['Ollama dừng (stream)', 'embedding lỗi → gửi 1 dòng lỗi', 'thông báo gọn'], ['Ollama dừng (<code>Ask</code>)', 'exception → middleware', 'mã 500'], ['Model trả lời quá lâu', 'HttpClient hết giờ sau <b>100 giây</b>', 'lỗi sau khi chờ lâu'], ['SSE im lặng quá lâu', 'Nginx cắt khi giữa 2 lần đọc quá <code>proxy_read_timeout</code>', 'câu trả lời đứt giữa chừng']], { in: 1, size: 16, rowIn: [1, 2, 2, 3, 3] })}
-${box(50, 480, 1180, 150, '<b>🛡️ Ba lớp cách ly</b><small style="font-size:19px">readiness <b>không</b> gọi AI (Bài 7) · Ollama có giới hạn RAM riêng · khách vẫn xem hàng, đặt hàng bình thường dù chat không trả lời</small>', { in: 4, tone: 'green' })}`,
+${table(50, 150, 1180, [['Sự cố', 'App làm gì', 'Khách thấy'], ['Groq sai key / 429 / sập', 'log <code>Groq answered 401. Falling back.</code>', '5 sản phẩm + câu chung, không có câu viết sẵn'], ['Ollama dừng', 'log <code>AI ask failed</code> · trả <b>503</b>', '“Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường.”'], ['Ollama quá lâu', 'hết giờ sau 60 giây → 503', 'thông báo tạm nghỉ sau khi chờ'], ['Stream im lặng quá lâu', 'Nginx cắt theo <code>proxy_read_timeout</code> (300s cho <code>ask-stream</code>)', 'câu trả lời đứt giữa chừng']], { in: 1, size: 16, rowIn: [1, 2, 3, 3] })}
+${box(50, 470, 1180, 160, '<b>🛡️ Đã thử: tắt Ollama</b><small style="font-size:19px"><code>/api/v1/ai/ask</code> → 503 có câu dễ hiểu · cùng lúc <code>/api/v1/product</code> vẫn <b>200</b>, <code>/health/ready</code> vẫn <b>ready</b> · readiness không gọi AI, Ollama có giới hạn RAM riêng</small>', { in: 3, tone: 'green' })}`,
       say: [
-        'Phần năm: khi nhà cung cấp AI lỗi, app phản ứng thế nào? Đọc source thì thấy mấy trường hợp.',
-        'Groq trả 429 hoặc sập: app ghi log cảnh báo rồi gọi Ollama dự phòng. Khách thấy chậm hơn, hoặc lỗi nếu bạn không tải model dự phòng.',
-        'Ollama dừng khi đang trả lời kiểu stream: khách nhận một dòng thông báo lỗi gọn. Nhưng với endpoint Ask không stream, exception đi thẳng ra middleware, khách nhận mã 500.',
-        'Model trả lời quá lâu: HttpClient mặc định hết giờ sau một trăm giây. Còn luồng SSE im lặng quá lâu giữa hai lần gửi chữ thì Nginx cắt theo proxy read timeout, câu trả lời đứt giữa chừng.',
-        'Nguyên tắc chung: AI lỗi không được kéo cả shop sập theo. Readiness không gọi AI, Ollama có giới hạn RAM riêng, và khách vẫn xem hàng, đặt hàng bình thường dù chat không trả lời. Chat là tính năng phụ, đừng để nó thành điểm chết của cả hệ thống.',
+        'Phần năm: khi nhà cung cấp AI lỗi, app phản ứng thế nào? Mình đã thử từng trường hợp trên lab.',
+        'Groq sai key, hết hạn mức hay sập: app ghi một dòng cảnh báo vào log, rồi bỏ qua bước viết câu trả lời. Khách vẫn nhận năm sản phẩm, chỉ thiếu câu trả lời viết sẵn.',
+        'Ollama dừng hoặc quá lâu: không tạo được vector, app trả mã 503 kèm câu: trợ lý AI đang tạm nghỉ, bạn vẫn xem và mua hàng bình thường. Còn luồng stream im lặng quá lâu thì Nginx cắt, câu trả lời đứt giữa chừng.',
+        'Và điều quan trọng nhất: lúc tắt Ollama, trang sản phẩm vẫn trả 200, health ready vẫn ready. Nguyên tắc chung: AI lỗi không được kéo cả shop sập theo. Trợ lý là tính năng phụ, đừng để nó thành điểm chết của cả hệ thống.',
       ],
     },
     // ================================================================ 8
@@ -152,14 +154,14 @@ ${box(50, 480, 1180, 150, '<b>🛡️ Ba lớp cách ly</b><small style="font-si
       title: 'Đo trước khi tin',
       html: `
 ${head('Phần 6 · Đo', 'Đo trước khi tin')}
-${term(70, 160, 1140, 190, [{ cmd: "docker compose logs api --since 10m | grep 'RAG latency'", in: 0 }, { out: 'RAG latency embed=180ms search=12ms answer=2.4s provider=Groq', in: 0, tone: 'muted' }, { cmd: 'docker stats --no-stream', in: 1 }, { cmd: 'free -h', in: 1 }], { title: 'VPS · deploy' })}
-${box(70, 380, 360, 250, '<span class="big">🧠</span><b>RAM của Ollama</b><small>khi rảnh và khi đang trả lời</small>', { in: 2, tone: 'blue' })}
-${box(460, 380, 360, 250, '<span class="big">⏱️</span><b>Thời gian trả lời</b><small>của Groq và của dự phòng</small>', { in: 2, tone: 'amber' })}
-${box(850, 380, 360, 250, '<span class="big">🏷️</span><b>Provider thật sự dùng</b><small><code>Groq</code> hay <code>Ollama (Fallback from Groq)</code></small>', { in: 2, tone: 'violet' })}`,
+${term(70, 160, 1140, 190, [{ cmd: "docker compose logs api --since 10m | grep -E 'ai/ask|Groq|AI ask failed'", in: 0 }, { out: 'rid=… POST /api/v1/ai/ask -&gt; 200 in 299 ms from 203.0.113.7 (https)', in: 0, tone: 'muted' }, { cmd: 'docker stats --no-stream', in: 1 }, { cmd: 'free -h', in: 1 }], { title: 'VPS · deploy' })}
+${box(70, 380, 360, 250, '<span class="big">🧠</span><b>RAM của Ollama</b><small>khi rảnh và sau khi hỏi</small>', { in: 2, tone: 'blue' })}
+${box(460, 380, 360, 250, '<span class="big">⏱️</span><b>Thời gian trả lời</b><small>có Groq và không có Groq</small>', { in: 2, tone: 'amber' })}
+${box(850, 380, 360, 250, '<span class="big">🏷️</span><b>Provider thật sự dùng</b><small>trường <code>provider</code>: <code>groq</code>, <code>ollama</code> hay <code>none</code></small>', { in: 2, tone: 'violet' })}`,
       say: [
-        'Phần cuối: đo trước khi tin. App đã ghi sẵn log thời gian cho từng câu hỏi. Lọc log của api theo chữ RAG latency, bạn thấy thời gian từng bước và provider nào đã trả lời.',
+        'Phần cuối: đo trước khi tin. Mỗi request có một dòng log kèm thời gian. Lọc log của api theo đường dẫn ai ask, theo chữ Groq và chữ failed, bạn thấy từng câu mất bao lâu, có lỗi hay chuyển dự phòng không.',
         'Docker stats cho RAM của từng container: ollama, api, db. Free trừ h cho RAM của cả máy.',
-        'Ghi ba con số vào sổ vận hành: RAM của Ollama khi rảnh và khi đang trả lời, thời gian trả lời của Groq và của dự phòng, và provider thật sự được dùng. Nếu log toàn thấy fallback from Groq mà bạn không biết, đó là dấu hiệu Groq đang có vấn đề.',
+        'Ghi ba con số vào sổ vận hành: RAM của Ollama khi rảnh và sau khi hỏi, thời gian trả lời có Groq và không có Groq, và provider thật sự được dùng. Nếu kết quả toàn thấy provider none mà bạn đã đặt key Groq, đó là dấu hiệu Groq đang có vấn đề.',
       ],
     },
     // ================================================================ 9
@@ -167,7 +169,7 @@ ${box(850, 380, 360, 250, '<span class="big">🏷️</span><b>Provider thật s�
       title: 'Thử đoán',
       html: `
 ${head('Đến lượt bạn', 'Đúng hay sai?')}
-${table(70, 160, 1140, [['Câu', 'Đáp án'], ['① Đã có Groq key thì bỏ Ollama đi cho nhẹ', '<span data-in="1">❌ embedding luôn gọi Ollama</span>'], ['② Mở <code>11434:11434</code> để tiện debug', '<span data-in="1">❌ Ollama không có xác thực · chỉ mạng nội bộ</span>'], ['③ Volume <code>ollama-models</code> phải backup hằng đêm', '<span data-in="1">❌ tải lại được · vector đã nằm trong PostgreSQL</span>'], ['④ Đổi sang model embedding khác, không cần làm gì thêm', '<span data-in="1">❌ phải reindex, có thể đổi số chiều</span>'], ['⑤ Chat lỗi thì readiness nên trả 503', '<span data-in="1">❌ readiness không gọi AI · shop vẫn bán hàng</span>']], { in: 0, size: 19 })}`,
+${table(70, 160, 1140, [['Câu', 'Đáp án'], ['① Đã có Groq key thì bỏ Ollama đi cho nhẹ', '<span data-in="1">❌ embedding luôn gọi Ollama</span>'], ['② Mở <code>11434:11434</code> để tiện debug', '<span data-in="1">❌ Ollama không có xác thực · chỉ mạng nội bộ</span>'], ['③ Volume <code>ollama</code> phải backup hằng đêm', '<span data-in="1">❌ tải lại được · vector đã nằm trong PostgreSQL</span>'], ['④ Đổi sang model embedding khác, không cần làm gì thêm', '<span data-in="1">❌ phải reindex, có thể đổi số chiều</span>'], ['⑤ Chat lỗi thì readiness nên trả 503', '<span data-in="1">❌ readiness không gọi AI · shop vẫn bán hàng</span>']], { in: 0, size: 19 })}`,
       say: [
         { t: 'Đến lượt bạn. Năm câu, đúng hay sai?', pause: 'Trả lời đúng/sai cho cả 5 câu rồi xem tiếp.' },
         'Đáp án: lại cả năm đều sai. Có Groq vẫn cần Ollama cho embedding. Không mở cổng Ollama, vì nó không có xác thực. Không cần backup model, tải lại được. Đổi model embedding phải reindex. Và chat lỗi thì readiness vẫn ready, vì shop vẫn bán hàng được.',
@@ -179,22 +181,22 @@ ${table(70, 160, 1140, [['Câu', 'Đáp án'], ['① Đã có Groq key thì bỏ
       html: `
 ${head('Chốt lại', '6 ý mang theo')}
 ${bullets(70, 155, 1140, [
-  [1, '🧩 Ondo-Shop <b>luôn</b> cần Ollama cho embedding · Groq chỉ thay phần trả lời'],
+  [1, '🧩 Câu hỏi → vector (Ollama) → 5 sản phẩm gần nhất → Groq viết · <b>luôn</b> cần Ollama'],
   [2, '🅰️ VPS nhỏ: Groq + <code>nomic-embed-text</code> · quyết định trước dự phòng khi Groq lỗi'],
-  [3, '🚪 Ollama không có xác thực: <b>không</b> <code>ports:</code> · giới hạn RAM riêng'],
+  [3, '🚪 Ollama không có xác thực: <b>không</b> <code>ports:</code> · <code>profiles: [ai]</code> · giới hạn RAM riêng'],
   [4, '📥 Model tải lại được, không backup · đổi model embedding = reindex'],
-  [5, '🚦 Reindex chỉ admin · rate limit riêng cho chat · giới hạn độ dài câu hỏi'],
-  [6, '🛡️ AI lỗi không được làm shop sập · đo RAM, thời gian, provider'],
+  [5, '🚦 Reindex chỉ admin · 10 câu/phút · câu hỏi 3–300 ký tự'],
+  [6, '🛡️ AI lỗi → 503 dễ hiểu, shop vẫn 200 · đo RAM, thời gian, provider'],
 ], { size: 21 })}
 ${box(70, 550, 1140, 90, '📝 Quiz → Lab 6: bật chat AI trên VPS → <b>Bài 15:</b> quan sát, bảo mật và xử lý sự cố', { in: 7, tone: 'teal', style: 'font-size:20px' })}`,
       say: [
         'Chốt lại sáu ý.',
-        'Một: Ondo-Shop luôn cần Ollama cho embedding, Groq chỉ thay phần trả lời.',
+        'Một: câu hỏi thành vector nhờ Ollama, tìm năm sản phẩm gần nhất, rồi Groq viết câu trả lời. Nên luôn cần Ollama.',
         'Hai: VPS nhỏ thì chọn Groq cộng model embedding nhỏ, và quyết định trước chuyện dự phòng.',
-        'Ba: Ollama không có xác thực, không mở cổng, và có giới hạn RAM riêng.',
+        'Ba: Ollama không có xác thực, không mở cổng, chỉ bật khi cần, và có giới hạn RAM riêng.',
         'Bốn: model tải lại được, không cần backup. Đổi model embedding thì phải reindex.',
-        'Năm: reindex chỉ cho admin, rate limit riêng cho chat, giới hạn độ dài câu hỏi.',
-        'Sáu: AI lỗi không được làm shop sập, và luôn đo trước khi tin. Làm Lab 6 nhé. Bài sau mình học cách quan sát, bảo mật và xử lý sự cố.',
+        'Năm: reindex chỉ cho admin, mười câu mỗi phút, câu hỏi từ ba tới ba trăm ký tự.',
+        'Sáu: AI lỗi thì trả 503 dễ hiểu, shop vẫn chạy, và luôn đo trước khi tin. Làm Lab 6 nhé. Bài sau mình học cách quan sát, bảo mật và xử lý sự cố.',
       ],
     },
   ],

@@ -11,7 +11,7 @@ export default {
     {
       title: 'Chạy ngon trên laptop',
       html: `
-${head('Chặng 2 · Bài 7', 'Chuẩn bị ứng dụng cho môi trường thật')}
+${head('Chặng 3 · Bài 7', 'Chuẩn bị ứng dụng cho môi trường thật')}
 ${box(70, 160, 1140, 70, '💻 Ondo-Shop chạy hoàn hảo trên laptop → đưa <b>nguyên trạng</b> lên VPS thì…', { in: 0, tone: 'muted', style: 'font-size:21px' })}
 ${box(70, 255, 360, 165, '🏠 <b>Trình duyệt khách gọi</b><small><code>http://localhost:5000</code>, tức máy của <b>chính khách</b></small>', { in: 1, tone: 'red' })}
 ${box(460, 255, 360, 165, '📖 <b>Swagger mở</b><small>cho cả thế giới xem toàn bộ API</small>', { in: 1, tone: 'red' })}
@@ -65,13 +65,14 @@ ${box(70, 520, 1140, 115, '<b>🧁 VITE_* được “nướng” vào JavaScrip
       title: 'Backend: cấu hình từ biến môi trường',
       html: `
 ${head('Phần 3 · Backend', 'Cấu hình từ biến môi trường')}
-${table(70, 150, 1140, [['Biến', 'Dùng để', 'Bí mật?'], ['<code>ConnectionStrings__PostgresSql</code>', 'kết nối PostgreSQL', '🔒 có (mật khẩu)'], ['<code>JwtOption__AccessTokenKey</code>', 'ký và xác minh JWT', '🔒 có'], ['<code>JwtOption__Issuer</code>, <code>__Audience</code>', 'định danh token', 'không'], ['<code>MailOption__Host/Port/Mail/Password</code>', 'SMTP gửi OTP', '🔒 Password'], ['<code>Cors__Origins__0</code>', 'origin được phép', 'không'], ['<code>ReverseProxy__KnownProxy</code>', 'IP proxy được tin', 'không'], ['<code>Deployment__Release</code>', 'header <code>X-App-Version</code>', 'không']], { in: 1, size: 15 })}
+${table(70, 150, 1140, [['Biến', 'Dùng để', 'Bí mật?'], ['<code>ConnectionStrings__PostgresSql</code>', 'kết nối PostgreSQL', '🔒 có (mật khẩu)'], ['<code>AllowedHosts</code>', 'tên miền nhận trong header <code>Host</code>', 'không'], ['<code>ReverseProxy__KnownProxy</code>', 'IP proxy được tin', 'không'], ['<code>Deployment__Release</code>', 'header <code>X-App-Version</code>', 'không'], ['<code>DataProtection__KeysDirectory</code>', 'nơi lưu khóa cookie (<code>/keys</code>)', 'thư mục thì 🔒'], ['<code>Bootstrap__AdminEmail/Password</code>', 'tạo admin đầu tiên', '🔒 Password'], ['<code>Ai__Enabled</code>, <code>Groq__ApiKey</code>', 'trợ lý AI', '🔒 ApiKey']], { in: 1, size: 15 })}
 ${box(70, 545, 560, 95, '<b>__ → :</b><small>ASP.NET Core đổi hai gạch dưới thành dấu hai chấm khi đọc biến</small>', { in: 0, tone: 'blue' })}
-${box(650, 545, 560, 95, '<b>🔑 JWT key phải ổn định</b><small>đổi key qua mỗi lần deploy = mọi người bị đăng xuất</small>', { in: 2, tone: 'amber' })}`,
+${box(650, 545, 560, 95, '<b>🔑 Khóa cookie phải ổn định</b><small>volume <code>dpkeys</code> giữ khóa qua mỗi lần deploy · mất = mọi người phải đăng nhập lại</small>', { in: 2, tone: 'amber' })}`,
       say: [
         'Phần ba, backend. Nhắc lại từ bài 2: ASP.NET Core đọc biến môi trường và đổi hai dấu gạch dưới thành dấu hai chấm, tức là một tầng trong file appsettings.',
-        'Đây là bảng biến của Ondo-Shop. Chuỗi kết nối, khóa ký JWT, mật khẩu email là bí mật. Còn issuer, audience, danh sách origin, IP proxy được tin, số phiên bản là cấu hình bình thường.',
-        'Một lưu ý: khóa ký JWT phải giữ ổn định qua các lần deploy. Nếu mỗi lần deploy lại sinh khóa mới, mọi token đang có mất hiệu lực, tức là toàn bộ khách bị đăng xuất mỗi lần bạn cập nhật.',
+        'Đây là bảng biến của dự án mẫu. Chuỗi kết nối, mật khẩu admin đầu tiên, key Groq là bí mật. Còn AllowedHosts, IP proxy được tin, số phiên bản là cấu hình bình thường.',
+        'AllowedHosts là danh sách tên miền app chấp nhận trong header Host. Đặt đúng tên miền, nhưng giữ thêm localhost và 127 chấm không chấm không chấm một, để lệnh curl kiểm tra ngay trên VPS không bị trả 400. Còn KnownProxy phải được truyền vào container qua compose. Chỉ ghi trong file env là chưa đủ, và thiếu thì không có lỗi nào hiện ra, API chỉ lặng lẽ thấy mọi khách cùng một IP.',
+        'Một lưu ý: dự án mẫu giữ phiên đăng nhập bằng cookie, mã hóa bằng khóa Data Protection nằm trong volume dpkeys. Khóa đó phải giữ ổn định qua các lần deploy. Mất volume là toàn bộ khách bị đăng xuất. Ondo-Shop thật dùng JWT thì cũng vậy: khóa ký JWT là bí mật, đặt cố định trong file env, đừng sinh mới mỗi lần deploy.',
       ],
     },
     // ================================================================ 5
@@ -149,10 +150,10 @@ ${box(50, 540, 1180, 95, '📛 Thư không vào spam: <b>SPF</b> (máy nào đư
       title: 'Thử đoán: sửa ở đâu',
       html: `
 ${head('Đến lượt bạn', 'Triệu chứng này sửa ở đâu?')}
-${table(70, 160, 1140, [['Triệu chứng trên production', 'Sửa ở đâu'], ['Console: request tới <code>http://localhost:5000/api/v1/product</code>', '<span data-in="1">🧁 biến build của frontend · build lại</span>'], ['Log API: mọi request đều từ <code>172.30.70.1</code>', '<span data-in="1">🛎️ <code>KnownProxies</code> + <code>UseForwardedHeaders</code></span>'], ['Request tới <code>/api/api/v1/product</code> → 404', '<span data-in="1">🧁 <code>VITE_API_ORIGIN</code> đặt nhầm thành <code>/api</code></span>'], ['Mỗi lần deploy, mọi người bị đăng xuất', '<span data-in="1">🔑 JWT key sinh mới mỗi lần → giữ cố định trong .env</span>'], ['<code>/health/live</code> 200 nhưng <code>/health/ready</code> 503', '<span data-in="1">🗄️ DB: kết nối, bảng, hay quyền của tài khoản API</span>']], { in: 0, size: 19 })}`,
+${table(70, 160, 1140, [['Triệu chứng trên production', 'Sửa ở đâu'], ['Console: request tới <code>http://localhost:5000/api/v1/product</code>', '<span data-in="1">🧁 biến build của frontend · build lại</span>'], ['Log API: mọi request đều từ <code>172.30.70.1</code>', '<span data-in="1">🛎️ <code>KnownProxies</code> + <code>UseForwardedHeaders</code></span>'], ['Request tới <code>/api/api/v1/product</code> → 404', '<span data-in="1">🧁 <code>VITE_API_ORIGIN</code> đặt nhầm thành <code>/api</code></span>'], ['Mỗi lần deploy, mọi người bị đăng xuất', '<span data-in="1">🔑 khóa ký bị tạo mới: thiếu volume <code>dpkeys</code> (JWT: key sinh mới) → giữ cố định</span>'], ['<code>/health/live</code> 200 nhưng <code>/health/ready</code> 503', '<span data-in="1">🗄️ DB: kết nối, bảng, hay quyền của tài khoản API</span>']], { in: 0, size: 19 })}`,
       say: [
         { t: 'Đến lượt bạn. Năm triệu chứng trên production. Với mỗi cái, đoán xem phải sửa ở đâu.', pause: 'Đoán chỗ sửa cho 5 triệu chứng rồi xem tiếp.' },
-        'Đáp án. Gọi localhost: sửa biến build của frontend, và nhớ build lại. Mọi request đều từ IP gateway: khai báo KnownProxies và gọi UseForwardedHeaders. Ra api api: biến VITE bị đặt nhầm thành gạch chéo api. Mỗi lần deploy là bị đăng xuất: khóa JWT đang sinh mới, giữ cố định nó. Còn live 200 mà ready 503: nhìn vào database, kết nối, bảng, hoặc quyền của tài khoản API.',
+        'Đáp án. Gọi localhost: sửa biến build của frontend, và nhớ build lại. Mọi request đều từ IP gateway: khai báo KnownProxies và gọi UseForwardedHeaders. Ra api api: biến VITE bị đặt nhầm thành gạch chéo api. Mỗi lần deploy là bị đăng xuất: khóa ký đang bị tạo mới. Với dự án mẫu là thiếu volume dpkeys, với dự án dùng JWT là key sinh mới mỗi lần. Giữ cố định nó. Còn live 200 mà ready 503: nhìn vào database, kết nối, bảng, hoặc quyền của tài khoản API.',
       ],
     },
     // ================================================================ 10
