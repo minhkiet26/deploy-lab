@@ -107,7 +107,7 @@ ${table(60, 345, 1160, [['Ai kết nối', '“localhost” là', 'Ondo-Shop nê
 ${box(60, 575, 1160, 75, '🏷️ Compose tạo mạng riêng, các service gọi nhau bằng <b>tên service</b> · đừng ghi cứng IP container (đổi mỗi lần tạo lại)', { in: 4, tone: 'green', style: 'font-size:19px' })}`,
       say: [
         'Phần hai là từ localhost. Bạn nhớ giùm mình một câu: localhost là nhà của người đang nói. Giống như khi ai đó nói về nhà, thì là nhà của họ, không phải nhà bạn.',
-        'Đoạn JavaScript React chạy trong trình duyệt mà gọi localhost, thì nó gọi vào máy của khách hàng. Chắc chắn không có API nào ở đó. Nên frontend phải gọi đường dẫn bắt đầu bằng gạch chéo api, cùng tên miền.',
+        'Đoạn JavaScript của frontend chạy trong trình duyệt mà gọi localhost, thì nó gọi vào máy của khách hàng. Chắc chắn không có API nào ở đó. Nên frontend phải gọi đường dẫn bắt đầu bằng gạch chéo api, cùng tên miền.',
         { t: 'Nginx trên VPS nói localhost thì là chính máy VPS, nên nó gọi API qua 127.0.0.1:8080, đúng cái cổng mình vừa publish.', s: 'Nginx trên VPS nói localhost thì là chính máy VPS, nên nó gọi API qua một hai bảy chấm không chấm không chấm một, cổng tám không tám không, đúng cái cổng mình vừa publish.' },
         { t: 'Còn API ở trong container mà nói localhost, thì là chính container API. Database đâu có nằm trong đó. Nên API gọi database bằng db:5432, tức là bằng tên service.', s: 'Còn API ở trong container mà nói localhost, thì là chính container API. Database đâu có nằm trong đó. Nên API gọi database bằng d b, cổng năm bốn ba hai, tức là bằng tên service.' },
         'Compose tự tạo một mạng riêng, trong đó các service gọi nhau bằng tên. Đừng ghi cứng địa chỉ IP của container, vì mỗi lần tạo lại nó đổi. Và đây là lý do database không cần publish cổng: API cùng mạng gọi thẳng bằng tên là xong.',
@@ -131,7 +131,7 @@ ${code(70, 470, 1140, [
         'Nơi thứ nhất là lớp ghi của container, giống tờ giấy nháp trên bàn. Xóa container là mất. Chỉ hợp cho file tạm.',
         'Nơi thứ hai là volume, giống cái két sắt mà Docker giữ hộ bạn. Nó sống độc lập với container, xóa container thì két vẫn còn. Dữ liệu PostgreSQL phải nằm ở đây.',
         'Nơi thứ ba là bind mount: mượn thẳng một thư mục hay một file có sẵn trên máy host, như cái kệ sách nhà bạn cho container mượn. Hợp với script khởi tạo, file cấu hình mà bạn tự quản lý.',
-        'Trong file Compose, dòng pgdata hai chấm đường dẫn là volume. Lưu ý: image postgres từ bản mười tám trở đi đổi đường dẫn dữ liệu. Ondo-Shop dùng pgvector bản mười bảy nên vẫn giữ đường cũ.',
+        'Trong file Compose, dòng pgdata hai chấm đường dẫn là volume. Lưu ý: image postgres từ bản mười tám trở đi đổi đường dẫn dữ liệu. Ondo-Shop dùng postgres bản mười bảy nên vẫn giữ đường cũ.',
         'Dòng init db chấm sh là bind mount, có đuôi ro, nghĩa là chỉ đọc. Đuôi này chỉ khóa ghi qua đúng cái mount đó, chứ không biến cả container thành chỉ đọc.',
       ],
     },

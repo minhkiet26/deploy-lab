@@ -12,7 +12,7 @@ export default {
 ${head('Chặng 2 · Bài 5', 'DNS, HTTPS và reverse proxy')}
 ${box(70, 165, 270, 200, '<span class="big">⏳</span><b>Sửa DNS cả ngày</b><small>vẫn không đổi</small>', { in: 1, tone: 'red' })}
 ${box(360, 165, 270, 200, '<span class="big">⚠️</span><b>“Not secure”</b><small>trình duyệt cảnh báo</small>', { in: 1, tone: 'red' })}
-${box(650, 165, 270, 200, '<span class="big">🍪</span><b>Đăng nhập lỗi</b><small>sau khi thêm HTTPS</small>', { in: 1, tone: 'red' })}
+${box(650, 165, 270, 200, '<span class="big">🍪</span><b>Đăng nhập không giữ</b><small>thử trên http://IP</small>', { in: 1, tone: 'red' })}
 ${box(940, 165, 270, 200, '<span class="big">🟥</span><b>AllowAnyOrigin()</b><small>vẫn đỏ console</small>', { in: 1, tone: 'red' })}
 ${box(70, 400, 360, 110, '📖 <b>DNS</b><small>tìm IP</small>', { in: 2, tone: 'blue' })}
 ${box(460, 400, 360, 110, '🔒 <b>HTTPS</b><small>bảo vệ đường truyền</small>', { in: 2, tone: 'green' })}
@@ -20,7 +20,7 @@ ${box(850, 400, 360, 110, '🛎️ <b>Reverse proxy</b><small>nhận rồi chuy�
 ${box(70, 545, 1140, 90, '🎯 Mục tiêu: nhìn triệu chứng là biết <b>đang đứng ở lớp nào</b>', { in: 3, tone: 'teal', style: 'font-size:22px' })}`,
       say: [
         'Chào bạn. Hôm nay mình nói về ba lớp đứng phía trước API của bạn. Mở đầu bằng một chuỗi lỗi rất quen.',
-        'Bạn mua tên miền, sửa bản ghi, đợi cả ngày vẫn không đổi. Sửa được rồi thì trình duyệt báo Not secure. Thêm HTTPS xong, đăng nhập lại lỗi vì cookie. Thêm AllowAnyOrigin vào API, console vẫn đỏ lòm.',
+        'Bạn mua tên miền, sửa bản ghi, đợi cả ngày vẫn không đổi. Sửa được rồi thì trình duyệt báo Not secure. Thử đăng nhập trên địa chỉ http và IP thì báo thành công, mà bấm sang trang khác lại bị đăng xuất, vì cookie chỉ chạy trên HTTPS. Thêm AllowAnyOrigin vào API, console vẫn đỏ lòm.',
         'Mỗi lỗi thuộc một lớp khác nhau. Lớp DNS để tìm IP. Lớp HTTPS để bảo vệ đường truyền. Lớp reverse proxy, tức Nginx, để nhận request rồi chuyển đúng chỗ.',
         'Mục tiêu của bài: nhìn triệu chứng là biết mình đang đứng ở lớp nào, khỏi đoán mò.',
       ],
@@ -123,15 +123,15 @@ ${box(70, 200, 230, 150, '<span class="big">🧑‍💻</span><b>Khách</b><smal
 ${arrow(305, 275, 420, 275, { in: 0 })}
 ${box(425, 170, 330, 210, '<span class="big">🛎️</span><b>Nginx</b><small>kết thúc TLS</small><small>chọn website theo <code>server_name</code></small>', { in: 1, tone: 'violet' })}
 ${arrow(760, 225, 880, 190, { in: 2 })}
-${box(885, 150, 325, 100, '📄 <b>file tĩnh React</b><small>index.html, assets/*.js</small>', { in: 2, tone: 'teal' })}
+${box(885, 150, 325, 100, '📄 <b>container web</b><small>Nginx thứ hai, chỉ trả index.html, assets/*.js</small>', { in: 2, tone: 'teal' })}
 ${arrow(760, 325, 880, 345, { in: 3, label: '127.0.0.1:8080', labelDy: 24 })}
-${box(885, 290, 325, 110, '⚙️ <b>Kestrel</b><small><code>/api/…</code> và <code>/hubs/…</code></small>', { in: 3, tone: 'amber' })}
+${box(885, 290, 325, 110, '⚙️ <b>Kestrel</b><small><code>/api/…</code> và <code>/health/…</code></small>', { in: 3, tone: 'amber' })}
 ${table(70, 430, 1140, [['Thành phần', 'Trách nhiệm'], ['DNS', 'tên → IP'], ['Nginx', 'nhận HTTPS, kết thúc TLS, chọn website, trả file hoặc chuyển tiếp'], ['Kestrel', 'đưa request vào pipeline ASP.NET Core'], ['Controller → Service', 'logic nghiệp vụ như bạn đã viết']], { in: 4, size: 18 })}`,
       say: [
         'Phần bốn, reverse proxy. Hình dung Nginx là cô lễ tân của tòa nhà: mọi khách đều gặp cô trước.',
         'Cô nhận request HTTPS, mở phong bì ra, tức là kết thúc TLS, và nhìn tên website khách hỏi để biết đưa đi đâu, nhờ cấu hình server name.',
-        'Với Ondo-Shop, lễ tân làm hai việc. Việc một: khách xin trang web thì đưa luôn file tĩnh của React, như index html và mấy file JavaScript.',
-        { t: 'Việc hai: khách hỏi đường dẫn /api hay /hubs thì chuyển vào Kestrel ở 127.0.0.1:8080.', s: 'Việc hai: khách hỏi đường dẫn gạch chéo api hay gạch chéo hubs thì chuyển vào Kestrel ở một hai bảy chấm không chấm không chấm một, cổng tám không tám không.' },
+        'Với Ondo-Shop, lễ tân chia đường theo đường dẫn. Khách xin trang web thì chuyển vào container web. Trong container đó có một Nginx thứ hai, chỉ làm một việc: trả file tĩnh của frontend, như index html và mấy file JavaScript. Vậy là có hai Nginx: một cái trên VPS làm lễ tân, một cái trong container web làm thủ kho.',
+        { t: 'Khách hỏi đường dẫn /api hay /health thì lễ tân chuyển vào Kestrel ở 127.0.0.1:8080.', s: 'Còn khách hỏi đường dẫn gạch chéo api hay gạch chéo health thì lễ tân chuyển vào Kestrel ở một hai bảy chấm không chấm không chấm một, cổng tám không tám không.' },
         'Tóm lại: DNS đổi tên ra IP, Nginx nhận và phân loại, Kestrel đưa request vào pipeline ASP.NET Core, còn controller và service vẫn là logic bạn đã viết. Nhiều website dùng chung một IP được, cũng nhờ lễ tân phân biệt bằng tên.',
       ],
     },
@@ -210,7 +210,7 @@ ${bullets(70, 160, 1140, [
   [2, '⏱️ Bản ghi A không có cổng hay đường dẫn · hạ TTL <b>trước</b> khi chuyển máy'],
   [3, '🚫 Không có mã HTTP → DNS / TCP / firewall / TLS · 502 → proxy không tới được app'],
   [4, '🔒 HTTP-01 cần DNS đúng, cổng 80 mở, Nginx chạy'],
-  [5, '🛎️ Nginx kết thúc TLS, trả file React, chuyển <code>/api</code> tới Kestrel'],
+  [5, '🛎️ Nginx kết thúc TLS, chuyển <code>/api</code> tới Kestrel, còn lại tới container <code>web</code>'],
   [6, '🏠 Cùng origin thì không cần CORS · 🍪 cookie <code>Secure</code> cần HTTPS'],
 ], { size: 22 })}
 ${box(70, 550, 1140, 90, '📝 Quiz → tra DNS một tên miền thật bằng <code>Resolve-DnsName</code> → <b>Bài 6:</b> SSH và chuẩn bị VPS', { in: 7, tone: 'teal', style: 'font-size:20px' })}`,
@@ -220,7 +220,7 @@ ${box(70, 550, 1140, 90, '📝 Quiz → tra DNS một tên miền thật bằng 
         'Hai: bản ghi A không có cổng hay đường dẫn. Hạ TTL trước khi chuyển máy.',
         'Ba: không có mã HTTP nghĩa là lỗi ở DNS, TCP, firewall hoặc TLS. Còn 502 là proxy không tới được app.',
         'Bốn: xin chứng chỉ kiểu HTTP 01 cần DNS đúng, cổng 80 mở và Nginx đang chạy.',
-        'Năm: Nginx kết thúc TLS, trả file React, chuyển đường dẫn api vào Kestrel.',
+        'Năm: Nginx trên VPS kết thúc TLS, chuyển đường dẫn api vào Kestrel, phần còn lại vào container web.',
         'Sáu: frontend và API cùng origin thì không cần CORS, và cookie Secure chỉ chạy trên HTTPS. Làm quiz và thử tra DNS một tên miền thật nhé. Bài sau mình bắt đầu đụng vào VPS thật, với SSH.',
       ],
     },

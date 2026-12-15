@@ -95,9 +95,9 @@ ${code(50, 150, 700, [
   { t: '', in: 1 },
   { t: `x-api-env: <span style="color:#fbbf24">&amp;api-env</span>`, in: 3, hl: '3' },
   { t: '  ASPNETCORE_ENVIRONMENT: Production', in: 3 },
-  { t: '  ASPNETCORE_HTTP_PORTS: "8080"', in: 3 },
   { t: '  Deployment__Release: ${RELEASE_ID:-lab}', in: 4, hl: '4' },
   { t: '  AllowedHosts: "localhost;127.0.0.1"', in: 3 },
+  { t: '  ReverseProxy__KnownProxy: 172.30.71.10', in: 3 },
   { t: '  Ai__Enabled: ${AI_ENABLED:-false}', in: 4, hl: '4' },
   { t: '', in: 3 },
   { t: 'x-logging: <span style="color:#fbbf24">&amp;logs</span>', in: 5, hl: '5' },
@@ -112,7 +112,7 @@ ${box(780, 575, 430, 80, '🧻 log: tối đa 3 file × 10 MB', { in: 5, tone: '
       say: [
         'Giờ mình đọc file compose của lab Ondo-Shop trong dự án mẫu. Dòng đầu tiên: name bằng ondo lab. Nó cố định tên project. Thiếu dòng này, Compose lấy tên thư mục làm tên project, và như bài trước, đổi thư mục là sinh ra volume mới trống trơn.',
         'Nếu có nhiều chỗ cùng đặt tên, thứ tự ưu tiên là: cờ trừ p trên dòng lệnh thắng, rồi tới biến COMPOSE PROJECT NAME, rồi tới dòng name trong file, cuối cùng mới là tên thư mục.',
-        'Tiếp theo là khối x api env, có dấu và api env. Đây là tính năng anchor của YAML: đặt tên cho một khối cấu hình, để chỗ khác dán lại nguyên khối, khỏi viết hai lần. API và migrate sẽ dùng chung khối này.',
+        'Tiếp theo là khối x api env, có dấu và api env. Đây là tính năng anchor của YAML: đặt tên cho một khối cấu hình, để chỗ khác dán lại nguyên khối, khỏi viết nhiều lần. API, migrate, admin và seed dùng chung khối này. Trong đó có địa chỉ IP của service proxy, để API chỉ tin thông tin IP khách do đúng proxy đó gửi, bài 7 sẽ giải thích. Cổng tám không tám không thì không cần ghi ở đây, vì Dockerfile ở bài 1 đã đặt sẵn.',
         'Trong đó có hai cú pháp nhỏ. Hai chấm gạch ngang là giá trị mặc định nếu thiếu biến. Hai chấm chấm hỏi là thiếu biến thì dừng hẳn. Phiên bản release và công tắc AI có mặc định. Còn mật khẩu database ở service db thì dùng chấm hỏi: thiếu trong file env là Compose dừng, không chạy với mật khẩu rỗng.',
         'Khối logging giới hạn mỗi container tối đa ba file log, mỗi file mười mê ga. Không có cái này, log cứ phình ra tới lúc đầy ổ đĩa.',
       ],
@@ -165,7 +165,7 @@ ${code(50, 150, 640, [
   { t: '  image: ondo-shop-api:lab', in: 1, hl: '1' },
   { t: '  profiles: [tools]', in: 2, hl: '2' },
   { t: '  command: [--migrate]', in: 1, hl: '1' },
-  { t: '  restart: "no"', in: 2, hl: '2' },
+  { t: `  ${c('# không có restart: chạy xong là nghỉ')}`, in: 2, hl: '2' },
   { t: '  environment:', in: 0 },
   { t: '    &lt;&lt;: *api-env', in: 0 },
   { t: '    …Username=<b style="color:#f87171">postgres</b>;Password=${POSTGRES_PASSWORD…}', in: 3, hl: '3' },
@@ -177,7 +177,7 @@ ${box(50, 560, 1160, 85, 'ℹ️ <code>--migrate</code> là <b>code của bạn<
       say: [
         'Service thứ ba là migrate, khá thú vị.',
         'Nó dùng chung image với API, chỉ khác lệnh chạy: thêm cờ trừ trừ migrate. Nhớ bài 1 không, tham số được nối sau ENTRYPOINT. Container này cập nhật cấu trúc database rồi thoát.',
-        'Dòng profiles tools nghĩa là lệnh up bình thường sẽ không chạy nó. Muốn chạy phải gọi đích danh. Và restart no, vì nó là việc làm một lần, xong thì nghỉ.',
+        'Dòng profiles tools nghĩa là lệnh up bình thường sẽ không chạy nó. Muốn chạy phải gọi đích danh. Và nó không có dòng restart: mặc định Docker không tự chạy lại, đúng ý mình, vì đây là việc làm một lần, xong thì nghỉ.',
         'Để ý tài khoản: migrate dùng tài khoản quản trị postgres, vì nó cần quyền tạo bảng. Còn API dùng tài khoản ondo app với quyền hẹp hơn. Lỡ API bị tấn công, kẻ xấu cũng không xóa được bảng.',
         'Một lưu ý: ASP.NET Core không tự có cờ migrate đâu. Đó là một nhánh bạn tự viết trong Program cs: thấy cờ thì chạy migrate rồi thoát. Bài 8 mình viết nó.',
       ],
@@ -189,28 +189,29 @@ ${box(50, 560, 1160, 85, 'ℹ️ <code>--migrate</code> là <b>code của bạn<
 ${head('Phần 4 · Khởi động có chủ ý', '6 bước, lỗi ở đâu dừng ở đó')}
 ${term(50, 150, 760, 330, [
   { cmd: 'docker compose config --quiet', in: 1 },
-  { cmd: 'docker compose build --pull api', in: 2 },
+  { cmd: 'docker compose build', in: 2 },
   { cmd: 'docker compose up -d --wait db', in: 3 },
   { cmd: 'docker compose run --rm migrate', in: 4 },
-  { cmd: 'docker compose up -d --no-deps api', in: 5 },
-  { cmd: 'docker compose ps', in: 5 },
+  { cmd: 'docker compose run --rm admin', in: 5 },
+  { cmd: 'docker compose up -d --wait api web proxy', in: 6 },
 ])}
 ${box(840, 150, 370, 50, '① cú pháp + đủ biến, không in bí mật', { in: 1, tone: 'muted', hl: '1', style: 'font-size:16px' })}
-${box(840, 205, 370, 50, '② build, kéo base image mới', { in: 2, tone: 'muted', hl: '2', style: 'font-size:16px' })}
+${box(840, 205, 370, 50, '② build image api và web', { in: 2, tone: 'muted', hl: '2', style: 'font-size:16px' })}
 ${box(840, 260, 370, 50, '③ chạy DB, <b>chờ healthy</b>', { in: 3, tone: 'teal', hl: '3', style: 'font-size:16px' })}
 ${box(840, 315, 370, 50, '④ migration một lần · <b>lỗi thì DỪNG</b>', { in: 4, tone: 'red', hl: '4', style: 'font-size:16px' })}
-${box(840, 370, 370, 50, '⑤ tạo / cập nhật API', { in: 5, tone: 'green', hl: '5', style: 'font-size:16px' })}
-${box(840, 425, 370, 50, '⑥ xem trạng thái', { in: 5, tone: 'muted', hl: '5', style: 'font-size:16px' })}
-${box(50, 510, 570, 130, '<b>--no-deps</b> có chủ ý<small>DB đã chạy và kiểm tra ở bước ③. Đừng dùng cờ này để né một phụ thuộc <b>chưa</b> chạy.</small>', { in: 6, tone: 'amber' })}
-${box(640, 510, 570, 130, '<b>run --rm</b> ≠ <b>exec</b><small><code>run --rm</code> tạo container tác vụ rồi xóa · <code>exec</code> chạy trong container đang có</small>', { in: 7, tone: 'blue' })}`,
+${box(840, 370, 370, 50, '⑤ admin đầu tiên · lỗi thì DỪNG', { in: 5, tone: 'amber', hl: '5', style: 'font-size:16px' })}
+${box(840, 425, 370, 50, '⑥ bật app, <b>chờ</b> tới khi chạy', { in: 6, tone: 'green', hl: '6', style: 'font-size:16px' })}
+${box(50, 510, 570, 130, '<b>Vì sao tách bước?</b><small>Một lệnh <code>up</code> cũng chạy, nhưng lỗi migration hay admin lẫn trong log. Tách ra: lỗi ở đâu, thấy ngay ở đó.</small>', { in: 7, tone: 'amber' })}
+${box(640, 510, 570, 130, '<b>run --rm</b> ≠ <b>exec</b><small><code>run --rm</code> tạo container tác vụ rồi xóa · <code>exec</code> chạy trong container đang có</small>', { in: 8, tone: 'blue' })}`,
       say: [
         'Có hiểu từng khối rồi, giờ mình khởi động có chủ ý, sáu bước. Mỗi bước kiểm tra một chuyện, lỗi ở đâu dừng ở đó.',
         'Bước một: config quiet, kiểm tra cú pháp và đủ biến, mà không in mật khẩu ra màn hình.',
-        'Bước hai: build image API, cờ pull để kéo base image mới nhất đã được vá lỗi.',
+        'Bước hai: build, ra hai image của dự án: api và web.',
         'Bước ba: bật riêng database với cờ wait, lệnh sẽ chờ tới khi db healthy mới trả về.',
         'Bước bốn: chạy migrate một lần. Đây là chỗ quan trọng nhất: nếu nó báo lỗi, bạn dừng ở đây, không đi tiếp. API mới mà chạy trên database chưa cập nhật là toang.',
-        'Bước năm: tạo hoặc cập nhật API. Bước sáu: xem trạng thái.',
-        'Cờ no deps ở bước năm là có chủ ý: database đã được bật và kiểm tra ở bước ba rồi. Đừng dùng cờ này để né một phụ thuộc chưa chạy.',
+        'Bước năm: tạo tài khoản admin đầu tiên. Bước này chỉ chạy lần đầu, và cũng vậy, lỗi thì dừng.',
+        'Bước sáu: bật ba service api, web và proxy. Cờ wait chờ tới khi chúng chạy và healthy mới trả về.',
+        'Vì sao không gõ một lệnh up cho xong? Gõ vậy vẫn chạy, nhưng lỗi migration hay lỗi tạo admin sẽ lẫn trong đống log. Tách bước thì lỗi ở đâu, bạn thấy ngay ở đó.',
         'Và run trừ trừ rm khác exec: run tạo một container tác vụ mới, xong thì xóa. Exec thì chạy bên trong container đang có sẵn.',
       ],
     },

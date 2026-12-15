@@ -61,6 +61,20 @@ Kịch bản đã sửa cho khớp bài viết mới và dự án mẫu `ondo-sh
 
 Kiểm tra: `node scripts/audio-check.mjs`, rồi `npm run build`.
 
+## Cập nhật 15/12/2026 (vòng học lại): 8 video còn dạy theo Ondo-Shop cũ
+
+| Bài | Cảnh | Đổi gì |
+|---|---|---|
+| 0 | "Chạy được trên máy tôi" | PostgreSQL 17, bỏ pgvector |
+| 1 | mở đầu, Dockerfile IDE, dòng FROM, `.dockerignore`, xưởng, showroom | `aspnet:10.0`/`sdk:10.0`, `MyApp.Api.dll`, VPS chọn x86_64 thay cho `--platform`, `.dockerignore` thật (giữ `appsettings.json`, bỏ file template), xưởng: `global.json` + `packages.lock.json` + `--locked-mode`, một project; showroom: thư mục `/keys` cho khóa cookie |
+| 2 | frontend gọi localhost, volume | bỏ React, `postgres:17` thay pgvector |
+| 3 | đọc compose phần đầu, migrate, khởi động | `ReverseProxy__KnownProxy` thay `ASPNETCORE_HTTP_PORTS`, migrate không có `restart`, 6 bước giống bài viết: build → db → migrate → admin → `up --wait api web proxy` |
+| 5 | mở đầu, lễ tân | đăng nhập hỏng **khi chưa có** HTTPS (thử trên `http://IP`), hai Nginx, `/api` và `/health` (bỏ `/hubs`, React) |
+| 7 | mở đầu, hợp đồng chạy, frontend, danh sách sửa, thử đoán, chốt | "Ondo-Shop thật từng…", cấu trúc dự án mẫu (một project), `real[]`/`postgres:17`, SSE, `dpkeys`, `frontend/src/api.ts`, bỏ Hub/Swagger/JWT |
+| 8 | mở đầu, drift, seed | "Ondo-Shop thật từng…", bỏ JSONB/pgvector, 6 sản phẩm của `--seed-demo` |
+| 10 | event, runner, image web, tag, ci.yml, publish | event có lịch tháng + chạy tay, `ubuntu-24.04`, `nginx:1.30`, `frontend/web.conf`, bỏ React Router, `/hubs`, bước grep `localhost:5000` và `--vulnerable`; `checkout@v7`, `gitleaks@v3`, tag `…/api:sha-…`, `if: != 'pull_request'`, chữ thường bằng `,,` |
+| 11 | bức tranh, `.env`, Nginx, bằng chứng, thử đoán, chốt | `.env` tạo bằng `install -m 600`, Nginx theo file mẫu (`ask-stream`, `/health/`, keepalive), bỏ `/hubs` và 101; `/health/ready` gọi được từ ngoài; F5 vẫn còn đăng nhập |
+
 ## File liên quan
 - `scripts/tts_batch.py`: đọc cả cảnh rồi cắt ra từng câu.
 - `scripts/audio-check.mjs`: rà độ dài từng câu.

@@ -43,7 +43,7 @@ ${table(50, 340, 1180, [['Thành phần', 'Chạy ở đâu', 'Đến từ đâu
       say: [
         'Phần một: bức tranh sau khi deploy xong. Trình duyệt gọi HTTPS cổng 443 tới Nginx chạy trực tiếp trên host.',
         'Vì sao Nginx nằm trên host mà không trong container? Vì Certbot sửa được cấu hình của nó trực tiếp, và nếu Compose có lỗi thì cổng 443 vẫn còn đó.',
-        'Nginx chia đường: gạch chéo api và hubs vào container api ở cổng 8080. Còn lại vào container web ở cổng 8081. API nói chuyện với database qua mạng nội bộ.',
+        'Nginx chia đường: gạch chéo api và gạch chéo health vào container api ở cổng 8080. Còn lại vào container web ở cổng 8081. API nói chuyện với database qua mạng nội bộ.',
         'Bảng này cho biết từng thứ đến từ đâu, và ai bật nó lại khi VPS khởi động lại. Nginx từ apt, systemd bật lại. Web, api, migrate kéo từ GHCR theo digest, Docker bật lại. Database dùng image postgres mười bảy chuẩn. Chứng chỉ do Certbot cấp, và một timer tự gia hạn.',
       ],
     },
@@ -54,14 +54,14 @@ ${table(50, 340, 1180, [['Thành phần', 'Chạy ở đâu', 'Đến từ đâu
 ${head('Phần 2 · Thư mục chạy', 'Ba file, không có source')}
 ${table(50, 150, 560, [['File', 'Đến từ đâu', 'Bí mật?'], ['<code>compose.yaml</code>', 'bạn tạo', 'không'], ['<code>init-db.sh</code>', 'Bài 8', 'không'], ['<code>.env</code>', '<b>tạo trên VPS</b>', '🔒 quyền 600']], { in: 0, size: 18 })}
 ${code(640, 150, 590, [{ t: 'api:', in: 1 }, { t: '  image: <b>${API_IMAGE:?Set API_IMAGE}</b>', in: 1, hl: '1' }, { t: '  ports: ["127.0.0.1:8080:8080"]', in: 1 }, { t: 'web:', in: 1 }, { t: '  image: ${WEB_IMAGE:?Set WEB_IMAGE}', in: 1, hl: '1' }, { t: '  ports: ["127.0.0.1:8081:80"]', in: 1 }, { t: 'networks: appnet: … subnet: 172.30.70.0/24', in: 2, hl: '2' }], { title: 'compose.yaml (phần khác Bài 3)', size: 16 })}
-${code(50, 350, 560, [{ t: 'API_IMAGE=ghcr.io/owner/ondo-shop/api<b>@sha256:…</b>', in: 3, hl: '3' }, { t: 'WEB_IMAGE=ghcr.io/owner/ondo-shop/web@sha256:…', in: 3, hl: '3' }, { t: 'POSTGRES_PASSWORD=…', in: 3 }, { t: 'APP_DB_PASSWORD=…', in: 3 }, { t: 'ALLOWED_HOSTS=shop.example.com;localhost;127.0.0.1', in: 3 }], { title: '.env (umask 077, nano)', size: 15 })}
+${code(50, 350, 560, [{ t: 'API_IMAGE=ghcr.io/owner/ondo-shop/api<b>@sha256:…</b>', in: 3, hl: '3' }, { t: 'WEB_IMAGE=ghcr.io/owner/ondo-shop/web@sha256:…', in: 3, hl: '3' }, { t: 'POSTGRES_PASSWORD=…', in: 3 }, { t: 'APP_DB_PASSWORD=…', in: 3 }, { t: 'ALLOWED_HOSTS=shop.example.com;localhost;127.0.0.1', in: 3 }], { title: '.env (install -m 600, rồi nano)', size: 15 })}
 ${box(640, 420, 590, 100, '🏗️ Không còn khối <code>build:</code> · <code>:?</code> = thiếu biến thì <b>dừng</b>, không chạy bừa', { in: 1, tone: 'blue', style: 'font-size:18px' })}
 ${box(640, 540, 590, 95, '🛎️ Subnet cố định → gateway <code>172.30.70.1</code> cho KnownProxy (Bài 7)', { in: 2, tone: 'violet', style: 'font-size:18px' })}`,
       say: [
         'Phần hai: thư mục chạy trên VPS chỉ có ba file. Compose yaml do bạn tạo, init db sh từ bài 8, cả hai không bí mật. Và file env, tạo trực tiếp trên VPS, quyền sáu không không, không bao giờ qua Git.',
         'File compose khác bài 3 ở chỗ: không còn khối build nữa. Image đọc từ biến API IMAGE. Dấu hai chấm hỏi nghĩa là thiếu biến thì dừng ngay với thông báo, không chạy bừa. Cổng chỉ mở trên 127.0.0.1, người ngoài không vào thẳng được.',
         'Mạng được đặt subnet cố định, để gateway luôn là 172 chấm 30 chấm 70 chấm 1. Đó chính là IP bạn khai báo cho KnownProxy ở bài 7.',
-        'File env chứa hai image theo digest, chép từ trang tóm tắt của CI ở bài 10, cùng các mật khẩu sinh bằng openssl. Tạo nó với umask không bảy bảy, để file sinh ra chỉ mình bạn đọc được. ALLOWED HOSTS gồm tên miền thật cộng localhost, để lệnh kiểm tra trên VPS không bị 400. Dự án mẫu không có khóa JWT nào: khóa cookie nằm trong volume dpkeys.',
+        'File env chứa hai image theo digest, chép từ trang tóm tắt của CI ở bài 10, cùng các mật khẩu sinh bằng openssl. Tạo nó bằng lệnh install: một file rỗng, chủ là deploy, quyền sáu không không, rồi mới mở nano điền vào. Như vậy file chưa có lúc nào người khác đọc được. ALLOWED HOSTS gồm tên miền thật cộng localhost, để lệnh kiểm tra trên VPS không bị 400. Dự án mẫu không có khóa JWT nào: khóa cookie nằm trong volume dpkeys.',
       ],
     },
     // ================================================================ 4
@@ -102,25 +102,23 @@ ${head('Phần 4 · Nginx', 'Ba khối location')}
 ${code(50, 145, 640, [
   { t: 'upstream ondo_api { server 127.0.0.1:8080; keepalive 16; }', in: 0 },
   { t: 'server { listen 80; server_name <b>shop.example.com</b>;', in: 0 },
-  { t: '  location /api/ {', in: 1 },
-  { t: '    proxy_pass http://ondo_api; ' + c('# không có URI'), in: 1, hl: '1' },
-  { t: '    proxy_http_version 1.1;', in: 1, hl: '4' },
-  { t: '    proxy_set_header X-Forwarded-For …; X-Forwarded-Proto …', in: 1 },
-  { t: '    proxy_buffering off; proxy_read_timeout 300s; }', in: 2, hl: '2' },
-  { t: '  location /hubs/ {', in: 3 },
-  { t: '    proxy_set_header Upgrade $http_upgrade;', in: 3, hl: '3' },
-  { t: '    proxy_set_header Connection $connection_upgrade;', in: 3, hl: '3' },
-  { t: '    proxy_read_timeout 3600s; }', in: 3 },
+  { t: '  proxy_http_version 1.1; proxy_set_header Connection "";', in: 4, hl: '4' },
+  { t: '  proxy_set_header X-Forwarded-For …; X-Forwarded-Proto …', in: 1 },
+  { t: '  location /api/v1/ai/ask-stream {', in: 2 },
+  { t: '    proxy_pass http://ondo_api; proxy_buffering off;', in: 2, hl: '2' },
+  { t: '    proxy_read_timeout 300s; }', in: 2, hl: '2' },
+  { t: '  location /api/ { proxy_pass http://ondo_api; } ' + c('# không URI'), in: 1, hl: '1' },
+  { t: '  location /health/ { proxy_pass http://ondo_api; }', in: 3, hl: '3' },
   { t: '  location / { proxy_pass http://ondo_web; } }', in: 5 },
 ], { title: '/etc/nginx/sites-available/ondo-shop', size: 14 })}
-${table(720, 145, 510, [['Khối', 'Vì sao'], ['<code>proxy_pass</code> không URI', 'giữ nguyên <code>/api/v1/…</code>; thêm <code>/</code> cuối sẽ đổi cách ghép'], ['<code>buffering off</code>', 'SSE trả từng phần, không gom đủ'], ['<code>Upgrade</code> + <code>Connection</code>', 'WebSocket cho SignalR'], ['<code>http_version 1.1</code>', 'Nginx Ubuntu 24.04 mặc định 1.0 tới upstream'], ['<code>/</code> → web', 'SPA fallback nằm sẵn trong image web']], { in: 1, size: 15, rowIn: [1, 2, 3, 4, 5] })}
+${table(720, 145, 510, [['Khối', 'Vì sao'], ['<code>proxy_pass</code> không URI', 'giữ nguyên <code>/api/v1/…</code>; thêm <code>/</code> cuối sẽ đổi cách ghép'], ['<code>ask-stream</code>: <code>buffering off</code>', 'AI trả từng phần (SSE), không gom đủ'], ['<code>/health/</code> → API', 'kiểm tra ready được cả từ ngoài'], ['<code>http_version 1.1</code> + <code>Connection ""</code>', 'keepalive tới upstream · mặc định 1.0'], ['<code>/</code> → web', 'SPA fallback nằm sẵn trong image web']], { in: 1, size: 15, rowIn: [1, 2, 3, 4, 5] })}
 ${box(720, 520, 510, 115, '🛎️ Nginx host chỉ: kết thúc TLS · chọn site theo <code>server_name</code> · chia đường api / web', { in: 6, tone: 'violet', style: 'font-size:18px' })}`,
       say: [
-        'Phần bốn, cấu hình Nginx trên host. Khai báo upstream ondo api trỏ 127.0.0.1 cổng 8080, và server name là tên miền của shop.',
+        'Phần bốn, cấu hình Nginx trên host, chép từ file mẫu trong deploy vps. Khai báo upstream ondo api trỏ 127.0.0.1 cổng 8080, và server name là tên miền của shop.',
         'Khối location api: proxy pass tới ondo api, chú ý không có đường dẫn phía sau. Như vậy Nginx chuyển nguyên gạch chéo api gạch chéo v1. Lỡ thêm một dấu gạch chéo ở cuối, cách ghép đường dẫn sẽ đổi, và bạn nhận 404 khó hiểu.',
-        'Proxy buffering off để luồng SSE, AI trả lời từng chữ, đi thẳng tới trình duyệt chứ không bị Nginx gom lại. Timeout đọc nâng lên 300 giây vì AI trả lời lâu. Nhớ câu đoán ở bài 5 không: 504 sau đúng 60 giây chính là chỗ này.',
-        'Khối hubs cho SignalR: hai header Upgrade và Connection để nâng kết nối thành WebSocket. Timeout một tiếng, vì kết nối chat để mở lâu.',
-        'Và proxy http version 1.1: bản Nginx trên Ubuntu 24 chấm 04 mặc định nói HTTP 1.0 với upstream, không giữ kết nối và không làm WebSocket được.',
+        'Riêng đường ask stream, nơi AI trả lời từng chữ qua SSE, có khối location của nó: proxy buffering off để từng chữ đi thẳng tới trình duyệt chứ không bị Nginx gom lại. Timeout đọc nâng lên 300 giây vì AI trả lời lâu. Nhớ câu đoán ở bài 5 không: 504 sau đúng 60 giây chính là chỗ này.',
+        'Khối health cũng chuyển vào API, nên từ ngoài gọi được health ready để kiểm tra. Ondo-Shop thật còn có SignalR ở gạch chéo hubs, cần thêm header WebSocket. Dự án mẫu không có, file mẫu để sẵn khối đó dạng chú thích để bạn tham khảo.',
+        'Hai dòng đặt chung ở đầu server: proxy http version 1.1 và header Connection rỗng. Mặc định Nginx nói HTTP 1.0 với upstream, mỗi request mở một kết nối mới. Hai dòng này cho nó giữ sẵn vài kết nối tới API, gọi là keepalive.',
         'Khối cuối, mọi thứ còn lại chuyển vào container web, nơi đã có sẵn SPA fallback và cache.',
         'Tóm lại Nginx host chỉ làm ba việc: kết thúc TLS, chọn website theo server name, và chia đường giữa api và web.',
       ],
@@ -161,14 +159,14 @@ ${box(650, 390, 580, 240, '<span class="big">⚠️</span><b>Đừng thử đi t
 ${head('Phần 6 · Bằng chứng', '“Up” không phải bằng chứng')}
 ${term(50, 145, 720, 265, [{ cmd: 'Resolve-DnsName shop.example.com -Type A', in: 1 }, { cmd: 'curl.exe -I http://shop.example.com', in: 1 }, { out: 'HTTP/1.1 301 → https', in: 1, tone: 'muted' }, { cmd: 'curl.exe -I https://shop.example.com', in: 1 }, { out: 'HTTP/1.1 200 (index.html từ web)', in: 1, tone: 'green' }, { cmd: 'curl.exe -s "https://…/api/v1/product?pageSize=1"', in: 1 }], { title: 'Máy cá nhân · PowerShell' })}
 ${box(800, 150, 430, 240, '<b>🪜 Từ ngoài vào, mỗi dòng một tầng</b><small>DNS → chuyển hướng → TLS + web → API + DB</small>', { in: 1, tone: 'blue' })}
-${bullets(50, 430, 720, [[2, '🏠 tải trang chủ → danh sách sản phẩm'], [2, '🔑 đăng nhập admin bootstrap'], [3, '💬 mở chat: <code>/hubs/chat</code> trả <b>101 Switching Protocols</b>'], [3, '🔄 F5 ở một route con vẫn ra trang']], { size: 19 })}
-${box(800, 420, 430, 210, '<b>💡 /health/ready từ ngoài?</b><small>chỉ <code>/api/</code>, <code>/hubs/</code> vào API → <code>/health</code> rơi vào web, nhận <code>index.html</code> · giám sát gọi <code>/api/…</code> thật</small>', { in: 4, tone: 'amber' })}`,
+${bullets(50, 430, 720, [[2, '🏠 tải trang chủ → danh sách sản phẩm'], [2, '🔑 đăng nhập admin bootstrap, thêm một sản phẩm'], [3, '🍪 F5: <b>vẫn còn đăng nhập</b> (cookie <code>Secure</code> lưu được)'], [3, '🔄 mở thẳng <code>/abc</code> vẫn ra trang chủ, không 404']], { size: 19 })}
+${box(800, 420, 430, 210, '<b>💡 /health/ready từ ngoài?</b><small>Gọi được: Nginx chuyển <code>/health/</code> vào API → <code>{"status":"ready"}</code> · nhưng bằng chứng cuối vẫn là request <code>/api/…</code> thật</small>', { in: 4, tone: 'amber' })}`,
       say: [
         'Phần sáu: kiểm tra. Nhắc lại lần nữa: docker compose ps thấy Up không phải bằng chứng deploy thành công.',
         'Kiểm tra từ ngoài vào, mỗi dòng một tầng. Resolve DnsName kiểm DNS. Curl http phải ra 301 chuyển sang https. Curl https phải ra 200 với index html từ web, chứng minh TLS và web ổn. Và gọi API danh sách sản phẩm, chứng minh API và database ổn.',
-        'Rồi dùng trình duyệt như khách thật: tải trang chủ, xem danh sách sản phẩm, đăng nhập bằng admin vừa bootstrap.',
-        'Mở chat, và trong DevTools phải thấy request hubs chat trả 101 Switching Protocols, nghĩa là WebSocket thông. Cuối cùng bấm F5 ở một trang con, vẫn phải ra trang chứ không phải 404.',
-        'Một câu hay bị hỏi: gọi health ready từ ngoài được không? Với cấu hình này thì không, vì chỉ api và hubs vào API, gạch chéo health rơi vào web và nhận về index html. Giám sát bên ngoài nên gọi một đường api thật.',
+        'Rồi dùng trình duyệt như khách thật: tải trang chủ, xem danh sách sản phẩm, đăng nhập bằng admin vừa bootstrap, thêm một sản phẩm.',
+        'Bấm F5: vẫn còn đăng nhập. Nhớ bài 5 không, cookie Secure giờ mới lưu được vì đã có HTTPS. Cuối cùng mở thẳng một đường dẫn lạ như gạch chéo abc, vẫn phải ra trang chủ chứ không phải 404.',
+        'Một câu hay bị hỏi: gọi health ready từ ngoài được không? Được, vì Nginx có khối gạch chéo health chuyển vào API, bạn nhận về status ready. Nhưng bằng chứng cuối cùng vẫn là một request api thật, như danh sách sản phẩm.',
       ],
     },
     // ================================================================ 9
@@ -176,10 +174,10 @@ ${box(800, 420, 430, 210, '<b>💡 /health/ready từ ngoài?</b><small>chỉ <c
       title: 'Thử đoán: hỏng ở bước nào',
       html: `
 ${head('Đến lượt bạn', 'Hỏng ở bước nào?')}
-${table(70, 160, 1140, [['Triệu chứng', 'Bước cần xem lại'], ['<code>compose up</code> báo “Set API_IMAGE”', '<span data-in="1">📄 <code>.env</code> thiếu biến image</span>'], ['curl 127.0.0.1:8080 ổn, https ra 502', '<span data-in="1">🛎️ Nginx: upstream sai cổng / chưa reload</span>'], ['Chat không kết nối, DevTools không thấy 101', '<span data-in="1">🛎️ thiếu <code>Upgrade</code> / <code>Connection</code> / <code>http_version 1.1</code></span>'], ['F5 ở <code>/products/5</code> ra 404', '<span data-in="1">📄 image web thiếu <code>try_files … /index.html</code></span>'], ['Certbot lỗi “Timeout during connect”', '<span data-in="1">🧱 cổng 80 đóng / DNS chưa trỏ · thử <code>--dry-run</code></span>']], { in: 0, size: 19 })}`,
+${table(70, 160, 1140, [['Triệu chứng', 'Bước cần xem lại'], ['<code>compose up</code> báo “Set API_IMAGE”', '<span data-in="1">📄 <code>.env</code> thiếu biến image</span>'], ['curl 127.0.0.1:8080 ổn, https ra 502', '<span data-in="1">🛎️ Nginx: upstream sai cổng / chưa reload</span>'], ['Đăng nhập báo thành công, F5 lại bị đăng xuất', '<span data-in="1">🔒 đang thử trên <code>http://</code>: cookie <code>Secure</code> không lưu · xong Certbot đã?</span>'], ['Mở thẳng <code>/san-pham/12</code> ra 404', '<span data-in="1">📄 image web thiếu <code>try_files … /index.html</code></span>'], ['Certbot lỗi “Timeout during connect”', '<span data-in="1">🧱 cổng 80 đóng / DNS chưa trỏ · thử <code>--dry-run</code></span>']], { in: 0, size: 19 })}`,
       say: [
         { t: 'Đến lượt bạn. Năm triệu chứng của lần deploy đầu. Mỗi cái hỏng ở bước nào?', pause: 'Đoán bước hỏng cho 5 triệu chứng rồi xem tiếp.' },
-        'Đáp án. Báo Set API IMAGE: file env thiếu biến image. Curl nội bộ ổn mà https ra 502: Nginx trỏ sai cổng hoặc chưa reload. Chat không thấy 101: thiếu header Upgrade, Connection, hoặc http version 1.1. F5 ở trang con ra 404: image web thiếu try files về index html. Certbot timeout: cổng 80 đóng hoặc DNS chưa trỏ, sửa rồi thử dry run.',
+        'Đáp án. Báo Set API IMAGE: file env thiếu biến image. Curl nội bộ ổn mà https ra 502: Nginx trỏ sai cổng hoặc chưa reload. Đăng nhập xong F5 lại bị đăng xuất: bạn đang thử trên http, cookie Secure không được lưu, làm xong bước Certbot đã. Mở thẳng trang con ra 404: image web thiếu try files về index html. Certbot timeout: cổng 80 đóng hoặc DNS chưa trỏ, sửa rồi thử dry run.',
       ],
     },
     // ================================================================ 10
@@ -191,7 +189,7 @@ ${bullets(70, 155, 1140, [
   [1, '📦 VPS không có source: <code>compose.yaml</code>, <code>init-db.sh</code>, <code>.env</code> + image theo digest'],
   [2, '🔒 <code>.env</code> tạo trên VPS, quyền 600, chứa digest + bí mật'],
   [3, '🪜 pull → DB healthy → migrate exit 0 → api + web → curl loopback → label khớp SHA'],
-  [4, '🛎️ Nginx: TLS + <code>/api</code>, <code>/hubs</code> → 8080, <code>/</code> → 8081 · <code>nginx -t</code> trước reload'],
+  [4, '🛎️ Nginx: TLS + <code>/api</code>, <code>/health</code> → 8080, <code>/</code> → 8081 · <code>nginx -t</code> trước reload'],
   [5, '🔐 Certbot sau khi DNS + cổng 80 đúng · luôn <code>renew --dry-run</code>'],
   [6, '🧾 Bằng chứng thật là luồng nghiệp vụ, không phải “Up”'],
 ], { size: 21 })}

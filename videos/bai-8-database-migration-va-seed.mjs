@@ -12,7 +12,7 @@ export default {
       title: 'Ba việc bị trộn lúc khởi động',
       html: `
 ${head('Chặng 3 · Bài 8', 'Database, migration và seed')}
-${code(70, 160, 560, [{ t: 'app khởi động', in: 0 }, { t: '  → EnsureCreated()', in: 0, hl: '1' }, { t: '  → seed admin/123456 + 2 sản phẩm demo', in: 0, hl: '1' }, { t: '  → app.Run()', in: 0 }], { title: 'Ondo-Shop hiện tại', size: 19 })}
+${code(70, 160, 560, [{ t: 'app khởi động', in: 0 }, { t: '  → EnsureCreated()', in: 0, hl: '1' }, { t: '  → seed admin/123456 + 2 sản phẩm demo', in: 0, hl: '1' }, { t: '  → app.Run()', in: 0 }], { title: 'Ondo-Shop thật, trước khi sửa', size: 19 })}
 ${box(660, 160, 550, 90, '📜 Không có lịch sử migration → không nâng cấp schema được', { in: 1, tone: 'red', style: 'font-size:19px' })}
 ${box(660, 265, 550, 90, '🔓 Tài khoản demo mật khẩu yếu nằm trên Internet', { in: 1, tone: 'red', style: 'font-size:19px' })}
 ${box(660, 370, 550, 90, '💣 API phục vụ HTTP cầm quyền <code>DROP TABLE</code>', { in: 1, tone: 'red', style: 'font-size:19px' })}
@@ -20,9 +20,9 @@ ${box(70, 490, 360, 140, '🏗️ <b>Tạo schema</b><small>migration</small>', 
 ${box(460, 490, 360, 140, '🌱 <b>Dữ liệu mẫu</b><small>seed</small>', { in: 2, tone: 'green' })}
 ${box(850, 490, 360, 140, '👑 <b>Admin đầu tiên</b><small>bootstrap</small>', { in: 2, tone: 'amber' })}`,
       say: [
-        'Chào bạn. Bài này mở đầu bằng cách Ondo-Shop đang khởi động. Mỗi lần app chạy, nó gọi EnsureCreated để tạo bảng nếu chưa có, rồi seed một tài khoản admin mật khẩu 123456 cùng vài sản phẩm demo. Trên laptop thì quá tiện.',
+        'Chào bạn. Bài này mở đầu bằng cách Ondo-Shop thật từng khởi động. Mỗi lần app chạy, nó gọi EnsureCreated để tạo bảng nếu chưa có, rồi seed một tài khoản admin mật khẩu 123456 cùng vài sản phẩm demo. Trên laptop thì quá tiện.',
         'Lên production thì ba vấn đề. Không có lịch sử migration, nên sau này không nâng cấp schema được. Tài khoản demo mật khẩu yếu nằm phơi trên Internet. Và API, cái đang phục vụ khách, lại cầm tài khoản có quyền xóa cả bảng.',
-        'Gốc rễ là ba việc khác nhau bị trộn vào một chỗ: tạo schema, tức migration. Tạo dữ liệu mẫu, tức seed. Và tạo quản trị viên đầu tiên, gọi là bootstrap. Bài này mình tách chúng ra.',
+        'Gốc rễ là ba việc khác nhau bị trộn vào một chỗ: tạo schema, tức migration. Tạo dữ liệu mẫu, tức seed. Và tạo quản trị viên đầu tiên, gọi là bootstrap. Dự án mẫu đã tách chúng thành ba lệnh chạy một lần, bạn dùng cả ba ở Lab 1 rồi. Bài này giải thích vì sao tách như vậy.',
       ],
     },
     // ================================================================ 2
@@ -114,12 +114,12 @@ ${head('Phần 4 · Drift', 'Build xanh chưa chắc schema khớp')}
 ${box(70, 155, 1140, 100, '🔎 Đọc source 12/10/2026: EF báo <b>model đã đổi so với migration cuối</b> · cột thừa <code>UserId1</code> trong <code>Orders</code>, <code>ProductReviews</code>', { in: 1, tone: 'amber', style: 'font-size:19px' })}
 ${term(70, 275, 1140, 160, [{ cmd: 'dotnet ef migrations has-pending-model-changes --project … --startup-project …', in: 2 }, { cmd: 'dotnet ef migrations script --idempotent … --output migration-review.sql', in: 3 }])}
 ${box(70, 455, 560, 175, '<b>📖 Đọc migration-review.sql</b><small>đặc biệt mọi <code>DROP COLUMN</code> · DB có dữ liệu: cột sắp bỏ có thể cần chuyển dữ liệu trước</small>', { in: 3, tone: 'blue' })}
-${box(650, 455, 560, 175, '<b>🧩 Vì sao vẫn cần pgvector</b><small>lịch sử migration từng tạo extension <code>vector</code> rồi mới đổi sang JSONB · chạy từ đầu phải đi qua bước đó</small>', { in: 4, tone: 'violet' })}`,
+${box(650, 455, 560, 175, '<b>🧩 Dự án mẫu: không cần extension</b><small>vector lưu trong cột <code>real[]</code> thường · image <code>postgres:17</code> chuẩn là đủ</small>', { in: 4, tone: 'violet' })}`,
       say: [
         'Phần bốn, một khái niệm tên là drift, tức là trôi lệch. Khi đọc source Ondo-Shop, EF báo model đã thay đổi so với migration cuối cùng: có cột thừa UserId1 trong bảng Orders và ProductReviews.',
         'Code vẫn compile được, build vẫn xanh, nhưng cuốn sổ cải tạo không còn khớp với bản vẽ hiện tại. Kiểm tra trước mỗi lần phát hành bằng lệnh has pending model changes.',
         'Rồi xuất toàn bộ migration ra một file SQL để đọc. Đọc kỹ, đặc biệt mọi dòng DROP COLUMN. Nếu database đã có dữ liệu, cột sắp bỏ có thể đang chứa thông tin cần chuyển sang chỗ mới trước.',
-        'Thêm một chi tiết: lịch sử migration của Ondo-Shop từng tạo extension vector, sau đó mới đổi sang JSONB. Chạy migration từ đầu sẽ đi qua bước đó, nên image database vẫn phải có pgvector.',
+        'Thêm một chi tiết về dự án mẫu: vector của phần AI lưu trong cột real mảng bình thường, migration không tạo extension nào, nên image postgres mười bảy chuẩn là đủ. Dự án của bạn mà có migration tạo extension, thì image database phải có sẵn extension đó.',
       ],
     },
     // ================================================================ 7
@@ -127,13 +127,13 @@ ${box(650, 455, 560, 175, '<b>🧩 Vì sao vẫn cần pgvector</b><small>lịch
       title: 'Seed và admin đầu tiên',
       html: `
 ${head('Phần 5 · Seed', 'Ba loại dữ liệu khởi đầu')}
-${table(70, 155, 1140, [['Loại', 'Ví dụ', 'Production?'], ['Dữ liệu tham chiếu', 'danh mục trạng thái đơn', '✅ qua migration / lệnh riêng, chạy lặp không trùng'], ['Dữ liệu demo', '2 sản phẩm mẫu, <code>admin/123456</code>', '❌ <b>không</b>'], ['Admin đầu tiên', 'tài khoản vận hành thật', '1 lần, <code>--bootstrap-admin</code>, mật khẩu ≥ 16 ký tự ngẫu nhiên']], { in: 1, size: 18, rowIn: [1, 2, 3] })}
+${table(70, 155, 1140, [['Loại', 'Ví dụ', 'Production?'], ['Dữ liệu tham chiếu', 'danh mục trạng thái đơn', '✅ qua migration / lệnh riêng, chạy lặp không trùng'], ['Dữ liệu demo', '6 sản phẩm của <code>--seed-demo</code>, <code>admin/123456</code>', '❌ <b>không</b>'], ['Admin đầu tiên', 'tài khoản vận hành thật', '1 lần, <code>--bootstrap-admin</code>, mật khẩu ≥ 16 ký tự ngẫu nhiên']], { in: 1, size: 18, rowIn: [1, 2, 3] })}
 ${box(70, 400, 560, 230, '<span class="big">🧹</span><b>Bootstrap xong thì</b><small><b>xóa</b> <code>ADMIN_PASSWORD</code> khỏi <code>.env</code> · lệnh không ghi đè hay nâng quyền tài khoản đã có</small>', { in: 4, tone: 'amber' })}
 ${box(650, 400, 560, 230, '<span class="big">📭</span><b>DB mới trả <code>data.items: []</code></b><small>là <b>đúng</b>, chưa phải lỗi deploy</small>', { in: 5, tone: 'green' })}`,
       say: [
         'Phần năm, seed. Có ba loại dữ liệu khởi đầu, xử lý khác nhau.',
         'Dữ liệu tham chiếu là thứ hệ thống cần mới chạy được, ví dụ danh mục trạng thái đơn hàng. Có trên production, qua migration hoặc lệnh riêng, và chạy lặp lại không bị trùng.',
-        'Dữ liệu demo, như hai sản phẩm mẫu và tài khoản admin 123456: không bao giờ có trên production.',
+        'Dữ liệu demo, như sáu sản phẩm của lệnh seed demo trong dự án mẫu, hay tài khoản admin 123456 của Ondo-Shop thật: không bao giờ có trên production. Seed demo chỉ chạy trên lab.',
         'Admin đầu tiên là tài khoản vận hành thật. Tạo đúng một lần bằng lệnh trừ trừ bootstrap admin, mật khẩu ngẫu nhiên ít nhất mười sáu ký tự.',
         'Bootstrap xong, xóa ADMIN PASSWORD khỏi file env. Và lệnh này được viết sao cho không ghi đè hay nâng quyền một tài khoản đã có, chạy nhầm lần hai cũng không sao.',
         'Một điều làm nhiều người hoảng: database mới tinh nên API trả danh sách sản phẩm rỗng. Đó là đúng, chưa phải lỗi deploy.',

@@ -39,7 +39,7 @@ ${text(1130, 182, '◀ bạn<br>ở đây', { in: 1, size: 16, tone: 'teal', sty
 ${head('Chuyện quen thuộc', '“Máy tôi chạy được mà!”')}
 ${box(70, 160, 360, 300, '', { in: 0, tone: 'blue', center: false })}
 ${text(92, 172, '💻 Máy bạn', { in: 0, size: 24, style: 'font-weight:700' })}
-${table(92, 215, 320, [['', ''], ['.NET', '10'], ['PostgreSQL', '17 + pgvector'], ['Node', '22']], { in: 0, size: 18 })}
+${table(92, 215, 320, [['', ''], ['.NET', '10'], ['PostgreSQL', '17'], ['Node', '22']], { in: 0, size: 18 })}
 ${pill(130, 405, '✅ chạy ngon', { in: 0, tone: 'green', style: 'font-size:18px' })}
 ${arrow(435, 285, 520, 285, { in: 0, label: 'gửi code' })}
 ${box(525, 160, 360, 300, '', { in: 0, tone: 'red', center: false })}
@@ -52,7 +52,7 @@ ${pill(120, 590, '😩 “Máy tôi chạy được mà!”', { in: 4, tone: 'am
 ${pill(640, 590, '😩 “Mấy dự án giành nhau một máy”', { in: 4, tone: 'amber', style: 'font-size:23px' })}`,
       say: [
         'Bắt đầu bằng một chuyện chắc bạn từng gặp. Bạn viết xong Ondo-Shop, chạy ngon lành trên laptop. Gửi cho bạn cùng nhóm, máy nó báo lỗi đỏ cả màn hình.',
-        'Lý do thường lãng xẹt lắm: máy bạn .NET 10, máy nó .NET 8. Bạn dùng PostgreSQL 17 có pgvector, máy nó đang cài bản 15 cho một dự án khác.',
+        'Lý do thường lãng xẹt lắm: máy bạn .NET 10, máy nó .NET 8. Bạn dùng PostgreSQL 17, máy nó đang cài bản 15 cho một dự án khác.',
         'Thế là hai đứa ngồi dò từng dòng README, cài cái này, gỡ cái kia. Gỡ PostgreSQL 15 đi thì dự án kia của nó lại chết. Mất cả buổi chiều chỉ để chạy được code.',
         'Lên server còn mệt hơn. Server mới thuê về trắng trơn. Bạn chép thư mục publish lên, chạy thử, nó báo ngay: máy chưa cài .NET.',
         'Hai nỗi khổ này dân lập trình hay gọi vui là: máy tôi chạy được mà! Và: mấy dự án giành nhau một cái máy. Docker sinh ra để dẹp đúng hai chuyện đó.',

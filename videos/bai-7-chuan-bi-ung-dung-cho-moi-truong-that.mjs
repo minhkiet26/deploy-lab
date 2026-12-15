@@ -12,7 +12,7 @@ export default {
       title: 'Chạy ngon trên laptop',
       html: `
 ${head('Chặng 3 · Bài 7', 'Chuẩn bị ứng dụng cho môi trường thật')}
-${box(70, 160, 1140, 70, '💻 Ondo-Shop chạy hoàn hảo trên laptop → đưa <b>nguyên trạng</b> lên VPS thì…', { in: 0, tone: 'muted', style: 'font-size:21px' })}
+${box(70, 160, 1140, 70, '💻 Ondo-Shop thật từng chạy hoàn hảo trên laptop → đưa <b>nguyên trạng</b> lên VPS thì…', { in: 0, tone: 'muted', style: 'font-size:21px' })}
 ${box(70, 255, 360, 165, '🏠 <b>Trình duyệt khách gọi</b><small><code>http://localhost:5000</code>, tức máy của <b>chính khách</b></small>', { in: 1, tone: 'red' })}
 ${box(460, 255, 360, 165, '📖 <b>Swagger mở</b><small>cho cả thế giới xem toàn bộ API</small>', { in: 1, tone: 'red' })}
 ${box(850, 255, 360, 165, '🍪 <b>Cookie token</b><small>có thể đi qua HTTP</small>', { in: 1, tone: 'red' })}
@@ -20,10 +20,10 @@ ${box(70, 440, 560, 120, '👑 <b>Ai cũng tự đăng ký làm Admin</b><small>
 ${box(650, 440, 560, 120, '🚦 <b>Rate limiter thấy mọi khách cùng 1 IP</b><small>IP của Nginx</small>', { in: 2, tone: 'red' })}
 ${box(70, 580, 1140, 60, '🎯 Không lỗi nào là lỗi Docker hay VPS: đây là <b>cấu hình ứng dụng</b>', { in: 3, tone: 'teal', style: 'font-size:21px' })}`,
       say: [
-        'Chào bạn. Ondo-Shop đang chạy hoàn hảo trên laptop của bạn. Giờ thử tưởng tượng đưa nguyên trạng nó lên VPS xem chuyện gì xảy ra.',
+        'Chào bạn. Ondo-Shop thật, bản trước khi được sửa, từng chạy hoàn hảo trên laptop. Giờ thử tưởng tượng đưa nguyên trạng nó lên VPS xem chuyện gì xảy ra.',
         'Trình duyệt của khách gọi localhost 5000, mà localhost với khách là máy của chính khách, chứ đâu phải server của bạn. Swagger mở cho cả thế giới xem. Cookie chứa token có thể đi qua HTTP không mã hóa.',
         'Tệ hơn: ai cũng tự đăng ký làm Admin được, vì role lấy từ dữ liệu client gửi lên. Và bộ giới hạn request thấy mọi khách đều cùng một IP, là IP của Nginx.',
-        'Để ý: không lỗi nào là lỗi của Docker hay VPS cả. Đây là cấu hình ứng dụng, phải được tách khỏi code và sửa trước khi lên mạng. Bài này mình làm đúng việc đó.',
+        'Để ý: không lỗi nào là lỗi của Docker hay VPS cả. Đây là cấu hình ứng dụng, phải được tách khỏi code và sửa trước khi lên mạng. Dự án mẫu đã sửa sẵn tất cả. Bài này dạy bạn đọc những chỗ đã sửa và tự kiểm chứng, để làm được điều tương tự với dự án của mình.',
       ],
     },
     // ================================================================ 2
@@ -31,17 +31,17 @@ ${box(70, 580, 1140, 60, '🎯 Không lỗi nào là lỗi Docker hay VPS: đây
       title: 'Hợp đồng chạy',
       html: `
 ${head('Phần 1 · Đọc source', 'Lập “hợp đồng chạy” của ứng dụng')}
-${code(50, 150, 470, [{ t: 'Ondo-Shop/', in: 0 }, { t: '├── frontend/ ' + c('React + Vite'), in: 0 }, { t: '│   └── src/api/axiosClient.ts', in: 0 }, { t: '└── System/src/', in: 0 }, { t: '    ├── MySystem.API/', in: 0, hl: '1' }, { t: '    ├── MySystem.Service/', in: 0 }, { t: '    └── MySystem.Repository/', in: 0 }], { title: 'cấu trúc', size: 17 })}
-${box(50, 435, 470, 95, '🧩 Ba project .NET chạy trong <b>một tiến trình</b> <code>MySystem.API.dll</code> → <b>một</b> container API', { in: 1, tone: 'violet', style: 'font-size:18px' })}
-${table(550, 150, 680, [['Câu hỏi', 'Ondo-Shop', 'Ảnh hưởng deploy'], ['Cổng?', '8080', 'Nginx → <code>127.0.0.1:8080</code>'], ['Tên chuỗi kết nối?', '<code>PostgresSql</code>', '<code>ConnectionStrings__PostgresSql</code>'], ['Extension DB?', '<code>vector</code>', 'image <code>pgvector</code>'], ['Dịch vụ ngoài?', 'SMTP, Ollama/Groq', 'credential, cổng 587'], ['Kết nối dài?', 'SignalR, SSE', 'WebSocket, tắt buffering'], ['Cache?', 'RAM của API', '<b>chưa</b> cần Redis']], { in: 2, size: 15, rowIn: [2, 2, 3, 3, 4, 4] })}
+${code(50, 150, 470, [{ t: 'ondo-shop-mau/', in: 0 }, { t: '├── frontend/src/api.ts ' + c('Vite + TS'), in: 0 }, { t: '└── System/src/MySystem.API/', in: 0, hl: '1' }, { t: '    ├── Program.cs', in: 0 }, { t: '    ├── Infrastructure/StartupCommands.cs', in: 0 }, { t: '    ├── Features/ ' + c('Products, Auth, Ai'), in: 0 }, { t: '    └── Data/ ' + c('DbContext, Migrations'), in: 0 }], { title: 'cấu trúc dự án mẫu', size: 16 })}
+${box(50, 435, 470, 95, '🧩 <b>Một</b> project .NET → <b>một</b> tiến trình <code>MySystem.API.dll</code> → <b>một</b> container API', { in: 1, tone: 'violet', style: 'font-size:18px' })}
+${table(550, 150, 680, [['Câu hỏi', 'Ondo-Shop', 'Ảnh hưởng deploy'], ['Cổng?', '8080', 'Nginx → <code>127.0.0.1:8080</code>'], ['Tên chuỗi kết nối?', '<code>PostgresSql</code>', '<code>ConnectionStrings__PostgresSql</code>'], ['Extension DB?', 'không (<code>real[]</code>)', 'image <code>postgres:17</code>'], ['Dịch vụ ngoài?', 'Ollama, Groq (tùy chọn)', 'mạng nội bộ, Internet'], ['Kết nối dài?', 'SSE của AI', 'tắt buffering'], ['Trạng thái ngoài DB?', 'khóa cookie', 'volume <code>dpkeys</code>']], { in: 2, size: 15, rowIn: [2, 2, 3, 3, 4, 4] })}
 ${box(50, 545, 1180, 90, '🔍 Dự án bất kỳ: tìm <code>GetConnectionString</code>, <code>GetSection</code>, <code>IOptions</code>, <code>UseNpgsql</code> · có package Redis ≠ app cần Redis', { in: 5, tone: 'blue', style: 'font-size:19px' })}`,
       say: [
-        'Việc đầu tiên là đọc source để lập một bản hợp đồng chạy: ứng dụng cần những gì để sống. Ondo-Shop có frontend React, và phía backend có ba project: API, Service, Repository.',
-        'Ba project đó chạy chung trong một tiến trình, file MySystem API dll. Nên chỉ cần một container API, không phải ba.',
+        'Việc đầu tiên là đọc source để lập một bản hợp đồng chạy: ứng dụng cần những gì để sống. Dự án mẫu có frontend Vite viết bằng TypeScript, và phía backend chỉ một project MySystem API.',
+        'Project đó chạy thành một tiến trình, file MySystem API dll, nên cần đúng một container API. Ondo-Shop thật chia ba project API, Service, Repository, nhưng cả ba vẫn chạy chung một tiến trình, nên cũng chỉ một container.',
         'Bản hợp đồng trả lời mấy câu. App nghe cổng nào? 8080, nên Nginx chuyển vào cổng đó. Chuỗi kết nối tên gì? Đúng chữ PostgresSql, nên biến môi trường phải là ConnectionStrings hai gạch dưới PostgresSql, sai một chữ là app không tìm thấy.',
-        'Database có extension không? Lịch sử migration từng dùng vector, nên phải dùng image pgvector. Dịch vụ ngoài thì có SMTP gửi OTP, và Ollama hoặc Groq cho phần AI.',
-        'Kết nối dài có SignalR cho chat và SSE cho AI trả lời từng chữ, Nginx phải cấu hình riêng cho chúng. Cache thì đang nằm trong RAM của API. Có một lớp tên Redis Cache Service, nhưng app chưa cần Redis lúc khởi động.',
-        'Với dự án bất kỳ, cách lập bảng là tìm trong source mấy chữ như GetConnectionString, GetSection, IOptions. Và nhớ: thấy package Redis chưa có nghĩa là app cần Redis. Phải đọc luồng khởi tạo.',
+        'Database có cần extension không? Không. Vector của phần AI lưu trong cột real mảng bình thường, nên dùng image postgres mười bảy chuẩn. Dịch vụ ngoài thì có Ollama và Groq cho phần AI, cả hai đều tùy chọn.',
+        'Kết nối dài có một chỗ: AI trả lời từng chữ qua SSE, nên Nginx phải tắt buffering cho đường đó. Còn trạng thái nằm ngoài database là khóa mã hóa cookie, nên cần volume dpkeys.',
+        'Với dự án bất kỳ, cách lập bảng là tìm trong source mấy chữ như GetConnectionString, GetSection, IOptions. Và nhớ: thấy một lớp tên Redis chưa có nghĩa là app cần Redis. Ondo-Shop thật có lớp Redis Cache Service, nhưng Program cs lại đăng ký cache trong RAM. Phải đọc luồng khởi tạo.',
       ],
     },
     // ================================================================ 3
@@ -49,12 +49,12 @@ ${box(50, 545, 1180, 90, '🔍 Dự án bất kỳ: tìm <code>GetConnectionStri
       title: 'Frontend: bỏ localhost',
       html: `
 ${head('Phần 2 · Frontend', 'Cùng origin, không localhost')}
-${code(70, 150, 1140, [{ t: 'export const API_BASE_URL = (', in: 0 }, { t: '  import.meta.env.VITE_API_ORIGIN', in: 0, hl: '0' }, { t: "  ?? (import.meta.env.PROD ? <span class=\"s\">''</span> : <span class=\"s\">'http://localhost:5000'</span>)", in: 0, hl: '1' }, { t: ").replace(/\\/+$/, '');", in: 0 }], { title: 'frontend/src/api/axiosClient.ts', size: 19 })}
+${code(70, 150, 1140, [{ t: c('// nhúng vào JavaScript LÚC BUILD · production: để rỗng'), in: 0 }, { t: 'export const API_BASE = (', in: 0 }, { t: '  import.meta.env.VITE_API_ORIGIN <b>?? <span class="s">\'\'</span></b>', in: 0, hl: '0' }, { t: ").replace(/\\/+$/, '');", in: 0 }], { title: 'frontend/src/api.ts', size: 19 })}
 ${box(70, 362, 560, 140, '<b>✅ Production: chuỗi rỗng</b><small>request đi <code>/api/v1/product</code> → trình duyệt ghép thành <code>https://shop.example.com/api/v1/product</code></small>', { in: 1, tone: 'green' })}
 ${box(650, 362, 560, 140, '<b>❌ Đừng đặt biến thành /api</b><small>service đã có <code>/api/v1/…</code> → thành <code>/api/api/v1/…</code></small>', { in: 2, tone: 'red' })}
 ${box(70, 520, 1140, 115, '<b>🧁 VITE_* được “nướng” vào JavaScript lúc build</b><small style="font-size:19px">đổi biến môi trường trên VPS <b>không</b> sửa được bundle đã build → phải build lại · và nó <b>công khai</b>, ai cũng đọc được</small>', { in: 3, tone: 'amber' })}`,
       say: [
-        'Phần hai, frontend. Trong file axios client, URL của API giờ đọc từ biến VITE API ORIGIN. Nếu không có biến đó: bản production dùng chuỗi rỗng, còn khi chạy dev trên laptop mới dùng localhost 5000.',
+        'Phần hai, frontend. Trong file api chấm ts của dự án mẫu, địa chỉ API đọc từ biến VITE API ORIGIN, không có thì là chuỗi rỗng. Khi chạy npm run dev trên máy, Vite tự chuyển gạch chéo api sang cổng tám không tám không, nên code vẫn gọi gạch chéo api như production.',
         'Chuỗi rỗng nghĩa là request đi tới đường dẫn tương đối gạch chéo api gạch chéo v1 gạch chéo product. Trình duyệt tự ghép với tên miền đang mở, thành https shop chấm example chấm com. Cùng origin, không cần CORS, như bài 5.',
         'Một lỗi hay gặp: đặt biến thành gạch chéo api. Nhưng service trong code đã có sẵn gạch chéo api gạch chéo v1 rồi, nên thành api api, ra 404.',
         'Và điều quan trọng nhất: biến VITE được nướng thẳng vào JavaScript lúc build, như nướng bánh. Bánh ra lò rồi thì đổi công thức cũng không đổi được cái bánh. Đổi biến trên VPS là vô ích, phải build lại. Và vì nó nằm trong JavaScript gửi cho khách, ai cũng đọc được, nên đừng bao giờ để bí mật trong biến VITE.',
@@ -72,7 +72,7 @@ ${box(650, 545, 560, 95, '<b>🔑 Khóa cookie phải ổn định</b><small>vol
         'Phần ba, backend. Nhắc lại từ bài 2: ASP.NET Core đọc biến môi trường và đổi hai dấu gạch dưới thành dấu hai chấm, tức là một tầng trong file appsettings.',
         'Đây là bảng biến của dự án mẫu. Chuỗi kết nối, mật khẩu admin đầu tiên, key Groq là bí mật. Còn AllowedHosts, IP proxy được tin, số phiên bản là cấu hình bình thường.',
         'AllowedHosts là danh sách tên miền app chấp nhận trong header Host. Đặt đúng tên miền, nhưng giữ thêm localhost và 127 chấm không chấm không chấm một, để lệnh curl kiểm tra ngay trên VPS không bị trả 400. Còn KnownProxy phải được truyền vào container qua compose. Chỉ ghi trong file env là chưa đủ, và thiếu thì không có lỗi nào hiện ra, API chỉ lặng lẽ thấy mọi khách cùng một IP.',
-        'Một lưu ý: dự án mẫu giữ phiên đăng nhập bằng cookie, mã hóa bằng khóa Data Protection nằm trong volume dpkeys. Khóa đó phải giữ ổn định qua các lần deploy. Mất volume là toàn bộ khách bị đăng xuất. Ondo-Shop thật dùng JWT thì cũng vậy: khóa ký JWT là bí mật, đặt cố định trong file env, đừng sinh mới mỗi lần deploy.',
+        'Một lưu ý: dự án mẫu giữ phiên đăng nhập bằng cookie, mã hóa bằng khóa Data Protection nằm trong volume dpkeys. Khóa đó phải giữ ổn định qua các lần deploy. Mất volume là toàn bộ khách bị đăng xuất.',
       ],
     },
     // ================================================================ 5
@@ -80,13 +80,13 @@ ${box(650, 545, 560, 95, '<b>🔑 Khóa cookie phải ổn định</b><small>vol
       title: 'Danh sách sửa trước khi công khai',
       html: `
 ${head('Phần 4 · Sửa trước khi mở cửa', '8 chỗ “được trên laptop, không được trên Internet”')}
-${table(50, 145, 1180, [['Hiện trạng', 'Vì sao nguy hiểm', 'Sửa'], ['FE hard-code <code>localhost:5000</code>', 'khách gọi máy của chính họ', 'cấu hình lúc build, cùng origin'], ['<code>EnsureCreated</code> + seed khi khởi động', 'không có lịch sử migration', 'tách migration (Bài 8)'], ['CORS mọi origin + credentials', 'web lạ gọi API bằng cookie của khách', 'khai báo đúng origin'], ['Cookie <code>Secure=false</code>', 'cookie đi qua HTTP', '<code>Secure</code>, <code>HttpOnly</code>, <code>SameSite</code>'], ['Đăng ký nhận role từ client', 'ai cũng xin được Admin', 'đăng ký chỉ tạo Customer'], ['RAG / Hub chưa có auth', 'ẩn nút ≠ bảo vệ server', '<code>[Authorize]</code> ở server'], ['Swagger <code>Development || true</code>', 'lộ toàn bộ API', 'chỉ bật ở Development'], ['Chưa có forwarded headers, health', 'rate limit thấy IP proxy', 'Phần 5 và 6']], { in: 0, size: 16, rowIn: [1, 1, 2, 2, 3, 3, 4, 4] })}
+${table(50, 145, 1180, [['Lỗi từng có', 'Vì sao nguy hiểm', 'Sửa'], ['FE hard-code <code>localhost:5000</code>', 'khách gọi máy của chính họ', 'cấu hình lúc build, cùng origin'], ['<code>EnsureCreated</code> + seed khi khởi động', 'không có lịch sử migration', 'tách migration (Bài 8)'], ['CORS mọi origin + credentials', 'web lạ gọi API bằng cookie của khách', 'khai báo đúng origin'], ['Cookie <code>Secure=false</code>', 'cookie đi qua HTTP', '<code>Secure</code>, <code>HttpOnly</code>, <code>SameSite</code>'], ['Đăng ký nhận role từ client', 'ai cũng xin được Admin', 'admin tạo bằng lệnh riêng'], ['Endpoint AI, chat không kiểm quyền', 'ẩn nút ≠ bảo vệ server', 'kiểm quyền ở server'], ['Swagger luôn bật', 'lộ toàn bộ API', 'chỉ bật ở Development'], ['Chưa có forwarded headers, health', 'rate limit thấy IP proxy', 'Phần 5 và 6']], { in: 0, size: 16, rowIn: [1, 1, 2, 2, 3, 3, 4, 4] })}
 ${text(50, 610, 'Đây là mức <b>tối thiểu</b> trước khi có người dùng thật, chưa phải audit bảo mật đầy đủ', { in: 5, size: 18, tone: 'muted', w: 1180, align: 'center' })}`,
       say: [
-        'Phần bốn là danh sách những chỗ phải sửa trước khi mở cửa. Hai dòng đầu: frontend hard code localhost, sửa như phần hai. Và EnsureCreated cùng seed chạy mỗi lần khởi động, không có lịch sử migration, còn tạo luôn tài khoản demo. Bài 8 mình tách riêng việc này.',
-        'Kế tiếp: CORS cho phép mọi origin kèm cookie, nghĩa là một trang web lạ có thể gọi API bằng chính cookie đăng nhập của khách. Phải khai báo đúng origin. Cookie đang để Secure bằng false, nên có thể đi qua HTTP. Bật Secure, HttpOnly, và SameSite phù hợp.',
-        'Đăng ký tài khoản đang nhận role từ client, ai cũng tự xin làm Admin được. Đăng ký công khai chỉ được tạo Customer. Còn endpoint RAG và Hub chat chưa có xác thực. Frontend ẩn nút đi không phải là bảo vệ. Phải gắn Authorize ở server, và lấy danh tính từ token.',
-        'Swagger đang bật với điều kiện Development hoặc true, tức là luôn luôn bật. Chỉ bật ở Development thôi. Và cuối cùng là forwarded headers với health check, hai phần tiếp theo.',
+        'Phần bốn là những lỗi Ondo-Shop thật từng có, dự án mẫu đã sửa hết, bạn đối chiếu trong code. Hai dòng đầu: frontend hard code localhost, sửa như phần hai. Và EnsureCreated cùng seed chạy mỗi lần khởi động, không có lịch sử migration, còn tạo luôn tài khoản demo. Bài 8 mình tách riêng việc này.',
+        'Kế tiếp: CORS cho phép mọi origin kèm cookie, nghĩa là một trang web lạ có thể gọi API bằng chính cookie đăng nhập của khách. Dự án mẫu chọn cùng origin nên không mở CORS gì cả. Cookie đang để Secure bằng false, nên có thể đi qua HTTP. Bật Secure, HttpOnly, và SameSite phù hợp.',
+        'Đăng ký tài khoản nhận role từ client, ai cũng tự xin làm Admin được. Dự án mẫu không có đăng ký công khai, admin đầu tiên tạo bằng một lệnh riêng. Endpoint AI và chat từng không kiểm quyền. Frontend ẩn nút đi không phải là bảo vệ. Phải kiểm quyền ở server: trong dự án mẫu, reindex và sửa sản phẩm đòi quyền Admin.',
+        'Swagger từng luôn bật, lộ toàn bộ API. Nếu dùng thì chỉ bật ở Development, dự án mẫu thì không cài. Và cuối cùng là forwarded headers với health check, hai phần tiếp theo.',
         'Nói cho rõ: đây chưa phải cuộc kiểm tra bảo mật đầy đủ. Đây là mức tối thiểu trước khi có người dùng thật.',
       ],
     },
@@ -150,7 +150,7 @@ ${box(50, 540, 1180, 95, '📛 Thư không vào spam: <b>SPF</b> (máy nào đư
       title: 'Thử đoán: sửa ở đâu',
       html: `
 ${head('Đến lượt bạn', 'Triệu chứng này sửa ở đâu?')}
-${table(70, 160, 1140, [['Triệu chứng trên production', 'Sửa ở đâu'], ['Console: request tới <code>http://localhost:5000/api/v1/product</code>', '<span data-in="1">🧁 biến build của frontend · build lại</span>'], ['Log API: mọi request đều từ <code>172.30.70.1</code>', '<span data-in="1">🛎️ <code>KnownProxies</code> + <code>UseForwardedHeaders</code></span>'], ['Request tới <code>/api/api/v1/product</code> → 404', '<span data-in="1">🧁 <code>VITE_API_ORIGIN</code> đặt nhầm thành <code>/api</code></span>'], ['Mỗi lần deploy, mọi người bị đăng xuất', '<span data-in="1">🔑 khóa ký bị tạo mới: thiếu volume <code>dpkeys</code> (JWT: key sinh mới) → giữ cố định</span>'], ['<code>/health/live</code> 200 nhưng <code>/health/ready</code> 503', '<span data-in="1">🗄️ DB: kết nối, bảng, hay quyền của tài khoản API</span>']], { in: 0, size: 19 })}`,
+${table(70, 160, 1140, [['Triệu chứng trên production', 'Sửa ở đâu'], ['Console: request tới <code>http://localhost:5000/api/v1/product</code>', '<span data-in="1">🧁 biến build của frontend · build lại</span>'], ['Log API: mọi request đều từ <code>172.30.70.1</code>', '<span data-in="1">🛎️ <code>KnownProxies</code> + <code>UseForwardedHeaders</code></span>'], ['Request tới <code>/api/api/v1/product</code> → 404', '<span data-in="1">🧁 <code>VITE_API_ORIGIN</code> đặt nhầm thành <code>/api</code></span>'], ['Mỗi lần deploy, mọi người bị đăng xuất', '<span data-in="1">🔑 khóa cookie bị tạo mới: thiếu volume <code>dpkeys</code> → giữ cố định</span>'], ['<code>/health/live</code> 200 nhưng <code>/health/ready</code> 503', '<span data-in="1">🗄️ DB: kết nối, bảng, hay quyền của tài khoản API</span>']], { in: 0, size: 19 })}`,
       say: [
         { t: 'Đến lượt bạn. Năm triệu chứng trên production. Với mỗi cái, đoán xem phải sửa ở đâu.', pause: 'Đoán chỗ sửa cho 5 triệu chứng rồi xem tiếp.' },
         'Đáp án. Gọi localhost: sửa biến build của frontend, và nhớ build lại. Mọi request đều từ IP gateway: khai báo KnownProxies và gọi UseForwardedHeaders. Ra api api: biến VITE bị đặt nhầm thành gạch chéo api. Mỗi lần deploy là bị đăng xuất: khóa ký đang bị tạo mới. Với dự án mẫu là thiếu volume dpkeys, với dự án dùng JWT là key sinh mới mỗi lần. Giữ cố định nó. Còn live 200 mà ready 503: nhìn vào database, kết nối, bảng, hoặc quyền của tài khoản API.',
@@ -165,7 +165,7 @@ ${bullets(70, 160, 1140, [
   [1, '📋 Lập hợp đồng chạy: cổng, tên cấu hình, dịch vụ ngoài, kết nối dài'],
   [2, '🧁 FE production gọi <code>/api/…</code> cùng origin · <code>VITE_*</code> cố định lúc build và công khai'],
   [3, '🔤 Tên biến phải khớp đúng khóa code đọc (<code>PostgresSql</code>)'],
-  [4, '🛠️ Sửa CORS, cookie, role đăng ký, Swagger, auth của Hub trước khi công khai'],
+  [4, '🛠️ Sửa CORS, cookie, role đăng ký, Swagger, quyền ở server trước khi công khai'],
   [5, '🛎️ <code>UseForwardedHeaders</code> + <code>KnownProxies</code> đúng IP gateway'],
   [6, '❤️ live ≠ ready · request nghiệp vụ là bằng chứng cuối · email: kiểm 587, SPF/DKIM/DMARC'],
 ], { size: 21 })}
@@ -175,7 +175,7 @@ ${box(70, 550, 1140, 90, '📝 Quiz → lập bảng hợp đồng chạy cho On
         'Một: lập hợp đồng chạy từ source: cổng, tên cấu hình, dịch vụ ngoài, kết nối dài.',
         'Hai: frontend production gọi gạch chéo api cùng origin. Biến VITE cố định lúc build và ai cũng đọc được.',
         'Ba: tên biến môi trường phải khớp đúng khóa mà code đọc.',
-        'Bốn: sửa CORS, cookie, role đăng ký, Swagger và xác thực cho Hub trước khi mở cửa.',
+        'Bốn: sửa CORS, cookie, role đăng ký, Swagger, và kiểm quyền ở server trước khi mở cửa.',
         'Năm: UseForwardedHeaders cùng KnownProxies đúng IP gateway, không tin mọi nguồn.',
         'Sáu: live khác ready, request nghiệp vụ là bằng chứng cuối, và với email thì kiểm tra cổng 587 cùng ba bản ghi DNS. Bài sau mình nói về database, migration và seed.',
       ],

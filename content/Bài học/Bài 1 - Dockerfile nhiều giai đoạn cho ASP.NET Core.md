@@ -23,7 +23,7 @@ nguon_kiem_tra: 2026-12-09
 
 ## Vấn đề mở đầu
 
-Bạn sửa một dòng trong `ProductService.cs`, build lại image: Docker tải lại **toàn bộ** NuGet mất 3 phút. Đồng nghiệp chép Dockerfile vào thư mục `deploy/`, chạy `docker build .` ở đó: lỗi "không tìm thấy `System/src/...`". Image cuối nặng 900 MB vì chứa cả SDK.
+Bạn sửa một dòng trong `Features/Products.cs`, build lại image: Docker tải lại **toàn bộ** NuGet mất 3 phút. Đồng nghiệp chép Dockerfile vào thư mục `deploy/`, chạy `docker build .` ở đó: lỗi "không tìm thấy `System/src/...`". Image cuối nặng 900 MB vì chứa cả SDK.
 
 Ba lỗi này đến từ ba chỗ: thứ tự lệnh, build context, và việc không tách giai đoạn.
 

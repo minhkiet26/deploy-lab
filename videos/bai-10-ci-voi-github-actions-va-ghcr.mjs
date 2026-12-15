@@ -32,16 +32,16 @@ ${bullets(95, 430, 1090, [[2, 'Backend build + test với <b>PostgreSQL thật</
       title: 'Bốn khái niệm của GitHub Actions',
       html: `
 ${head('Phần 1 · GitHub Actions', 'Event → Job → Step, chạy trên Runner')}
-${box(50, 160, 280, 250, '<span class="big">🔔</span><b>Event</b> <code>on</code><small>sự kiện kích hoạt</small><small style="margin-top:6px"><code>pull_request</code>, <code>push</code> vào main</small>', { in: 1, tone: 'amber' })}
+${box(50, 160, 280, 250, '<span class="big">🔔</span><b>Event</b> <code>on</code><small>sự kiện kích hoạt</small><small style="margin-top:6px"><code>pull_request</code>, <code>push</code> main, lịch tháng, chạy tay</small>', { in: 1, tone: 'amber' })}
 ${arrow(335, 285, 355, 285, { in: 2 })}
 ${box(360, 160, 280, 250, '<span class="big">👷</span><b>Job</b><small>nhóm bước trên <b>một</b> runner · mặc định chạy <b>song song</b></small><small style="margin-top:6px">backend, frontend, secrets, publish</small>', { in: 2, tone: 'blue' })}
 ${arrow(645, 285, 665, 285, { in: 3 })}
 ${box(670, 160, 280, 250, '<span class="big">👣</span><b>Step</b><small>một lệnh <code>run</code> hoặc một action <code>uses</code></small><small style="margin-top:6px"><code>dotnet test</code>, <code>actions/checkout</code></small>', { in: 3, tone: 'green' })}
-${box(980, 160, 250, 250, '<span class="big">🖥️</span><b>Runner</b><small>máy ảo chạy job · <b>mới tinh</b> mỗi lần</small><small style="margin-top:6px"><code>ubuntu-latest</code></small>', { in: 4, tone: 'violet' })}
+${box(980, 160, 250, 250, '<span class="big">🖥️</span><b>Runner</b><small>máy ảo chạy job · <b>mới tinh</b> mỗi lần</small><small style="margin-top:6px"><code>ubuntu-24.04</code></small>', { in: 4, tone: 'violet' })}
 ${box(50, 440, 1180, 190, '<b>🧼 Runner mới mỗi lần = không nhớ gì từ lần trước</b><small style="font-size:20px">trừ thứ bạn <b>cache</b> hoặc upload thành <b>artifact</b> · job phụ thuộc nhau bằng <code>needs:</code></small>', { in: 5, tone: 'muted' })}`,
       say: [
-        'Phần một: bốn khái niệm của GitHub Actions. Event là sự kiện kích hoạt, khai báo bằng chữ on. Ondo-Shop chạy khi có pull request vào main, và khi push lên main.',
-        'Job là một nhóm bước chạy trên cùng một máy. Các job mặc định chạy song song. Ondo-Shop có bốn job: backend, frontend, secrets, và publish.',
+        'Phần một: bốn khái niệm của GitHub Actions. Event là sự kiện kích hoạt, khai báo bằng chữ on. Ondo-Shop chạy khi có pull request, khi push lên main, mỗi tháng một lần theo lịch để build lại với base image đã vá, và khi bạn bấm chạy tay.',
+        'Job là một nhóm bước chạy trên cùng một máy. Các job mặc định chạy song song. Bài này có bốn job: backend, frontend, secrets, và publish. Bài 12 thêm job thứ năm để deploy.',
         'Step là từng bước trong job: hoặc một lệnh run, như dotnet test, hoặc dùng một action có sẵn, như actions checkout để lấy code về.',
         'Runner là máy ảo chạy job. Với runner của GitHub, mỗi lần chạy là một máy mới tinh.',
         'Hệ quả quan trọng: runner không nhớ gì từ lần trước, giống phòng khách sạn được dọn sạch sau mỗi khách. Muốn giữ gì thì phải cache, hoặc upload thành artifact. Và job này muốn chờ job kia thì khai báo needs.',
@@ -57,8 +57,8 @@ ${code(50, 150, 600, [
   { t: `${k('RUN')} npm ci`, in: 1 },
   { t: `${k('RUN')} npm run build ${c('# VITE_API_ORIGIN rỗng')}`, in: 1 },
   { t: '', in: 1 },
-  { t: `${k('FROM')} nginx:1.27-alpine ${k('AS')} final`, in: 2, hl: '2' },
-  { t: `${k('COPY')} deploy/web.conf …/default.conf`, in: 2 },
+  { t: `${k('FROM')} nginx:1.30-alpine ${k('AS')} final`, in: 2, hl: '2' },
+  { t: `${k('COPY')} web.conf …/default.conf`, in: 2 },
   { t: `${k('COPY')} --from=build /src/dist …/html`, in: 2, hl: '2' },
 ], { title: 'frontend/Dockerfile', size: 17 })}
 ${code(680, 150, 550, [
@@ -70,16 +70,16 @@ ${code(680, 150, 550, [
   { t: '  try_files $uri $uri/ <b>/index.html</b>;', in: 4, hl: '4' },
   { t: '  add_header Cache-Control "no-cache";', in: 4 },
   { t: '}', in: 4 },
-], { title: 'frontend/deploy/web.conf', size: 16 })}
+], { title: 'frontend/web.conf', size: 16 })}
 ${box(50, 480, 580, 150, '<b>🏭 Multi-stage như Bài 1</b><small>Node chỉ ở giai đoạn build · image cuối chỉ có Nginx + file tĩnh</small>', { in: 2, tone: 'blue' })}
-${box(650, 480, 580, 150, '<b>🔀 web không gọi API</b><small>Nginx trên host chia đường: <code>/api</code>, <code>/hubs</code> → API · còn lại → web (Bài 11)</small>', { in: 5, tone: 'violet' })}`,
+${box(650, 480, 580, 150, '<b>🔀 web không gọi API</b><small>Nginx trên host chia đường: <code>/api</code>, <code>/health</code> → API · còn lại → web (Bài 11)</small>', { in: 5, tone: 'violet' })}`,
       say: [
         'Phần hai. Để VPS khỏi phải nhận thư mục dist chép tay, frontend cũng được đóng gói thành một image, tên là web.',
-        'Đây là multi stage build y như bài 1. Giai đoạn đầu dùng image Node: cài package, build React. Biến VITE API ORIGIN để rỗng, nên frontend gọi gạch chéo api cùng origin.',
+        'Đây là multi stage build y như bài 1. Giai đoạn đầu dùng image Node: cài package, build frontend TypeScript bằng Vite. Biến VITE API ORIGIN để rỗng, nên frontend gọi gạch chéo api cùng origin.',
         'Giai đoạn cuối chỉ là một Nginx nhỏ, chép file cấu hình và thư mục dist vào. Node không có mặt trong image cuối, image nhỏ và ít thứ phải vá.',
         'File cấu hình của Nginx này có hai khối. Thư mục assets chứa file JavaScript có mã băm trong tên, nên cho trình duyệt cache một năm.',
-        'Mọi đường dẫn khác, không tìm thấy file thì trả về index html. Đây là cách cho React Router hoạt động: khách vào thẳng gạch chéo products vẫn nhận được app. Và index html thì không cache, để mỗi lần deploy khách nhận bản mới.',
-        'Lưu ý: image web không tự gọi API. Nginx trên host mới là người chia đường: gạch chéo api và hubs vào API, còn lại vào web. Bài 11 mình cấu hình nó.',
+        'Mọi đường dẫn khác, không tìm thấy file thì trả về index html. Nhờ vậy khách bấm F5 ở một đường dẫn con vẫn nhận được app, chứ không phải trang 404. Và index html thì không cache, để mỗi lần deploy khách nhận bản mới.',
+        'Lưu ý: image web không tự gọi API. Nginx trên host mới là người chia đường: gạch chéo api và gạch chéo health vào API, còn lại vào web. Bài 11 mình cấu hình nó.',
       ],
     },
     // ================================================================ 4
@@ -88,7 +88,7 @@ ${box(650, 480, 580, 150, '<b>🔀 web không gọi API</b><small>Nginx trên ho
       html: `
 ${head('Phần 3 · Registry', 'Tag là nhãn dán, digest là vân tay')}
 ${box(70, 155, 1140, 80, '📦 <b>Registry</b> = kho chứa image, như NuGet/npm cho image · GHCR: <code>ghcr.io/OWNER/TEN-IMAGE</code>', { in: 0, tone: 'blue', style: 'font-size:20px' })}
-${box(70, 265, 560, 230, '<span class="big">🏷️</span><b>Tag</b><small><code>…/ondo-shop-api:a1b2c3d…</code></small><small style="margin-top:6px">dễ đọc · <b>có thể bị đẩy đè</b> · như nhãn dán, bóc ra dán sang hộp khác được</small>', { in: 1, tone: 'amber' })}
+${box(70, 265, 560, 230, '<span class="big">🏷️</span><b>Tag</b><small><code>…/ondo-shop/api:sha-a1b2c3d…</code></small><small style="margin-top:6px">dễ đọc · <b>có thể bị đẩy đè</b> · như nhãn dán, bóc ra dán sang hộp khác được</small>', { in: 1, tone: 'amber' })}
 ${box(650, 265, 560, 230, '<span class="big">🔏</span><b>Digest</b><small><code>…/ondo-shop/api@sha256:9f…</code></small><small style="margin-top:6px">mã băm nội dung · <b>không đổi</b> · như vân tay</small>', { in: 2, tone: 'green' })}
 ${box(70, 525, 560, 110, '⚠️ <code>latest</code> <b>không</b> có nghĩa “mới nhất”, chỉ là tag mặc định', { in: 3, tone: 'red', style: 'font-size:19px' })}
 ${box(650, 525, 560, 110, '🎯 VPS chạy theo <b>digest</b>: thứ CI đã test chính xác là thứ VPS chạy', { in: 4, tone: 'teal', style: 'font-size:19px' })}`,
@@ -107,7 +107,7 @@ ${box(650, 525, 560, 110, '🎯 VPS chạy theo <b>digest</b>: thứ CI đã tes
 ${head('Phần 4 · ci.yml', 'Đầu file và job backend')}
 ${code(50, 145, 560, [
   { t: 'on:', in: 0 },
-  { t: '  pull_request: { branches: [main] }', in: 0 },
+  { t: '  pull_request:', in: 0 },
   { t: '  push: { branches: [main] }', in: 0 },
   { t: 'permissions:', in: 1, hl: '1' },
   { t: '  contents: read ' + c('# tối thiểu'), in: 1, hl: '1' },
@@ -119,21 +119,21 @@ ${code(640, 145, 590, [
   { t: '  services:', in: 3, hl: '3' },
   { t: '    postgres: { image: postgres:17 }', in: 3, hl: '3' },
   { t: '  steps:', in: 4 },
+  { t: '    - dotnet tool restore ' + c('# dotnet-ef'), in: 5, hl: '5' },
   { t: '    - dotnet restore … --locked-mode', in: 4, hl: '4' },
   { t: '    - dotnet build -c Release', in: 4 },
-  { t: '    - dotnet test ' + c('# DB thật'), in: 4 },
   { t: '    - dotnet ef migrations has-pending-model-changes', in: 5, hl: '5' },
-  { t: '    - dotnet list package --vulnerable', in: 5 },
+  { t: '    - dotnet test ' + c('# DB thật'), in: 4 },
 ], { title: 'job backend', size: 16 })}
 ${box(50, 420, 560, 210, '<b>🔐 GITHUB_TOKEN chỉ đọc repo</b><small>job nào cần hơn thì xin riêng</small><small style="margin-top:6px">PR push liên tục → hủy lần chạy cũ, đỡ tốn phút</small>', { in: 2, tone: 'blue' })}
 ${box(640, 450, 590, 180, '<b>🧪 Test với PostgreSQL thật</b><small>cùng image production, xóa khi job xong · <code>--locked-mode</code>: cài <b>đúng</b> phiên bản trong lockfile · bắt drift như Bài 8</small>', { in: 4, tone: 'green' })}`,
       say: [
-        'Phần bốn, file workflow thật. Đầu file: chạy khi có pull request vào main, hoặc push lên main.',
+        'Phần bốn, file workflow thật. Đầu file: chạy khi có pull request, hoặc push lên main. Phần lịch hằng tháng và chạy tay mình lược đi cho gọn.',
         'Rồi permissions contents read. Đây là quyền mặc định cho mọi job: token tự động của GitHub chỉ được đọc repo. Job nào cần nhiều hơn thì xin riêng. Nguyên tắc quyền tối thiểu.',
         'Concurrency với cancel in progress có điều kiện: bạn push liên tục lên một PR thì lần chạy cũ bị hủy, chỉ chạy lần mới nhất, đỡ tốn thời gian. Nhưng trên main thì không hủy, vì lượt cũ có thể đang deploy dở, đang chạy migration.',
         'Job backend có khối services: GitHub dựng sẵn một container PostgreSQL, dùng đúng image postgres mười bảy như production, để integration test chạy với database thật. Job xong là xóa.',
         'Các bước: restore với locked mode, tức là cài đúng phiên bản ghi trong lockfile, lệch là báo lỗi chứ không tự sửa. Rồi build bản Release, chạy test.',
-        'Hai bước cuối: dotnet tool restore để cài công cụ dotnet ef đúng phiên bản đã ghim, vì máy CI mới tinh chưa có, rồi kiểm tra drift schema như bài 8, và liệt kê package có lỗ hổng đã biết.',
+        'Thêm hai bước: đầu job, dotnet tool restore cài công cụ dotnet ef đúng phiên bản đã ghim, vì máy CI mới tinh chưa có. Và trước khi test, kiểm tra drift schema như bài 8. Còn thư viện có lỗ hổng đã biết thì Dependabot báo riêng, workflow này không quét.',
       ],
     },
     // ================================================================ 6
@@ -147,21 +147,20 @@ ${code(50, 150, 600, [
   { t: '  steps:', in: 0 },
   { t: '    - npm ci', in: 0 },
   { t: '    - npm run lint', in: 0 },
-  { t: '    - npm run build', in: 0 },
-  { t: '    - <b>"! grep -rq \'localhost:5000\' dist/assets"</b>', in: 1, hl: '1' },
+  { t: '    - npm run build ' + c('# kiểm cả TypeScript'), in: 1, hl: '1' },
 ], { title: 'job frontend', size: 16 })}
 ${code(680, 150, 550, [
   { t: 'secrets:', in: 2 },
   { t: '  steps:', in: 2 },
-  { t: '    - uses: actions/checkout@v4', in: 2 },
+  { t: '    - uses: actions/checkout@v7', in: 2 },
   { t: '      with: { fetch-depth: 0 }', in: 2, hl: '2' },
-  { t: '    - uses: gitleaks/gitleaks-action@v2', in: 2, hl: '2' },
+  { t: '    - uses: gitleaks/gitleaks-action@v3', in: 2, hl: '2' },
 ], { title: 'job secrets', size: 16 })}
-${box(50, 430, 600, 200, '<b>🚦 Bài học thành cổng kiểm tra</b><small>bundle còn chữ <code>localhost:5000</code> → job đỏ · lỗi của Bài 7 không lọt lên production được nữa</small>', { in: 1, tone: 'green' })}
+${box(50, 430, 600, 200, '<b>🚦 Lỗi nào thì đỏ ở đây</b><small>sai kiểu TypeScript, lint báo lỗi, build hỏng → job đỏ · không thành image</small>', { in: 1, tone: 'green' })}
 ${box(680, 430, 550, 200, '<b>🔍 Quét cả lịch sử</b><small><code>fetch-depth: 0</code> lấy toàn bộ commit · secret đã commit rồi xóa vẫn còn trong lịch sử</small>', { in: 3, tone: 'amber' })}`,
       say: [
         'Job frontend chạy trong thư mục frontend: npm ci để cài đúng lockfile, rồi lint, rồi build.',
-        'Và bước cuối rất đáng chú ý: tìm chữ localhost 5000 trong các file đã build. Tìm thấy là job đỏ. Lỗi ở bài 7 giờ thành một cổng kiểm tra tự động, không bao giờ lọt lên production được nữa. Đó là cách hay: mỗi lần bị lỗi, biến nó thành một bước kiểm tra.',
+        'Bước build chạy cả trình kiểm tra kiểu của TypeScript. Sai kiểu, lint báo lỗi, hay build hỏng là job đỏ, và code đó không bao giờ thành image. Mẹo nhỏ: mỗi lần dính một lỗi lọt lên production, hãy biến nó thành một bước kiểm tra ở đây.',
         'Job secrets dùng gitleaks để quét secret bị lỡ commit. Chú ý fetch depth bằng không, nghĩa là lấy toàn bộ lịch sử.',
         'Vì sao? Vì một secret đã commit rồi xóa ở commit sau vẫn còn nằm trong lịch sử Git. Ai clone repo cũng lấy được. Phải quét cả lịch sử.',
       ],
@@ -174,25 +173,25 @@ ${head('Phần 4 · ci.yml', 'Job publish: chỉ code đã merge mới thành im
 ${code(50, 145, 680, [
   { t: 'publish:', in: 0 },
   { t: '  needs: [backend, frontend, secrets]', in: 0, hl: '0' },
-  { t: "  if: github.event_name == 'push' &amp;&amp; github.ref == 'refs/heads/main'", in: 1, hl: '1' },
+  { t: "  if: github.event_name != 'pull_request' &amp;&amp;", in: 1, hl: '1' },
+  { t: "      github.ref == 'refs/heads/main'", in: 1, hl: '1' },
   { t: '  permissions: { contents: read, <b>packages: write</b> }', in: 2, hl: '2' },
   { t: '  outputs: { api_digest, web_digest }', in: 3, hl: '3' },
   { t: '  steps:', in: 2 },
+  { t: '    - PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER<b>,,</b>}/ondo-shop', in: 5, hl: '5' },
   { t: '    - docker/login-action → ghcr.io (GITHUB_TOKEN)', in: 2 },
-  { t: '    - id: api  · build-push-action · tags: …-api:${{ github.sha }}', in: 3 },
-  { t: '    - id: web  · build-push-action · tags: …-web:${{ github.sha }}', in: 3 },
-  { t: '      labels: org.opencontainers.image.revision=…', in: 4, hl: '4' },
-  { t: '    - echo digest >> $GITHUB_STEP_SUMMARY', in: 4 },
+  { t: '    - build-push ×2 · tags: $PREFIX/{api,web}:sha-${{ github.sha }}', in: 3 },
+  { t: '      labels: …revision=… · echo digest >> $GITHUB_STEP_SUMMARY', in: 4, hl: '4' },
 ], { title: 'job publish', size: 15 })}
-${table(760, 145, 470, [['Khối', 'Vì sao'], ['<code>needs</code>', 'một kiểm tra đỏ → không có image'], ['<code>if</code> push main', 'PR chỉ kiểm tra, không đẩy'], ['<code>packages: write</code>', 'chỉ job này được đẩy, không cần token cá nhân'], ['<code>outputs</code>', 'Bài 12 nhận đúng 2 digest'], ['label revision', 'biết container chạy commit nào']], { in: 0, size: 15, rowIn: [0, 1, 2, 3, 4] })}
-${box(50, 545, 1180, 90, '🔡 GHCR yêu cầu tên owner và image <b>viết thường</b> · tên GitHub có chữ hoa → dùng chuỗi chữ thường cố định', { in: 5, tone: 'amber', style: 'font-size:19px' })}`,
+${table(760, 145, 470, [['Khối', 'Vì sao'], ['<code>needs</code>', 'một kiểm tra đỏ → không có image'], ['<code>if</code> không phải PR, ở main', 'PR chỉ kiểm tra, không đẩy'], ['<code>packages: write</code>', 'chỉ job này được đẩy, không cần token cá nhân'], ['<code>outputs</code>', 'Bài 12 nhận đúng 2 digest'], ['label revision', 'biết container chạy commit nào']], { in: 0, size: 15, rowIn: [0, 1, 2, 3, 4] })}
+${box(50, 545, 1180, 90, '🔡 GHCR yêu cầu tên <b>viết thường</b> · <code>${GITHUB_REPOSITORY_OWNER,,}</code>: bash tự đổi tên owner sang chữ thường', { in: 5, tone: 'amber', style: 'font-size:19px' })}`,
       say: [
         'Job publish, đóng gói và đẩy image. Dòng needs: chỉ chạy khi cả backend, frontend và secrets đều xanh. Một kiểm tra đỏ là không có image nào lên registry.',
-        'Dòng if: chỉ chạy khi là push lên main. Pull request chỉ được kiểm tra, không sinh image. Image chỉ sinh ra từ code đã merge.',
+        'Dòng if: chạy khi không phải pull request và đang ở nhánh main, tức là push lên main, lượt chạy theo lịch, hoặc bấm chạy tay. Pull request chỉ được kiểm tra, không sinh image. Image chỉ sinh ra từ code đã merge.',
         'Chỉ job này xin thêm quyền packages write, để đẩy lên GHCR bằng chính token tự động của GitHub. Không cần tạo token cá nhân nào.',
-        'Hai bước build push, một cho api, một cho web, gắn tag bằng mã commit. Job khai báo outputs là hai digest vừa đẩy, để bài 12 job deploy nhận đúng hai digest đó.',
+        'Hai bước build push, một cho api, một cho web, gắn tag sha gạch ngang mã commit. Job khai báo outputs là hai digest vừa đẩy, để bài 12 job deploy nhận đúng hai digest đó.',
         'Image được gắn nhãn revision là mã commit, sau này nhìn container là biết nó chạy commit nào. Digest cũng được ghi ra trang tóm tắt của workflow, để bạn chép dùng ở bài 11.',
-        'Một bẫy nhỏ: GHCR yêu cầu tên viết thường. Nếu tên tài khoản GitHub của bạn có chữ hoa, thay bằng một chuỗi chữ thường cố định.',
+        'Một bẫy nhỏ: GHCR yêu cầu tên viết thường, mà tên tài khoản GitHub có thể có chữ hoa. Bước đầu tiên của job lo việc đó: hai dấu phẩy sau tên biến là cú pháp của bash, đổi giá trị sang chữ thường.',
       ],
     },
     // ================================================================ 8
@@ -247,7 +246,7 @@ ${box(50, 540, 1180, 90, '🏢 Nhiều repo cùng cách build image → tách m�
       title: 'Thử đoán',
       html: `
 ${head('Đến lượt bạn', 'Chuyện gì xảy ra?')}
-${table(70, 160, 1140, [['Tình huống', 'Kết quả'], ['PR có test đỏ, branch protection chưa bật', '<span data-in="1">😱 vẫn merge được · CI chỉ là trang trí</span>'], ['Merge vào main, job frontend đỏ', '<span data-in="1">🚫 publish không chạy (<code>needs</code>) · không có image mới</span>'], ['PR từ fork cố đọc <code>secrets.SMTP_PASSWORD</code>', '<span data-in="1">∅ nhận chuỗi rỗng · secret không tới fork</span>'], ['Hai lần chạy push cùng tag <code>latest</code>', '<span data-in="1">🏷️ tag trỏ sang image mới · digest cũ vẫn chỉ đúng bản cũ</span>'], ['Runner lần sau tìm file build lần trước', '<span data-in="1">🧼 không thấy · runner mới tinh, trừ cache / artifact</span>']], { in: 0, size: 19 })}`,
+${table(70, 160, 1140, [['Tình huống', 'Kết quả'], ['PR có test đỏ, branch protection chưa bật', '<span data-in="1">😱 vẫn merge được · CI chỉ là trang trí</span>'], ['Merge vào main, job frontend đỏ', '<span data-in="1">🚫 publish không chạy (<code>needs</code>) · không có image mới</span>'], ['PR từ fork cố đọc <code>secrets.VPS_SSH_KEY</code>', '<span data-in="1">∅ nhận chuỗi rỗng · secret không tới fork</span>'], ['Hai lần chạy push cùng tag <code>latest</code>', '<span data-in="1">🏷️ tag trỏ sang image mới · digest cũ vẫn chỉ đúng bản cũ</span>'], ['Runner lần sau tìm file build lần trước', '<span data-in="1">🧼 không thấy · runner mới tinh, trừ cache / artifact</span>']], { in: 0, size: 19 })}`,
       say: [
         { t: 'Đến lượt bạn. Năm tình huống, đoán xem chuyện gì xảy ra.', pause: 'Đoán kết quả cho cả 5 tình huống rồi xem tiếp.' },
         'Đáp án. Chưa bật branch protection: PR đỏ vẫn merge được. Frontend đỏ sau merge: publish không chạy vì needs, không có image mới. PR từ fork đọc secret: nhận chuỗi rỗng. Hai lần đẩy cùng tag latest: tag trỏ sang image mới, nhưng digest cũ vẫn chỉ đúng bản cũ, đó là lý do dùng digest. Và runner lần sau không thấy file của lần trước, trừ khi bạn cache hoặc lưu artifact.',

@@ -22,7 +22,7 @@ ${pill(850, 470, '③ tách giai đoạn: multi-stage', { in: 4, tone: 'violet',
 ${box(70, 560, 1140, 90, '🎯 Cuối bài: tự viết Dockerfile cho Ondo-Shop: build nhanh, đúng thư mục, image gọn, không lọt bí mật', { in: 5, tone: 'teal', style: 'font-size:21px' })}`,
       say: [
         'Chào bạn. Bài trước mình đã hiểu Docker để làm gì. Bài này mình bắt tay viết Dockerfile thật cho Ondo-Shop.',
-        'Trước tiên, kể bạn nghe ba cú vấp mà người mới hay gặp. Cú thứ nhất: bạn sửa đúng một dòng trong ProductService, build lại image, và ngồi chờ ba phút vì Docker tải lại toàn bộ thư viện NuGet.',
+        'Trước tiên, kể bạn nghe ba cú vấp mà người mới hay gặp. Cú thứ nhất: bạn sửa đúng một dòng trong file Products chấm cs, build lại image, và ngồi chờ ba phút vì Docker tải lại toàn bộ thư viện NuGet.',
         'Cú thứ hai: đồng nghiệp chép Dockerfile vào thư mục deploy, đứng trong đó chạy docker build chấm. Lỗi ngay: không tìm thấy thư mục System.',
         'Cú thứ ba: build xong thì image nặng chín trăm mê ga, vì nó chứa luôn cả bộ SDK và mã nguồn.',
         'Ba cú vấp này đến từ ba chỗ: thứ tự các lệnh, cái gọi là build context, và việc không tách giai đoạn. Hôm nay mình gỡ từng cái một.',
@@ -57,9 +57,9 @@ ${box(70, 530, 1140, 120, '<b>Multi-stage build</b><small style="font-size:20px"
       html: `
 ${head('Phần 1 · Dockerfile IDE sinh ra', 'Bốn giai đoạn, bốn chữ FROM')}
 ${code(50, 150, 760, [
-  { t: `${kw('FROM')} …/aspnet:8.0 ${kw('AS')} base`, in: 1, hl: '1' },
+  { t: `${kw('FROM')} …/aspnet:10.0 ${kw('AS')} base`, in: 1, hl: '1' },
   { t: `${kw('USER')} $APP_UID · ${kw('WORKDIR')} /app · ${kw('EXPOSE')} 8080`, in: 1, hl: '1' },
-  { t: `${kw('FROM')} …/sdk:8.0 ${kw('AS')} build`, in: 2, hl: '2' },
+  { t: `${kw('FROM')} …/sdk:10.0 ${kw('AS')} build`, in: 2, hl: '2' },
   { t: `${kw('COPY')} *.csproj … ${c('# 3 file project')}`, in: 2, hl: '2' },
   { t: `${kw('RUN')} dotnet restore …`, in: 2, hl: '2' },
   { t: `${kw('COPY')} . .`, in: 2, hl: '2' },
@@ -68,14 +68,14 @@ ${code(50, 150, 760, [
   { t: `${kw('RUN')} dotnet publish … -o /app/publish`, in: 3, hl: '3' },
   { t: `${kw('FROM')} base ${kw('AS')} final`, in: 4, hl: '4' },
   { t: `${kw('COPY')} --from=publish /app/publish .`, in: 4, hl: '4' },
-  { t: `${kw('ENTRYPOINT')} [${s('"dotnet"')}, ${s('"TetPee.Api.dll"')}]`, in: 4, hl: '4' },
+  { t: `${kw('ENTRYPOINT')} [${s('"dotnet"')}, ${s('"MyApp.Api.dll"')}]`, in: 4, hl: '4' },
 ], { title: 'Dockerfile (Rider / Visual Studio sinh)', size: 18 })}
 ${box(840, 150, 380, 100, '🏬 <b>base</b><small>showroom trống: chỉ runtime</small>', { in: 1, tone: 'teal', hl: '1' })}
 ${box(840, 265, 380, 100, '🪚 <b>build</b><small>xưởng mộc: SDK, restore, build</small>', { in: 2, tone: 'amber', hl: '2' })}
 ${box(840, 380, 380, 100, '📦 <b>publish</b><small>vẫn trong xưởng: gom bản chạy được</small>', { in: 3, tone: 'amber', hl: '3' })}
 ${box(840, 495, 380, 120, '✅ <b>final = image cuối</b><small>dựa trên base, chỉ chép /app/publish sang</small>', { in: 4, tone: 'green', hl: '4-5' })}`,
       say: [
-        'Giờ mình mở Dockerfile mà IDE, như Rider hay Visual Studio, tự sinh cho một dự án ASP.NET Core. Đếm thử xem: có bốn chữ FROM, tức là bốn giai đoạn.',
+        'Giờ mình mở Dockerfile mà IDE, như Rider hay Visual Studio, tự sinh cho một dự án ví dụ tên MyApp, gồm ba project Api, Service và Repository. Đếm thử xem: có bốn chữ FROM, tức là bốn giai đoạn.',
         'Giai đoạn đầu tên là base, dựa trên image aspnet, chỉ có runtime. Bạn cứ coi nó là cái showroom trống, chưa bày gì.',
         'Giai đoạn hai tên build, dựa trên image sdk, có đủ đồ nghề biên dịch. Đây là xưởng mộc: chép file project vào, tải thư viện, chép mã nguồn, rồi build.',
         'Giai đoạn ba tên publish, vẫn ở trong xưởng. Nó gom những gì cần để chạy vào thư mục app publish.',
@@ -87,23 +87,23 @@ ${box(840, 495, 380, 120, '✅ <b>final = image cuối</b><small>dựa trên bas
     {
       title: 'Đọc kỹ dòng FROM',
       html: `
-${head('Phần 1 · soi một dòng', 'FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base')}
+${head('Phần 1 · soi một dòng', 'FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base')}
 ${box(70, 175, 190, 110, `<b>${'FROM'}</b>`, { in: 1, tone: 'violet', hl: '1' })}
 ${box(275, 175, 470, 110, '<b>mcr.microsoft.com/dotnet/aspnet</b>', { in: 2, tone: 'blue', hl: '2' })}
-${box(760, 175, 180, 110, '<b>:8.0</b>', { in: 3, tone: 'amber', hl: '3' })}
+${box(760, 175, 180, 110, '<b>:10.0</b>', { in: 3, tone: 'amber', hl: '3' })}
 ${box(955, 175, 255, 110, '<b>AS base</b>', { in: 4, tone: 'teal', hl: '4' })}
 ${text(70, 305, 'lấy một image có sẵn làm nền', { in: 1, size: 18, tone: 'muted', w: 190 })}
 ${text(275, 305, 'kho của Microsoft · image <b>chỉ có runtime</b>: nhẹ, <b>không build được</b>', { in: 2, size: 18, tone: 'muted', w: 470 })}
 ${text(760, 305, '<b>tag</b> phiên bản', { in: 3, size: 18, tone: 'muted', w: 180 })}
 ${text(955, 305, 'đặt tên giai đoạn để gọi lại sau', { in: 4, size: 18, tone: 'muted', w: 255 })}
-${table(70, 410, 1140, [['Trong dự án (.csproj)', 'Trong Dockerfile'], ['<code>&lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;</code>', '<code>sdk:10.0</code> và <code>aspnet:10.0</code>'], ['<code>&lt;AssemblyName&gt;</code> hoặc tên project', 'tên file .dll trong <code>ENTRYPOINT</code>'], ['Build trên Windows x64, VPS chạy chip ARM', 'build đúng platform: <code>--platform linux/arm64</code>']], { in: 5, size: 17, rowIn: [5, 5, 6] })}`,
+${table(70, 410, 1140, [['Trong dự án (.csproj)', 'Trong Dockerfile'], ['<code>&lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;</code>', '<code>sdk:10.0</code> và <code>aspnet:10.0</code>'], ['<code>&lt;AssemblyName&gt;</code> hoặc tên project', 'tên file .dll trong <code>ENTRYPOINT</code>'], ['CI build cho chip x86_64 (amd64)', 'chọn VPS x86_64 (Bài 6) · VPS ARM thì phải build <code>linux/arm64</code>']], { in: 5, size: 17, rowIn: [5, 5, 6] })}`,
       say: [
         'Mình soi kỹ dòng đầu tiên, vì dòng nào bắt đầu bằng FROM cũng theo khuôn này. Chữ FROM nghĩa là: lấy một image có sẵn làm nền.',
         'Phần tiếp theo là địa chỉ image: kho của Microsoft, image aspnet. Image này chỉ có runtime, nên nó nhẹ, nhưng không build code được.',
-        'Sau dấu hai chấm là tag phiên bản, ở đây là tám chấm không. Chỗ này phải khớp với phiên bản .NET mà dự án của bạn đang dùng.',
+        'Sau dấu hai chấm là tag phiên bản, ở đây là mười chấm không. Chỗ này phải khớp với phiên bản .NET mà dự án của bạn đang dùng.',
         'Cuối cùng, chữ AS base là đặt tên cho giai đoạn này, để lát nữa giai đoạn khác gọi lại được.',
         'Vậy phải khớp những gì? Dự án ghi net mười thì Dockerfile phải dùng sdk mười và aspnet mười. Tên file dll trong ENTRYPOINT phải đúng tên assembly của project.',
-        'Và một cái bẫy nữa: bạn build trên máy Windows chip Intel, nhưng VPS lại chạy chip ARM, thì phải build đúng platform cho VPS. SDK mới build được target cũ, nhưng không có nghĩa runtime mười chạy được app tám đâu nha.',
+        'Và một cái bẫy nữa: máy bạn và máy CI build image cho chip x tám sáu, loại Intel và AMD. VPS chạy chip ARM sẽ không chạy được image đó, nên khóa này chọn VPS chip x tám sáu, bài 6 sẽ nhắc lại.',
       ],
     },
     // ================================================================ 5
@@ -191,20 +191,20 @@ ${box(70, 600, 1140, 65, '❌ Đứng trong <code>deploy/</code> chạy <code>do
 ${head('Phần 5 · .dockerignore', 'Lọc thùng hàng trước khi gửi')}
 ${code(70, 150, 480, [
   { t: '**/bin', in: 1 }, { t: '**/obj', in: 1 }, { t: '**/node_modules', in: 1 },
-  { t: '**/appsettings*.json', in: 2, hl: '2' },
-  { t: '!deploy/appsettings.production-template.json', in: 3, hl: '3' },
+  { t: '**/appsettings.Development.json', in: 2, hl: '2' },
+  { t: '**/appsettings.Local*.json', in: 2, hl: '2' },
   { t: '**/.env', in: 2, hl: '2' }, { t: '**/.env.*', in: 2, hl: '2' },
   { t: '.git', in: 1 }, { t: '.vscode', in: 1 }, { t: 'frontend', in: 4, hl: '4' }, { t: 'backups · *.dump', in: 2 },
 ], { title: '.dockerignore', size: 17 })}
 ${box(590, 150, 620, 110, '⚡ <b>Build nhanh hơn</b><small>không gửi .git, bin/obj, node_modules hàng trăm MB</small>', { in: 1, tone: 'teal' })}
 ${box(590, 275, 620, 110, '🔒 <b>Không lọt bí mật</b><small>appsettings.Development.json có mật khẩu, .env thật, file backup DB</small>', { in: 2, tone: 'red' })}
-${box(590, 400, 620, 100, '<b>! = giữ lại</b><small>file mẫu không chứa bí mật vẫn được gửi</small>', { in: 3, tone: 'green' })}
+${box(590, 400, 620, 100, '<b>✅ appsettings.json được giữ</b><small>chỉ có giá trị không bí mật · mật khẩu vào bằng biến môi trường</small>', { in: 3, tone: 'green' })}
 ${box(590, 515, 620, 130, '<b>⚠️ .gitignore ≠ .dockerignore</b><small>hai công cụ khác nhau, có cái này chưa chắc có cái kia · bỏ <code>frontend</code> vì Dockerfile này chỉ build backend</small>', { in: 4, tone: 'amber' })}`,
       say: [
         'Đã nói chuyện thùng hàng thì phải nói chuyện lọc thùng hàng. File dockerignore làm đúng việc đó: liệt kê những thứ không được bỏ vào thùng.',
         'Lý do thứ nhất là cho nhanh. Thư mục git, bin, obj, node modules có khi nặng cả trăm mê ga, gửi đi chỉ tốn thời gian.',
         'Lý do thứ hai quan trọng hơn: không lọt bí mật. File appsettings Development có mật khẩu database, file env thật, file backup, mà lỡ bị COPY chấm chấm bốc vào image thì ai kéo image về cũng đọc được.',
-        'Dấu chấm than ở đầu dòng nghĩa là ngoại lệ: giữ lại. Ở đây mình giữ lại file appsettings mẫu, vì nó không chứa bí mật.',
+        'Còn file appsettings json thì được giữ lại, vì app cần nó để chạy, và trong dự án mẫu nó chỉ chứa giá trị không bí mật, như mức log hay tên model AI. Mọi mật khẩu đi vào bằng biến môi trường lúc chạy. Dự án của bạn lỡ có mật khẩu trong appsettings json thì chuyển nó ra biến môi trường, đừng chỉ giấu file đi.',
         'Và nhớ giùm mình: gitignore với dockerignore là của hai công cụ khác nhau. Có gitignore không có nghĩa Docker bỏ qua file đó. Thư mục frontend bị loại vì Dockerfile này chỉ build backend thôi.',
       ],
     },
@@ -216,19 +216,18 @@ ${head('Phần 6 · Ondo-Shop', 'Giai đoạn build: xưởng mộc')}
 ${code(50, 150, 1180, [
   { t: `${kw('FROM')} mcr.microsoft.com/dotnet/sdk:10.0 ${kw('AS')} build`, in: 0, hl: '0' },
   { t: `${kw('WORKDIR')} /src`, in: 0, hl: '0' },
-  { t: `${kw('COPY')} System/src/MySystem.API/MySystem.API.csproj System/src/MySystem.API/`, in: 1, hl: '1' },
-  { t: `${kw('COPY')} System/src/MySystem.Service/MySystem.Service.csproj System/src/MySystem.Service/`, in: 1, hl: '1' },
-  { t: `${kw('COPY')} System/src/MySystem.Repository/MySystem.Repository.csproj System/src/MySystem.Repository/`, in: 1, hl: '1' },
-  { t: `${kw('RUN')} dotnet restore System/src/MySystem.API/MySystem.API.csproj`, in: 1, hl: '1' },
-  { t: `${kw('COPY')} System/ System/`, in: 2, hl: '2' },
+  { t: `${kw('COPY')} global.json ./`, in: 1, hl: '1' },
+  { t: `${kw('COPY')} …/MySystem.API.csproj …/packages.lock.json System/src/MySystem.API/`, in: 1, hl: '1' },
+  { t: `${kw('RUN')} dotnet restore System/src/MySystem.API/MySystem.API.csproj <b style="color:#fbbf24">--locked-mode</b>`, in: 1, hl: '1' },
+  { t: `${kw('COPY')} System/src/ System/src/`, in: 2, hl: '2' },
   { t: `${kw('RUN')} dotnet publish …/MySystem.API.csproj -c Release <b style="color:#fbbf24">--no-restore</b> -o /out /p:UseAppHost=false`, in: 3, hl: '3' },
 ], { title: 'deploy/Dockerfile (phần 1)' })}
 ${pill(70, 520, '🧱 2 giai đoạn thay vì 4: build vừa restore vừa publish', { in: 4, tone: 'violet', style: 'font-size:19px' })}
 ${pill(70, 590, '📦 kết quả nằm ở /out, chờ chở sang showroom', { in: 4, tone: 'amber', style: 'font-size:19px' })}`,
       say: [
         'Giờ ráp tất cả lại thành Dockerfile cho Ondo-Shop. Giai đoạn đầu là xưởng: dựa trên sdk mười, làm việc trong thư mục src.',
-        'Chép ba file csproj của API, Service và Repository trước, rồi restore. Đúng bài học layer cache vừa rồi.',
-        'Sau đó mới chép cả thư mục System, tức là toàn bộ mã nguồn.',
+        'Dự án mẫu chỉ có một project, MySystem API. Chép trước ba file nhỏ: global json ghim phiên bản SDK, file csproj, và packages lock json ghi đúng phiên bản từng thư viện. Rồi restore với locked mode: cài đúng phiên bản trong file lock, lệch là báo lỗi. Đúng bài học layer cache vừa rồi.',
+        'Sau đó mới chép thư mục System src, tức là toàn bộ mã nguồn.',
         'Rồi publish ra thư mục out. Để ý cờ no restore: mình vừa restore ở trên rồi, khỏi làm lại.',
         'Bạn thấy mình gộp lại thành hai giai đoạn thay vì bốn như bản IDE sinh ra. Ý tưởng vẫn y vậy: xưởng làm hết, rồi chỉ chở thành phẩm sang showroom.',
       ],
@@ -241,15 +240,15 @@ ${head('Phần 6 · Ondo-Shop', 'Giai đoạn final: showroom')}
 ${code(50, 150, 760, [
   { t: `${kw('FROM')} mcr.microsoft.com/dotnet/aspnet:10.0 ${kw('AS')} final`, in: 0, hl: '0' },
   { t: `${kw('WORKDIR')} /app`, in: 0, hl: '0' },
+  { t: `${kw('RUN')} mkdir /keys && chown "$APP_UID" /keys`, in: 2, hl: '2' },
   { t: `${kw('COPY')} --from=build /out/ ./`, in: 1, hl: '1' },
-  { t: `${kw('COPY')} deploy/appsettings.production-template.json ./appsettings.json`, in: 2, hl: '2' },
-  { t: `${kw('ENV')} ASPNETCORE_HTTP_PORTS=8080`, in: 3, hl: '3' },
+  { t: `${kw('ENV')} ASPNETCORE_HTTP_PORTS=8080 DataProtection__KeysDirectory=/keys`, in: 3, hl: '3' },
   { t: `${kw('USER')} $APP_UID`, in: 4, hl: '4' },
   { t: `${kw('EXPOSE')} 8080`, in: 3, hl: '3' },
   { t: `${kw('ENTRYPOINT')} [${s('"dotnet"')}, ${s('"MySystem.API.dll"')}]`, in: 5, hl: '5-6' },
 ], { title: 'deploy/Dockerfile (phần 2)', size: 17 })}
 ${box(840, 150, 380, 85, '🚚 chỉ chở thành phẩm từ xưởng', { in: 1, tone: 'green', hl: '1', style: 'font-size:19px' })}
-${box(840, 245, 380, 85, '📄 file cấu hình mẫu, <b>không</b> bí mật', { in: 2, tone: 'blue', hl: '2', style: 'font-size:19px' })}
+${box(840, 245, 380, 85, '🔑 <code>/keys</code>: giữ khóa cookie (volume, Bài 3)', { in: 2, tone: 'blue', hl: '2', style: 'font-size:19px' })}
 ${box(840, 340, 380, 110, '👂 ENV: Kestrel <b>nghe</b> 8080<br>📝 EXPOSE: chỉ ghi chú', { in: 3, tone: 'amber', hl: '3', style: 'font-size:19px' })}
 ${box(840, 460, 380, 85, '🔒 user thường, không phải root', { in: 4, tone: 'green', hl: '4', style: 'font-size:19px' })}
 ${box(840, 555, 380, 85, '▶️ khởi động: dotnet + dll', { in: 5, tone: 'blue', hl: '5', style: 'font-size:19px' })}
@@ -257,8 +256,8 @@ ${term(50, 465, 760, 205, [{ cmd: 'docker run IMAGE --migrate', in: 6 }, { out: 
       say: [
         'Giai đoạn hai là showroom: dựa trên aspnet mười, chỉ có runtime.',
         'Dòng quan trọng nhất là COPY trừ trừ from bằng build: chở thư mục out từ xưởng sang. Ngoài cái này ra, không có gì của xưởng lọt qua.',
-        'Chép thêm file cấu hình mẫu, đổi tên thành appsettings json. File này không có chuỗi kết nối hay mật khẩu thật. Bí mật sẽ đưa vào lúc chạy, bài sau mình học.',
-        'Dòng ENV đặt biến ASPNETCORE HTTP PORTS bằng tám không tám không, để Kestrel thật sự nghe cổng đó. Còn EXPOSE, như bài trước mình nói, chỉ là ghi chú.',
+        'Dòng RUN tạo thư mục keys và giao nó cho tài khoản chạy app. Đây là chỗ giữ khóa mã hóa cookie đăng nhập. Bài 3 sẽ gắn một volume vào đây, để tạo lại container không làm mọi người bị đăng xuất. Còn file appsettings json đã nằm sẵn trong thư mục out, không chứa bí mật nào. Bí mật đưa vào lúc chạy, bài sau mình học.',
+        'Dòng ENV đặt biến ASPNETCORE HTTP PORTS bằng tám không tám không, để Kestrel thật sự nghe cổng đó, và chỉ cho app biết thư mục giữ khóa. Còn EXPOSE, như bài trước mình nói, chỉ là ghi chú.',
         'USER APP UID cho app chạy bằng tài khoản thường mà image .NET đã tạo sẵn, không phải root.',
         'ENTRYPOINT viết dạng mảng JSON. Cái hay là tham số bạn thêm lúc chạy sẽ được nối vào sau. Ví dụ chạy với trừ trừ migrate, thì thành dotnet MySystem API dll trừ trừ migrate. Ondo-Shop sẽ dùng chiêu này để chạy migration.',
         'Nhưng cũng vì vậy mà gõ docker run image sh sẽ không mở shell đâu. Muốn vào trong chẩn đoán, phải ghi đè bằng cờ entrypoint sh. Và image tối giản có khi không có cả bash hay curl.',
