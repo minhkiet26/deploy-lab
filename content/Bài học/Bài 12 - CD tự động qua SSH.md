@@ -19,7 +19,7 @@ nguon_kiem_tra: 2026-12-09
 > Trả lời ra giấy hoặc nói thành lời, rồi mới đọc tiếp.
 
 > [!warning] Mức kiểm chứng
-> Hành vi Environments và `concurrency` theo GitHub Docs được dẫn link (đối chiếu 09/12/2026). Script deploy rút gọn từ `deploy-release.sh` trong bộ `deploy-playbook` của bạn; **chưa chạy** trên VPS thật.
+> Các file trong bài là file thật trong `ondo-shop-mau/deploy/vps/` và `.github/workflows/ci.yml`, chép nguyên văn. Đã kiểm [Đã chạy]: cả 5 script qua `bash -n` trên Ubuntu 24.04; wrapper nhận đúng dòng hợp lệ và từ chối `rm -rf /`, tên người dùng có `;`, tham số thừa (mã 2). Chuỗi lệnh Compose trong script giống hệt chuỗi đã chạy trên lab. Toàn bộ script chưa chạy trên một VPS thật; hành vi Environments và `concurrency` theo GitHub Docs được dẫn link.
 
 ## Vấn đề mở đầu
 
@@ -31,120 +31,284 @@ Cách nhanh nhất để "có CD": bỏ khóa SSH quyền `sudo` vào GitHub Sec
 
 | Khóa | Ai giữ khóa riêng | Được làm gì trên VPS |
 |---|---|---|
-| Khóa quản trị của bạn | Laptop (có passphrase) | Mọi thứ qua `sudo` |
-| **Khóa CI** | GitHub Environment secret | **Chỉ** chạy lệnh deploy |
+| Khóa quản trị của bạn (`ondo_vps`) | Laptop (có passphrase) | Mọi thứ qua `sudo` |
+| **Khóa CI** (`ondo_ci`) | Secret `VPS_SSH_KEY` của GitHub Environment | **Chỉ** gọi lệnh deploy |
 
-Giới hạn khóa CI ngay trong `authorized_keys` của user `deploy`:
+> [!danger] Vì sao giới hạn khóa CI là bắt buộc
+> Ở [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Cho user `deploy` dùng Docker|Bài 6]], `deploy` vào nhóm `docker`, tức **gần như root**. Một khóa mở được shell của `deploy` = quyền root trên VPS. Khóa CI nằm trên GitHub, chạy trên máy của người khác: nó **phải** bị ép chạy đúng một chương trình.
 
-```text
-restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ssh-ed25519 AAAA... ondo-ci
+Tạo khóa CI trên máy bạn, **không** đặt passphrase (CI không gõ được):
+
+```powershell
+# Máy cá nhân · PowerShell
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\ondo_ci" -C "ondo-ci" -N '""'
+Get-Content "$env:USERPROFILE\.ssh\ondo_ci.pub"
 ```
 
-- `restrict` tắt forwarding, PTY... `command=` buộc mọi kết nối bằng khóa này chạy **đúng** wrapper, bất kể client gửi lệnh gì. Lệnh client gửi nằm trong biến `SSH_ORIGINAL_COMMAND` **[Chính thức]** ([sshd: AUTHORIZED_KEYS FILE FORMAT](https://manpages.ubuntu.com/manpages/noble/man8/sshd.8.html)).
-- Wrapper **kiểm tra chặt** tham số (SHA 40 ký tự hex, hai digest `sha256:` + 64 hex) rồi mới gọi script deploy bằng `sudo`, qua `sudoers` chỉ cho phép đúng đường dẫn đó.
+Dán dòng `.pub` vào `/home/deploy/.ssh/authorized_keys` trên VPS, **thêm phần đầu** như sau (một dòng):
+
+```text
+restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ssh-ed25519 AAAA...phần còn lại... ondo-ci
+```
+
+- `restrict` tắt mọi thứ phụ (chuyển cổng, PTY...). `command=` buộc mọi kết nối bằng khóa này chạy **đúng** wrapper, bất kể client gửi lệnh gì. Dòng client gửi nằm trong biến `SSH_ORIGINAL_COMMAND` **[Chính thức]** ([sshd: AUTHORIZED_KEYS FILE FORMAT](https://manpages.ubuntu.com/manpages/noble/man8/sshd.8.html)).
+- Khóa quản trị `ondo_vps` nằm ở dòng khác, không có `command=`, nên bạn vẫn vào shell bình thường.
+
+### Wrapper: kiểm tra trước, gọi sau
+
+`deploy/vps/ondo-deploy-wrapper`:
 
 ```bash
 #!/usr/bin/env bash
-# /usr/local/sbin/ondo-deploy-wrapper  (root:root 755)
-set -Eeuo pipefail
-read -r sha api web extra <<< "${SSH_ORIGINAL_COMMAND:-}"
-[[ -z ${extra:-} && $sha =~ ^[0-9a-f]{40}$ && $api =~ ^sha256:[0-9a-f]{64}$ && $web =~ ^sha256:[0-9a-f]{64}$ ]] \
-  || { echo 'Usage: SHA API_DIGEST WEB_DIGEST' >&2; exit 1; }
-exec sudo -n /usr/local/sbin/ondo-production-deploy "$sha" "$api" "$web"
+# /usr/local/sbin/ondo-deploy-wrapper   (root:root, 0755)
+# Khóa SSH của CI bị ép chạy file này (authorized_keys: restrict,command="/usr/local/sbin/ondo-deploy-wrapper").
+# CI gửi đúng một dòng:  SHA API_DIGEST WEB_DIGEST [ACTOR]
+# OpenSSH đặt dòng đó vào biến SSH_ORIGINAL_COMMAND. File này KHÔNG chạy dòng đó như lệnh,
+# chỉ kiểm tra từng phần rồi gọi script deploy với đúng các tham số đó.
+#
+# Vì sao bắt buộc: user deploy ở trong nhóm docker, tức gần như có quyền root.
+# Nếu khóa CI mở được shell thường thì lộ khóa CI = lộ quyền root của VPS.
+set -euo pipefail
+
+usage() { echo "Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]" >&2; exit 2; }
+
+read -r sha api web actor extra <<< "${SSH_ORIGINAL_COMMAND:-}" || true
+[[ -z ${extra:-} ]] || usage
+[[ ${sha:-} =~ ^[0-9a-f]{40}$ ]] || usage
+[[ ${api:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
+[[ ${web:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
+[[ -z ${actor:-} || $actor =~ ^[A-Za-z0-9-]{1,39}$ ]] || usage
+
+exec sudo -n /usr/local/sbin/ondo-deploy-release "$sha" "$api" "$web" "${actor:-ci}"
 ```
 
+Wrapper **không bao giờ** chạy dòng nhận được như một lệnh: nó tách thành 4 phần, kiểm từng phần bằng biểu thức (SHA đúng 40 ký tự hex, digest đúng `sha256:` + 64 hex, tên người deploy chỉ chữ, số, gạch ngang), rồi gọi **một** script cố định. `actor` là tên GitHub của người bấm merge, để biết **ai** deploy.
+
+### Sudoers: `deploy` chỉ được chạy một script bằng root
+
+`deploy/vps/sudoers-ondo-deploy`:
+
 ```text
-# /etc/sudoers.d/ondo-deploy  (sửa bằng: sudo visudo -f /etc/sudoers.d/ondo-deploy)
-deploy ALL=(root) NOPASSWD: /usr/local/sbin/ondo-production-deploy
+# /etc/sudoers.d/ondo-deploy   (root:root, 0440) — LUÔN tạo bằng:  sudo visudo -f /etc/sudoers.d/ondo-deploy
+# User deploy chỉ được chạy ĐÚNG MỘT script bằng root, không hỏi mật khẩu (CI không gõ mật khẩu được).
+deploy ALL=(root) NOPASSWD: /usr/local/sbin/ondo-deploy-release
 ```
+
+Script deploy cần root (ghi `/var/backups`, `/var/lock`). Dòng sudoers cho `deploy` chạy **đúng đường dẫn đó**, không hỏi mật khẩu. Không có `ondo-rollback` trong đây: rollback là việc của người, gõ `sudo` có mật khẩu ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]).
+
+### Cài lên VPS
+
+```powershell
+# Máy cá nhân · PowerShell, thư mục ondo-shop-mau
+scp -i "$env:USERPROFILE\.ssh\ondo_vps" deploy/vps/ondo-deploy-wrapper deploy/vps/ondo-deploy-release deploy/vps/ondo-rollback deploy/vps/sudoers-ondo-deploy deploy@IP_VPS:/tmp/
+```
+
+```bash
+# VPS · deploy (có sudo)
+sudo nano /tmp/ondo-deploy-release          # sửa dòng PREFIX=ghcr.io/OWNER/ondo-shop (OWNER viết thường)
+sudo install -o root -g root -m 755 /tmp/ondo-deploy-wrapper /tmp/ondo-deploy-release /tmp/ondo-rollback /usr/local/sbin/
+sudo visudo -cf /tmp/sudoers-ondo-deploy    # phải in "parsed OK"
+sudo install -o root -g root -m 440 /tmp/sudoers-ondo-deploy /etc/sudoers.d/ondo-deploy
+sudo -l -U deploy | tail -n 2               # thấy dòng NOPASSWD: /usr/local/sbin/ondo-deploy-release
+```
+
+Script nằm ở `/usr/local/sbin`, chủ `root`, quyền 755: `deploy` chạy được nhưng **không sửa được**. Nếu `deploy` sửa được script thì dòng sudoers thành "chạy mọi thứ bằng root".
+
+> [!warning] File sudoers sai cú pháp có thể khóa luôn `sudo`
+> Luôn kiểm bằng `visudo -cf` trước khi đặt vào `/etc/sudoers.d/`. Lỡ hỏng: vào bằng console cứu hộ của nhà cung cấp ([[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]]).
 
 Lộ khóa CI thì kẻ xấu chỉ deploy được **một image có digest hợp lệ từ registry của bạn**, không mở được shell.
 
-`known_hosts` của VPS là variable của workflow, để runner **kiểm tra host key** thay vì tắt `StrictHostKeyChecking`.
+## Phần 2. Script deploy trên VPS: bảy pha
 
-## Phần 2. Script deploy trên VPS: các pha
-
-Chính là chuỗi lệnh của [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 3. Kéo image và khởi động đúng thứ tự|Bài 11 Phần 3]], thêm backup, khóa và ghi lịch sử. Rút gọn từ `deploy-release.sh` ([[Phụ lục - Bộ mẫu deploy-playbook|Phụ lục]] có bản đầy đủ):
+Chính là chuỗi lệnh của [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 3. Kéo image và khởi động đúng thứ tự|Bài 11 Phần 3]] (bỏ bước `admin` chỉ làm một lần), thêm backup, khóa chống chạy chồng, và ghi lịch sử. `deploy/vps/ondo-deploy-release`:
 
 ```bash
 #!/usr/bin/env bash
-# /usr/local/sbin/ondo-production-deploy  (root:root 755)
+# /usr/local/sbin/ondo-deploy-release   (root:root, 0755) — chạy bằng root qua sudo.
+# Dùng:  sudo ondo-deploy-release SHA API_DIGEST WEB_DIGEST [ACTOR]
+# Các pha: prepare → backup → pull → migrate → rollout → verify → record.
+# Lỗi ở pha nào thì dừng ngay và in "DEPLOY FAILED in phase: <tên pha>".
 set -Eeuo pipefail
-sha=$1 api_digest=$2 web_digest=$3
-[[ $sha =~ ^[0-9a-f]{40}$ && $api_digest =~ ^sha256:[0-9a-f]{64}$ && $web_digest =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
 
-cd /opt/ondo-shop/run
-exec 9>/var/lock/ondo-deploy.lock
-flock -n 9 || { echo 'Another deployment holds the lock'; exit 1; }
+# ======= SỬA CHO MÁY CỦA BẠN =======
+PREFIX=ghcr.io/OWNER/ondo-shop      # OWNER = tên user/org GitHub, VIẾT THƯỜNG
+# ===================================
+RUN_DIR=/opt/ondo-shop/run
+BACKUP_DIR=/var/backups/ondo-shop
+LOCK=/var/lock/ondo-deploy.lock
+KEEP_PREDEPLOY_BACKUPS=10
 
-prefix=ghcr.io/owner/ondo-shop
-export API_IMAGE="$prefix-api@$api_digest" WEB_IMAGE="$prefix-web@$web_digest"
-dc() { sudo -u deploy docker compose --env-file .env -f compose.yaml "$@"; }
+phase=init
+trap 'echo "DEPLOY FAILED in phase: $phase (line $LINENO)" >&2' ERR
+log() { echo "[$(date -u +%H:%M:%S)] [$phase] $*"; }
 
-phase=prepare;   dc config --quiet; dc pull api web; dc up -d --wait db
-phase=backup;    f="/var/backups/ondo-shop/$(date -u +%Y%m%dT%H%M%SZ)-$sha.dump"
-                 dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$f"
-                 dc exec -T db pg_restore --list < "$f" > /dev/null
-phase=migration; dc run --rm migrate
-phase=rollout;   dc up -d --no-deps api web
-phase=verify;    ok=false
-                 for i in $(seq 1 30); do
-                   curl -fsS http://127.0.0.1:8080/health/ready >/dev/null && curl -fsS http://127.0.0.1:8081/ >/dev/null && { ok=true; break; }
-                   sleep 3
-                 done
-                 [[ $ok == true ]]
-                 actual=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(dc ps -q api)")
-                 [[ $actual == "$sha" ]]
-phase=record;    sed -i "s|^API_IMAGE=.*|API_IMAGE=$API_IMAGE|; s|^WEB_IMAGE=.*|WEB_IMAGE=$WEB_IMAGE|" .env
-                 cp -f current-release.json previous-release.json 2>/dev/null || true
-                 printf '{"sha":"%s","api_digest":"%s","web_digest":"%s"}\n' "$sha" "$api_digest" "$web_digest" > current-release.json
-                 echo "$(date -u +%FT%TZ) success $sha" >> deploy-history.log
+sha=${1:?SHA}; api_digest=${2:?API_DIGEST}; web_digest=${3:?WEB_DIGEST}; actor=${4:-${SUDO_USER:-unknown}}
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "Bad SHA" >&2; exit 2; }
+[[ $api_digest =~ ^sha256:[0-9a-f]{64}$ && $web_digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Bad digest" >&2; exit 2; }
+api_image="$PREFIX/api@$api_digest"
+web_image="$PREFIX/web@$web_digest"
+release_id=${sha:0:12}
+
+# Chống hai lần deploy chạy chồng lên nhau trên VPS (kể cả khi một người chạy tay).
+exec 9>"$LOCK"
+flock -n 9 || { echo "Another deploy is running. Try again later." >&2; exit 75; }
+
+cd "$RUN_DIR"
+
+# docker compose chạy bằng user deploy, vì token GHCR nằm trong ~deploy/.docker/config.json.
+# QUAN TRỌNG: sudo xóa biến môi trường của root (env_reset), nên phải truyền digest MỚI bằng "env" ngay
+# trong lệnh. Biến môi trường được ưu tiên hơn giá trị cùng tên trong .env.
+dc() {
+  sudo -u deploy env API_IMAGE="$api_image" WEB_IMAGE="$web_image" RELEASE_ID="$release_id" \
+    docker compose --project-directory "$RUN_DIR" "$@"
+}
+
+phase=prepare
+log "release $release_id by $actor"
+dc config --quiet
+resolved=$(dc config --images)                  # in tên image đã phân giải, không in bí mật
+log "images: $(echo "$resolved" | tr '\n' ' ')"
+grep -qF "$api_image" <<< "$resolved" || { echo "Compose did not pick the new API image" >&2; false; }
+
+phase=backup
+install -d -m 700 "$BACKUP_DIR"
+dump="$BACKUP_DIR/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-$release_id.dump"
+dc up -d --wait db
+dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$dump"
+# Đọc được mục lục: file không cụt. Đây CHƯA phải bằng chứng khôi phục được (xem Bài 13).
+dc exec -T db pg_restore --list < "$dump" > /dev/null
+log "backup $(du -h "$dump" | cut -f1) $dump"
+ls -1t "$BACKUP_DIR"/pre-deploy-*.dump | tail -n +$((KEEP_PREDEPLOY_BACKUPS + 1)) | xargs -r rm --
+
+phase=pull
+dc pull api web
+
+phase=migrate
+dc run --rm migrate                               # exit khác 0 → dừng ở đây, API cũ vẫn chạy
+
+phase=rollout
+previous_api=$(grep '^API_IMAGE=' .env | cut -d= -f2-)
+previous_web=$(grep '^WEB_IMAGE=' .env | cut -d= -f2-)
+dc up -d --no-deps api web
+
+phase=verify
+ready=0
+for _ in $(seq 1 30); do                          # API .NET cần vài giây để khởi động
+  if curl -fsS -m 3 http://127.0.0.1:8080/health/ready > /dev/null 2>&1; then ready=1; break; fi
+  sleep 3
+done
+if (( ready == 0 )); then
+  echo "API not ready after 90s. Containers now run the NEW (broken) version." >&2
+  echo "To go back: sudo ondo-rollback 1   (previous: $previous_api / $previous_web)" >&2
+  false
+fi
+running_rev=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$(dc ps -q api)")
+[[ $running_rev == "$sha" ]] || { echo "Running revision '$running_rev' != $sha" >&2; false; }
+curl -fsS -m 5 http://127.0.0.1:8081/ > /dev/null
+
+phase=record
+# Chỉ SAU KHI verify qua mới ghi bản mới vào .env (giữ chủ sở hữu deploy, quyền 600).
+tmp=$(mktemp)
+sed -e "s|^API_IMAGE=.*|API_IMAGE=$api_image|" \
+    -e "s|^WEB_IMAGE=.*|WEB_IMAGE=$web_image|" \
+    -e "s|^RELEASE_ID=.*|RELEASE_ID=$release_id|" .env > "$tmp"
+install -o deploy -g deploy -m 600 "$tmp" .env
+rm -f "$tmp"
+[[ -f release.json ]] && cp release.json previous-release.json
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+printf '{"sha":"%s","api":"%s","web":"%s","deployed_at":"%s","by":"%s"}\n' \
+  "$sha" "$api_image" "$web_image" "$now" "$actor" > release.json
+echo "$now success $sha api=$api_digest web=$web_digest by=$actor" >> deploy-history.log
+chown deploy:deploy release.json deploy-history.log
+[[ -f previous-release.json ]] && chown deploy:deploy previous-release.json
+log "done: $release_id is live"
 ```
 
-| Pha | Lỗi ở đây nghĩa là |
-|---|---|
-| prepare | Cấu hình hoặc registry có vấn đề; production **chưa bị đụng** |
-| backup | Không có điểm khôi phục → **dừng**, không migrate |
-| migration | Schema có thể đã đổi một phần → xem DB **trước khi** thử lại |
-| rollout / verify | App mới không lên đúng → cân nhắc rollback app ([[Bài 13 - Rollback, backup và khôi phục\|Bài 13]]) |
-| record | Chỉ chạy khi mọi thứ đã đúng |
+| Pha | Làm gì | Lỗi ở đây nghĩa là |
+|---|---|---|
+| `prepare` | Kiểm `compose.yaml` và chắc Compose dùng **đúng** image mới | Cấu hình sai; production **chưa bị đụng** |
+| `backup` | `pg_dump` trước khi đụng schema; giữ 10 bản gần nhất | Không có điểm khôi phục → **dừng**, không migrate |
+| `pull` | Kéo hai image mới | Token GHCR hết hạn, sai `PREFIX`; production chưa bị đụng |
+| `migrate` | Áp migration bằng image mới | Schema có thể đã đổi một phần → xem DB **trước khi** thử lại; API cũ vẫn chạy |
+| `rollout` | Thay container `api`, `web` | Vài giây 502 như [[Bài 9 - CI-CD là gì và vì sao cần#Phần 4. Bốn chiến lược deploy\|Bài 9]] |
+| `verify` | Chờ ready tối đa 90 giây, so nhãn `revision` với SHA, gọi `web` | **Bản mới đang chạy nhưng hỏng**: script in sẵn lệnh `sudo ondo-rollback 1` |
+| `record` | Ghi image mới vào `.env`, `release.json`, lịch sử | Chỉ chạy khi mọi thứ đã đúng |
 
-- Digest mới chỉ được ghi vào `.env` **sau khi** kiểm tra xong. Deploy lỗi giữa chừng thì `.env` vẫn trỏ bản cũ, nên một lần `docker compose up -d` bằng tay sẽ đưa về bản đang tốt.
-- `dc` chạy Compose bằng user `deploy`, để dùng thông tin đăng nhập GHCR đã lưu ở [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Phần 7. VPS kéo image riêng tư từ GHCR|Bài 6]].
-- `flock` chặn hai lần deploy chạy cùng lúc trên VPS. `current-release.json` + `deploy-history.log` trả lời "đang chạy gì, ai deploy lúc nào".
+Lỗi ở bất kỳ pha nào: script in `DEPLOY FAILED in phase: <tên pha>` và thoát mã khác 0, job GitHub đỏ.
+
+> [!warning] Cái bẫy `sudo` + biến môi trường (hàm `dc`)
+> Script chạy bằng root, nhưng `docker compose` phải chạy bằng `deploy` (token GHCR nằm ở `~deploy`). Cách tự nhiên là `export API_IMAGE=...` rồi `sudo -u deploy docker compose ...`. **Không chạy**: `sudo` mặc định **xóa** biến môi trường (`env_reset`), nên Compose không thấy `API_IMAGE` mới, lặng lẽ dùng giá trị **cũ** trong `.env`, và "deploy thành công" bản cũ. Hàm `dc` truyền biến **bên trong** lệnh: `sudo -u deploy env API_IMAGE=... docker compose ...`. Biến môi trường được Compose ưu tiên hơn `.env` **[Chính thức]** ([Compose: environment variables precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/)). Pha `prepare` còn kiểm lại bằng `dc config --images` để chắc chắn.
+
+### Ba file trả lời "production đang chạy gì, ai deploy"
+
+| File trong `/opt/ondo-shop/run` | Chứa | Dùng để |
+|---|---|---|
+| `release.json` | Bản **đang chạy**: SHA, hai image, giờ, người deploy | Trả lời nhanh "đang chạy gì" |
+| `previous-release.json` | Bản **ngay trước** đó | Xem nhanh bản trước; chỉ nhớ **một** bản |
+| `deploy-history.log` | **Mọi** lần deploy thành công, mỗi dòng một lần, có `by=` | `ondo-rollback` đọc file này để quay về bản bất kỳ ([[Bài 13 - Rollback, backup và khôi phục\|Bài 13]]) |
+
+Trên GitHub, tab **Deployments** của repo (cột bên phải trang chính → *Environments* → `production`) cũng ghi mỗi lần job `deploy-production` chạy: commit nào, ai kích hoạt, ai duyệt. Hai nguồn bổ sung nhau: GitHub biết ai bấm, VPS biết thứ gì thật sự đang chạy.
+
+- Digest mới chỉ được ghi vào `.env` **sau khi** verify qua. Lỗi ở `migrate` hay trước đó thì container cũ vẫn chạy và `.env` vẫn trỏ bản cũ. Lỗi ở `verify` thì container **mới** đang chạy: dùng `sudo ondo-rollback 1`, đừng chỉ `docker compose up -d`.
+- `flock` chặn hai lần deploy chạy cùng lúc trên VPS, kể cả khi bạn chạy tay lúc CI đang chạy (mã 75).
 
 ## Phần 3. Job deploy và Environments
 
-Thêm vào `ci.yml` của [[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]]:
+Job cuối trong `.github/workflows/ci.yml` của dự án mẫu ([[Bài 10 - CI với GitHub Actions và GHCR|Bài 10]] đã đọc phần trước nó):
 
 ```yaml
   deploy-production:
     needs: publish
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://shop.example.com
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    environment: production          # có người duyệt nếu bạn bật Required reviewers (Lab 4)
     concurrency:
       group: deploy-production
-      cancel-in-progress: false
+      cancel-in-progress: false      # lần sau CHỜ lần trước xong, không hủy giữa chừng
     steps:
-      - name: Deploy over SSH
+      - name: Chuẩn bị khóa SSH của CI
         env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+          KEY: ${{ secrets.VPS_SSH_KEY }}          # bí mật: khóa riêng
+          KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }} # công khai: host key của VPS (ssh-keyscan)
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KEY" > ~/.ssh/id_ci
+          chmod 600 ~/.ssh/id_ci
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes deploy@${{ vars.VPS_HOST }} \
-            "${{ github.sha }} ${{ needs.publish.outputs.api_digest }} ${{ needs.publish.outputs.web_digest }}"
-      - name: Smoke test from the Internet
-        run: curl -fsS "https://shop.example.com/api/v1/product?Paginator.PageSize=1"
+      - name: Gửi lệnh deploy cho wrapper trên VPS
+        run: >
+          ssh -i ~/.ssh/id_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+          deploy@${{ vars.VPS_HOST }}
+          "${{ github.sha }} ${{ needs.publish.outputs.api_digest }} ${{ needs.publish.outputs.web_digest }} ${{ github.actor }}"
+      - name: Smoke test từ Internet
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS -m 10 "https://${{ vars.SITE_HOST }}/api/v1/product" | grep -q '"success":true'; then exit 0; fi
+            sleep 3
+          done
+          echo "Website không trả danh sách sản phẩm từ Internet" >&2
+          exit 1
 ```
 
-- **Environment** `production` giữ secret riêng và có **required reviewers**: job dừng chờ người duyệt **[Chính thức]** ([Managing environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)). Với repo **riêng tư**, required reviewers phụ thuộc gói GitHub của bạn; kiểm tra trước. Bỏ reviewer thì thành Continuous Deployment.
-- `concurrency` với `cancel-in-progress: false`: tối đa **một** đang chạy và **một** đang chờ trong nhóm; lần mới hơn **thay thế** lần đang chờ cũ (không phải hàng đợi) **[Chính thức]** ([Control concurrency](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)). Deploy **không** dùng `cancel-in-progress: true`: hủy giữa pha migration là tình huống tệ nhất.
-- Bước cuối kiểm tra **từ Internet**, không chỉ trên VPS: DNS, TLS, Nginx cũng nằm trên đường đi.
+| Dòng | Vì sao |
+|---|---|
+| `if: vars.DEPLOY_ENABLED == 'true'` | Job chỉ chạy khi bạn bật biến repo này ([[Lab 4 - CD tự động và diễn tập rollback\|Lab 4]]); trước đó merge chỉ tạo image |
+| `environment: production` | Secret `VPS_SSH_KEY` chỉ job này đọc được; nếu Environment có **required reviewers** thì job dừng chờ người duyệt bấm nút **[Chính thức]** ([Managing environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)). Với gói Free, required reviewers chỉ có cho **repo công khai**. Bỏ reviewer thì thành Continuous Deployment |
+| `concurrency` riêng, `cancel-in-progress: false` | Tối đa **một** đang chạy và **một** đang chờ; lần mới hơn **thay** lần đang chờ cũ (không phải hàng đợi) **[Chính thức]** ([Control concurrency](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)). Không bao giờ hủy giữa pha migration |
+| `VPS_KNOWN_HOSTS` + `StrictHostKeyChecking=yes` | Runner kiểm host key của VPS thay vì tin mù; giá trị lấy bằng `ssh-keyscan` và **đối chiếu** fingerprint như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu\|Bài 6]] |
+| Dòng gửi lên: `SHA API WEB actor` | Đúng 4 phần wrapper chờ. `github.actor` là tên GitHub người kích hoạt |
+| Smoke test từ Internet | Kiểm cả DNS, TLS, Nginx, không chỉ trên VPS. Thử 10 lần cách 3 giây |
+
+Nơi đặt từng giá trị (Settings của repo):
+
+| Tên | Loại | Ở đâu | Giá trị |
+|---|---|---|---|
+| `DEPLOY_ENABLED` | Variable | Settings → Secrets and variables → Actions → **Variables** (mức repo) | `true` |
+| `VPS_SSH_KEY` | **Secret** | Settings → Environments → `production` → Environment secrets | Toàn bộ file `ondo_ci` (khóa riêng) |
+| `VPS_KNOWN_HOSTS` | Variable | Environment `production` | Kết quả `ssh-keyscan -t ed25519 IP_VPS` |
+| `VPS_HOST` | Variable | Environment `production` | IP hoặc tên miền VPS |
+| `SITE_HOST` | Variable | Environment `production` | `shop.example.com` |
 
 ### Staging: có cần không?
 
@@ -159,7 +323,7 @@ Phần này để hiểu, không có lab riêng. **Staging** là bản sao của
 Những điều bắt buộc nếu làm staging **[Đề xuất]**:
 
 - **Database riêng**, không bao giờ trỏ vào DB production. Dữ liệu thử là dữ liệu giả hoặc bản sao **đã xóa thông tin cá nhân**.
-- **Secret riêng**: JWT key, key Groq, key gửi email, khóa CI khác production. Lộ staging không được lộ production.
+- **Secret riêng**: mật khẩu DB, khóa cookie, key Groq, key gửi email, khóa CI khác production. Lộ staging không được lộ production.
 - **Không gửi email thật cho khách**: dùng hộp thư thử của dịch vụ gửi email, hoặc chỉ cho phép gửi tới địa chỉ của bạn.
 - Chặn công cụ tìm kiếm và người lạ: basic auth trên Nginx hoặc chỉ mở cho IP của bạn.
 
@@ -168,11 +332,13 @@ Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều n
 ## Tóm tắt nhớ nhanh
 
 - Pipeline chạy đúng chuỗi lệnh Bài 11; bạn không còn SSH để deploy.
-- Khóa CI: `restrict,command=` → wrapper kiểm tra tham số → sudoers đúng một script.
+- `deploy` ở nhóm `docker` nên khóa CI **bắt buộc** bị ép chạy wrapper.
+- Khóa CI: `restrict,command=` → wrapper kiểm tra 4 tham số → sudoers đúng một script, script do root sở hữu.
+- `sudo` xóa biến môi trường: truyền digest mới bằng `sudo -u deploy env API_IMAGE=... docker compose`.
 - Script chia pha; backup lỗi thì không migrate; migrate lỗi thì không rollout.
 - Digest mới chỉ vào `.env` sau khi kiểm tra xong.
 - `flock` trên VPS + `concurrency` không hủy giữa chừng trên GitHub.
-- Environment production có reviewer; smoke test từ Internet; ghi `current-release.json`.
+- Environment production có reviewer; smoke test từ Internet; `release.json` = đang chạy, `deploy-history.log` = mọi lần, kèm người deploy.
 
 ## Nguồn chính nên đọc
 - [Managing environments for deployment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)
@@ -228,20 +394,45 @@ Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều n
 > - D. Vì `.env` chỉ đọc được, script không sửa được
 >
 > > [!success]- Đáp án: A
-> > Ghi sau cùng nên lỗi giữa chừng không làm "bản tốt" bị quên; `up -d` bằng tay đưa về bản cũ.
+> > Ghi sau cùng nên "bản tốt" không bị quên. Nhưng lúc này container **mới** (hỏng) đang chạy: quay về bằng `sudo ondo-rollback 1`.
+
+> [!question] 6. Bạn viết script `export API_IMAGE=...mới...; sudo -u deploy docker compose up -d api`. Job xanh nhưng nhãn `revision` là commit cũ. Vì sao?
+> - A. GHCR trả về image cũ vì cache
+> - B. `sudo` xóa biến, Compose đọc digest cũ trong `.env`
+> - C. `up -d` không bao giờ đổi image đang chạy
+> - D. User `deploy` không có quyền đọc biến môi trường
+>
+> > [!success]- Đáp án: B
+> > `env_reset` của sudo bỏ `API_IMAGE` vừa export. Truyền bằng `sudo -u deploy env API_IMAGE=... docker compose ...`, và kiểm bằng `docker compose config --images`.
 
 ## Thực hành
 
 Phần thực hành chính là [[Lab 4 - CD tự động và diễn tập rollback]].
 
-### Bài tập 1: Đọc script thật
-Mở `deploy-release.sh` trong [[Phụ lục - Bộ mẫu deploy-playbook|Phụ lục]]. Chỉ ra: dòng kiểm tra tham số, dòng `flock`, các `phase=`, chỗ ghi `previous-release.json`. So với script rút gọn ở Phần 2: bản gốc có thêm gì?
+### Bài tập 1: Thử wrapper trên máy, không cần VPS
+**Máy cá nhân · PowerShell**, thư mục `ondo-shop-mau/deploy/vps`. Lệnh dưới chạy wrapper trong một container Ubuntu, thay `sudo` bằng một lệnh giả chỉ in ra nó được gọi với gì:
+
+```powershell
+docker run --rm -v "${PWD}:/s:ro" ubuntu:24.04 bash -c '
+  mkdir -p /tmp/b; printf "#!/bin/sh\necho SUDO-CALLED: \"\$@\"\n" > /tmp/b/sudo; chmod +x /tmp/b/sudo; export PATH=/tmp/b:$PATH
+  S=$(printf "a%.0s" {1..40}); D=sha256:$(printf "b%.0s" {1..64})
+  for c in "$S $D $D octocat" "rm -rf /" "$S $D $D bad;name" "$S $D $D a b"; do
+    SSH_ORIGINAL_COMMAND="$c" bash /s/ondo-deploy-wrapper; echo "  -> exit $?"
+  done'
+```
+
+> [!success]- Kết quả [Đã chạy]
+> Dòng hợp lệ: `SUDO-CALLED: -n /usr/local/sbin/ondo-deploy-release aaaa... sha256:bbbb... sha256:bbbb... octocat` rồi `exit 0`. Ba dòng còn lại: `Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]` và `exit 2`, không gọi gì. Đây chính là điều xảy ra khi kẻ xấu cầm khóa CI gửi lệnh lạ.
 
 ### Bài tập 2: Đối chiếu với Bài 11
-Đặt lệnh bạn gõ ở Bài 11 cạnh script Phần 2. Đánh dấu dòng nào giống hệt, dòng nào được thêm, và vì sao thêm.
+Đặt lệnh bạn gõ ở Bài 11 Phần 3 cạnh `ondo-deploy-release`. Đánh dấu dòng nào giống hệt, dòng nào được thêm, và vì sao thêm. Tìm dòng duy nhất trong Bài 11 **không** có trong script, và giải thích vì sao.
+
+> [!success]- Gợi ý
+> Không có `docker compose run --rm admin`: tạo admin là việc một lần lúc dựng hệ thống, không phải mỗi lần deploy.
 
 > [!todo] Tiêu chí tự kiểm tra
-> - [ ] Vẽ được đường đi: merge → CI → GHCR → (duyệt) → SSH wrapper → script → `current-release.json`.
+> - [ ] Vẽ được đường đi: merge → CI → GHCR → (duyệt) → SSH wrapper → sudo → script → `release.json`.
+> - [ ] Giải thích được cái bẫy `sudo` xóa biến môi trường.
 > - [ ] Nói được pha nào lỗi thì production còn nguyên, pha nào thì không.
 > - [ ] Giải thích vì sao khóa CI lộ ra vẫn không mở được shell.
 

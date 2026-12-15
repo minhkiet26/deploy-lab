@@ -13,15 +13,29 @@ ping_hc() { curl -fsS -m 10 --retry 3 -o /dev/null "${HC_URL}$1" || true; }
 trap 'ping_hc /fail' ERR
 ping_hc /start
 
+# Dùng CHUNG khóa với ondo-deploy-release: không dump giữa lúc migration đang đổi schema.
+# Đang deploy thì chờ tối đa 15 phút.
+exec 9>/var/lock/ondo-deploy.lock
+flock -w 900 9
+
 out_dir=/var/backups/ondo-shop
 install -d -m 700 "$out_dir"
-out="$out_dir/nightly-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+plain="$out_dir/.nightly-$stamp.dump"          # bản chưa mã hóa, chỉ tồn tại vài giây
+out="$out_dir/nightly-$stamp.dump.age"
+trap 'rm -f "$plain"' EXIT
 
-# root gọi docker trực tiếp (không cần token GHCR cho việc exec vào db)
-docker compose --project-directory /opt/ondo-shop/run exec -T db \
-  pg_dump -U postgres -d ondo_shop -Fc | age -r "$AGE_RECIPIENT" > "$out"
+dc() { docker compose --project-directory /opt/ondo-shop/run "$@"; }   # root gọi docker trực tiếp
+dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$plain"
+# "Đọc được mục lục": pg_restore liệt kê được các bảng trong file → file không cụt, đúng định dạng.
+# Đây CHƯA phải bằng chứng khôi phục được; bằng chứng là restore thử (Bài 13 Phần 5, Lab 5).
+dc exec -T db pg_restore --list < "$plain" > /dev/null
+age -r "$AGE_RECIPIENT" -o "$out" "$plain"
 [[ -s $out ]]                                   # file rỗng = lỗi
+rm -f "$plain"
 
+# Chỉ CHÉP lên object storage, không xóa gì ở đó: key trên VPS chỉ cần quyền ghi.
+# Bản cũ ngoài VPS do lifecycle rule của bucket tự xóa (Bài 13).
 rclone --config /etc/ondo-backup/rclone.conf copy "$out" "$RCLONE_REMOTE/"
 find "$out_dir" -name 'nightly-*.dump.age' -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
 

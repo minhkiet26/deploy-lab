@@ -11,9 +11,12 @@ nguon_kiem_tra: 2026-12-09
 > Phân biệt **[[Rollback]] app** (đổi image), **rollback frontend** (đổi digest image `web`) và **khôi phục dữ liệu** (restore backup). Backup PostgreSQL bằng `pg_dump` đúng cách, **tự động hóa** mỗi đêm (mã hóa, đưa **ra khỏi VPS**, cảnh báo khi không chạy), và **chứng minh** backup dùng được bằng cách restore thử. Đặt [[RPO và RTO]] cho Ondo-Shop bằng con số.
 > **Thời gian:** khoảng 100 phút · **Cần:** [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]]
 
+> [!info] Mức kiểm chứng
+> Script và file systemd là file thật trong `ondo-shop-mau/deploy/vps/`. [Đã chạy]: `ondo-backup` chạy trọn trên DB của lab (dump, đọc mục lục, mã hóa bằng `age`, bản giải mã ra đúng định dạng PostgreSQL; `rclone` và Healthchecks được thay bằng bản giả). Thứ tự khôi phục ở Phần 5 đã chạy thật trên PostgreSQL 17. `ondo-rollback` qua `bash -n`; cấu hình `rclone`, Healthchecks, systemd theo tài liệu chính thức được dẫn link.
+
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Pha nào trong script deploy mà lỗi thì production chưa bị đụng?
-> 2. `current-release.json` và `previous-release.json` dùng để làm gì?
+> 2. `release.json`, `previous-release.json` và `deploy-history.log` khác nhau thế nào?
 > 3. Rollback ở Lab 4 mất bao nhiêu phút? Vì sao nhanh (hoặc chậm)?
 >
 > Trả lời ra giấy hoặc nói thành lời, rồi mới đọc tiếp.
@@ -34,10 +37,29 @@ Backup chỉ có giá trị khi **đã restore thử thành công**.
 | **Rollback frontend** | Chạy lại digest `web` cũ (cùng lần deploy với API, hoặc riêng) | Vài giây | Không |
 | **Khôi phục dữ liệu** | Restore từ backup | Lâu hơn | **Mọi dữ liệu sau thời điểm backup** |
 
-Bản lỗi chỉ ở code → rollback app. Migration làm hỏng dữ liệu → **phải** khôi phục, và chấp nhận mất phần dữ liệu từ lúc backup tới giờ. Vì vậy script deploy backup **ngay trước** migration ([[Bài 12 - CD tự động qua SSH#Phần 2. Script deploy trên VPS: các pha|Bài 12]]).
+Bản lỗi chỉ ở code → rollback app. Migration làm hỏng dữ liệu → **phải** khôi phục, và chấp nhận mất phần dữ liệu từ lúc backup tới giờ. Vì vậy script deploy backup **ngay trước** migration ([[Bài 12 - CD tự động qua SSH#Phần 2. Script deploy trên VPS: bảy pha|Bài 12]]).
+
+### Rollback app bằng `ondo-rollback`
+
+`/usr/local/sbin/ondo-rollback` (cài ở Bài 12) đọc `deploy-history.log`, cho bạn chọn một bản đã từng deploy thành công, rồi gọi **chính** `ondo-deploy-release` với SHA và digest của bản đó. Tức là rollback đi qua đủ 7 pha: có backup, có migrate (không làm gì nếu không còn migration mới), có verify.
+
+```bash
+# VPS · user của bạn, có sudo (KHÔNG phải khóa CI)
+sudo ondo-rollback                  # liệt kê: 0 = đang chạy, 1 = bản trước, 2 = trước nữa...
+sudo ondo-rollback 1                # quay cả api và web về bản số 1, hỏi "Gõ yes" trước khi làm
+sudo ondo-rollback 1 --web-only     # chỉ đổi web về bản số 1, giữ API đang chạy
+```
+
+| Cách quay lại | Ưu | Giới hạn |
+|---|---|---|
+| `sudo ondo-rollback N` | Bản bất kỳ trong lịch sử; không cần GitHub; có hỏi xác nhận | Image cũ phải **còn trên GHCR**: đừng xóa package version cũ |
+| Nút **Re-run** một lượt CI cũ trên GitHub | Không cần SSH | Chỉ chạy lại được lượt trong **30 ngày**; chạy lại **cả** workflow; có thể kẹt sau người duyệt |
+| `git revert` rồi merge | Lịch sử Git sạch, bản mới qua đủ CI | Chậm nhất (build lại), không dùng khi đang cháy |
+
+Khi đang có sự cố: `ondo-rollback` trước cho khách dùng được, rồi `git revert` để `main` không còn chứa lỗi (nếu không, lần merge sau đưa lỗi trở lại).
 
 > [!warning] Rollback app khi schema đã đổi
-> Script mẫu chỉ cho phép rollback app tự động khi người vận hành bật cờ `ALLOW_APP_ROLLBACK` và **xác nhận schema tương thích**. Đó là lý do expand–contract ([[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8]]).
+> Rollback **không** hoàn tác migration. `ondo-rollback` nhắc điều đó trước khi hỏi `yes`: bản cũ phải chạy được với schema hiện tại. Đó là lý do expand–contract ([[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8]]). Không chắc thì thử bản cũ trên lab với một bản dump mới nhất trước.
 
 ## Phần 2. Backup PostgreSQL bằng `pg_dump`
 
@@ -53,6 +75,8 @@ ls -lh "$f"
 - `-Fc` (custom format) nén sẵn và cho `pg_restore` chọn lọc.
 - `pg_dump` **không** chứa role (`ondo_app`) và đối tượng toàn cụm. Sao lưu thêm bằng `pg_dumpall --globals-only` hoặc giữ `init-db.sh` + mật khẩu trong kho bí mật **[Chính thức]** ([pg_dumpall](https://www.postgresql.org/docs/17/app-pg-dumpall.html)).
 - `-T` tắt TTY để luồng nhị phân không bị hỏng.
+
+**"Đọc được mục lục" nghĩa là gì?** File dump dạng `-Fc` có một phần mục lục (danh sách bảng, index, dữ liệu nằm ở đâu trong file). `pg_restore --list` chỉ đọc phần đó và in ra; đọc được nghĩa là file **không cụt**, đúng định dạng PostgreSQL. Nó **chưa** chứng minh dữ liệu bên trong khôi phục được (khối dữ liệu có thể hỏng, thiếu role, sai thứ tự). Bằng chứng thật chỉ có ở Phần 5: restore thử.
 
 > [!info] Vì sao không chép thẳng thư mục volume?
 > Chép file dữ liệu khi PostgreSQL đang chạy có thể cho bản **không nhất quán**. `pg_dump` đi qua chính PostgreSQL nên an toàn khi đang chạy. Snapshot ổ đĩa của nhà cung cấp là lớp **bổ sung**, không thay `pg_dump`.
@@ -73,15 +97,20 @@ ls -lh "$f"
 
 | Thứ | Nằm ở đâu | Cách giữ |
 |---|---|---|
-| Dữ liệu PostgreSQL (đơn hàng, user, **vector embedding** sản phẩm) | Volume `db` | `pg_dump` tự động, Phần 4 |
-| Role `ondo_app`, mật khẩu, JWT key, token GHCR, key Groq | `.env`, `init-db.sh` | Trình quản lý mật khẩu, **không** chép theo lịch |
-| Ảnh sản phẩm | **Cloudinary**: Ondo-Shop upload thẳng lên đó, không ghi xuống đĩa VPS | Nằm ngoài VPS sẵn. Rủi ro còn lại là mất tài khoản Cloudinary hoặc lỡ tay xóa |
-| Image `api`, `web` | GHCR | Đã có theo digest, không cần backup |
-| Model Ollama | Volume `ollama-models` ([[Bài 14 - Đưa phần AI của Ondo-Shop lên production\|Bài 14]]) | Không backup; tải lại bằng `ollama pull` |
-| Cấu hình Nginx, `compose.yaml` | VPS | Ghi trong sổ vận hành; chứng chỉ xin lại được |
+| Dữ liệu PostgreSQL (sản phẩm, user, **vector** của trợ lý AI) | Volume `pgdata` | `pg_dump` tự động, Phần 4. Vector mất thì tạo lại được bằng `reindex` ([[Bài 14 - Đưa phần AI của Ondo-Shop lên production\|Bài 14]]) |
+| Mật khẩu DB, `ADMIN_EMAIL`, key Groq, token GHCR | `.env` trên VPS | Trình quản lý mật khẩu, **không** chép theo lịch |
+| Role `ondo_app` | Cụm PostgreSQL, tạo bởi `init-db.sh` | `init-db.sh` có trong repo; mật khẩu trong trình quản lý mật khẩu |
+| Khóa cookie đăng nhập | Volume `dpkeys` | Không backup. Mất thì mọi người phải đăng nhập lại, không mất dữ liệu |
+| Ảnh sản phẩm | Dự án mẫu chỉ lưu **đường link** (`ImageUrl`). Ondo-Shop thật upload thẳng lên **Cloudinary** (dịch vụ lưu ảnh) | Nằm ngoài VPS sẵn. Rủi ro còn lại là mất tài khoản dịch vụ ảnh hoặc lỡ tay xóa |
+| Image `api`, `web` | GHCR | Đã có theo digest; **giữ** các bản cũ để rollback |
+| Model Ollama | Volume `ollama` | Không backup; tải lại bằng `ollama pull` |
+| `compose.yaml`, `init-db.sh`, script | Repo (`ondo-shop-mau/deploy`) | Đã có trong Git |
+| Cấu hình Nginx sau Certbot, `backup.env`, `rclone.conf` | VPS | Chép về [[Sổ vận hành mẫu\|sổ vận hành]] (bỏ bí mật); chứng chỉ xin lại được |
+
+Danh sách này cũng là danh sách việc khi dựng lại VPS: [[Dựng lại VPS từ đầu]].
 
 > [!info] Khi nào ảnh phải backup cùng DB?
-> Nếu một dự án lưu file upload **trên đĩa VPS** (ví dụ thư mục `uploads`), thư mục đó phải nằm trên một volume riêng và được backup **cùng lúc** với database: DB trỏ tới file, thiếu một trong hai là hỏng. Đó là lý do nhiều dự án đẩy file sang object storage ngay từ đầu, như Ondo-Shop với Cloudinary.
+> Nếu một dự án lưu file upload **trên đĩa VPS** (ví dụ thư mục `uploads`), thư mục đó phải nằm trên một volume riêng và được backup **cùng lúc** với database: DB trỏ tới file, thiếu một trong hai là hỏng. Đó là lý do nhiều dự án đẩy file sang [[Object storage|object storage]] ngay từ đầu.
 
 ## Phần 4. Tự động hóa backup
 
@@ -99,13 +128,15 @@ flowchart LR
 
 ### Khóa mã hóa: public key trên VPS, private key ở chỗ khác
 
-Trên **máy cá nhân** (không phải VPS):
+`age` là công cụ mã hóa file đơn giản: mã hóa bằng **public key** (công khai được), chỉ **private key** giải mã được. Tạo cặp khóa trên **máy cá nhân** (không phải VPS):
 
-```bash
-age-keygen -o ondo-backup-key.txt      # in ra public key dạng age1...
+```powershell
+# Máy cá nhân · PowerShell
+winget install FiloSottile.age          # cài age (mở lại PowerShell sau khi cài)
+age-keygen -o ondo-backup-key.txt       # dòng "Public key: age1..." in ra màn hình
 ```
 
-- Chỉ **public key** (`age1...`) được đưa lên VPS, vào `/etc/ondo-backup/recipients.txt`. Có thể ghi nhiều dòng (ví dụ thêm khóa của người thứ hai); ai có một trong các private key tương ứng đều giải mã được **[Chính thức]** ([age README](https://github.com/FiloSottile/age/blob/main/README.md)).
+- Chỉ **public key** (`age1...`) được đưa lên VPS, vào biến `AGE_RECIPIENT` **[Chính thức]** ([age README](https://github.com/FiloSottile/age/blob/main/README.md)).
 - **Private key** (`ondo-backup-key.txt`) cất ở **hai** nơi: máy bạn và trình quản lý mật khẩu. Kẻ chiếm được VPS lấy được file backup cũng không đọc được.
 
 > [!danger] Mất private key = mất backup
@@ -113,58 +144,81 @@ age-keygen -o ondo-backup-key.txt      # in ra public key dạng age1...
 
 ### Script `ondo-backup`
 
+`deploy/vps/ondo-backup`:
+
 ```bash
 #!/usr/bin/env bash
-# /usr/local/sbin/ondo-backup  (root:root 755)
+# /usr/local/sbin/ondo-backup   (root:root, 0755) — chạy mỗi đêm bởi ondo-backup.timer (Bài 13, Lab 5).
+# Việc làm: pg_dump → mã hóa bằng age (public key) → chép ra object storage bằng rclone → báo Healthchecks.
+# Cấu hình nằm ở /etc/ondo-backup/backup.env (root, 600):
+#   HC_URL=https://hc-ping.com/xxxxxxxx            # check "backup" trên Healthchecks.io
+#   AGE_RECIPIENT=age1...                           # PUBLIC key; private key KHÔNG nằm trên VPS
+#   RCLONE_REMOTE=offsite:ten-bucket/ondo-shop      # remote trong /etc/ondo-backup/rclone.conf
+#   KEEP_LOCAL_DAYS=7
 set -Eeuo pipefail
-conf=/etc/ondo-backup                       # thư mục root:root 700
-hc=$(cat "$conf/hc-url")                    # URL ping của dịch vụ giám sát
-trap 'curl -fsS -m 10 --retry 3 "$hc/fail" >/dev/null || true' ERR
-curl -fsS -m 10 --retry 3 "$hc/start" >/dev/null || true
+source /etc/ondo-backup/backup.env
 
-cd /opt/ondo-shop/run
-exec 9>/var/lock/ondo-deploy.lock           # cùng khóa với script deploy
-flock -w 900 9                              # đang deploy thì chờ tối đa 15 phút
+ping_hc() { curl -fsS -m 10 --retry 3 -o /dev/null "${HC_URL}$1" || true; }
+trap 'ping_hc /fail' ERR
+ping_hc /start
 
-name="$(date -u +%Y%m%dT%H%M%SZ)-nightly.dump"
-f="/var/backups/ondo-shop/$name"
-dc() { sudo -u deploy docker compose --env-file .env -f compose.yaml "$@"; }
-dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$f"
-dc exec -T db pg_restore --list < "$f" > /dev/null    # đọc được mục lục
-[[ $(stat -c %s "$f") -gt 10240 ]]                    # không phải file gần rỗng
+# Dùng CHUNG khóa với ondo-deploy-release: không dump giữa lúc migration đang đổi schema.
+# Đang deploy thì chờ tối đa 15 phút.
+exec 9>/var/lock/ondo-deploy.lock
+flock -w 900 9
 
-age -R "$conf/recipients.txt" -o "$f.age" "$f"
-rclone --config "$conf/rclone.conf" copyto "$f.age" "offsite:ondo-backups/daily/$name.age"
-rm -f "$f.age"
+out_dir=/var/backups/ondo-shop
+install -d -m 700 "$out_dir"
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+plain="$out_dir/.nightly-$stamp.dump"          # bản chưa mã hóa, chỉ tồn tại vài giây
+out="$out_dir/nightly-$stamp.dump.age"
+trap 'rm -f "$plain"' EXIT
 
-find /var/backups/ondo-shop -name '*.dump' -mtime +7 -delete              # trên VPS: 7 ngày
-rclone --config "$conf/rclone.conf" delete --min-age 30d offsite:ondo-backups/daily   # ngoài: 30 ngày
+dc() { docker compose --project-directory /opt/ondo-shop/run "$@"; }   # root gọi docker trực tiếp
+dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$plain"
+# "Đọc được mục lục": pg_restore liệt kê được các bảng trong file → file không cụt, đúng định dạng.
+# Đây CHƯA phải bằng chứng khôi phục được; bằng chứng là restore thử (Bài 13 Phần 5, Lab 5).
+dc exec -T db pg_restore --list < "$plain" > /dev/null
+age -r "$AGE_RECIPIENT" -o "$out" "$plain"
+[[ -s $out ]]                                   # file rỗng = lỗi
+rm -f "$plain"
 
-curl -fsS -m 10 --retry 3 "$hc" >/dev/null                 # báo thành công
+# Chỉ CHÉP lên object storage, không xóa gì ở đó: key trên VPS chỉ cần quyền ghi.
+# Bản cũ ngoài VPS do lifecycle rule của bucket tự xóa (Bài 13).
+rclone --config /etc/ondo-backup/rclone.conf copy "$out" "$RCLONE_REMOTE/"
+find "$out_dir" -name 'nightly-*.dump.age' -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
+
+echo "backup ok: $out ($(du -h "$out" | cut -f1))"
+ping_hc ""
 ```
 
 | Dòng | Vì sao |
 |---|---|
-| `trap ... ERR` + `set -e` | Bất kỳ lệnh nào lỗi: báo `/fail` rồi dừng, không chạy tiếp với file hỏng |
+| `source /etc/ondo-backup/backup.env` | Cấu hình riêng của máy nằm ngoài script: URL Healthchecks, public key, đích rclone. File quyền 600, chủ root |
+| `trap 'ping_hc /fail' ERR` + `set -e` | Bất kỳ lệnh nào lỗi: báo `/fail` rồi dừng, không chạy tiếp với file hỏng |
 | Ping `/start` rồi ping thành công | Dịch vụ giám sát đo được thời gian chạy và biết khi script **treo** **[Chính thức]** ([Healthchecks HTTP API](https://healthchecks.io/docs/http_api/)) |
-| `flock` trên **cùng** file khóa với deploy | Không dump giữa lúc migration đang đổi schema |
-| `pg_restore --list` + kiểm tra kích thước | Bắt lỗi "file 0 byte" kể ở đầu bài |
-| `-Fc` không gzip thêm | Custom format đã nén sẵn **[Chính thức]** ([pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html)) |
-| `age -R` | Mã hóa cho mọi public key trong file |
-| `rclone copyto` | Chép **một file** sang đúng tên đích **[Chính thức]** ([rclone copyto](https://rclone.org/commands/rclone_copyto/)) |
-| `rclone delete --min-age 30d` | Chỉ xóa file từ 30 ngày tuổi trở lên. Thử bằng `--dry-run` trước **[Chính thức]** ([rclone delete](https://rclone.org/commands/rclone_delete/), [filtering](https://rclone.org/filtering/)) |
+| `flock -w 900` trên **cùng** file khóa với deploy | Không dump giữa lúc migration đang đổi schema. Ngược lại, deploy chạy đúng lúc backup sẽ nhận `Another deploy is running` (mã 75): chạy lại job sau vài phút |
+| `pg_restore --list` trước khi mã hóa | Bắt file cụt, file 0 byte kể ở đầu bài. Sau khi mã hóa thì không đọc được nữa (VPS không có private key) |
+| `trap 'rm -f "$plain"' EXIT` | Bản chưa mã hóa luôn bị xóa, kể cả khi lỗi giữa chừng |
+| `rclone copy`, **không** `delete` | Chỉ chép lên. Key trên VPS chỉ cần quyền **ghi**: kẻ chiếm VPS không xóa được backup ngoài |
+| `find ... -mtime +7 -delete` | Trên VPS chỉ giữ 7 ngày |
 
-`rclone.conf` khai báo remote `offsite` kiểu S3-compatible (`type = s3`, `provider`, `access_key_id`, `secret_access_key`, `endpoint`) **[Chính thức]** ([rclone S3](https://rclone.org/s3/)). Dùng nhà cung cấp object storage **khác** nhà cung cấp VPS, hoặc ít nhất tài khoản khác.
+> [!info] Bản cũ ngoài VPS tự xóa bằng cách nào?
+> Bằng **lifecycle rule** (luật vòng đời) của bucket: cấu hình trên trang quản trị object storage, ví dụ "xóa object cũ hơn 30 ngày". Nhờ vậy key trên VPS không cần quyền xóa. Nếu nhà cung cấp có, bật thêm **object lock/versioning** để ngay cả ghi đè cũng không mất bản cũ.
 
-> [!warning] Khóa trên VPS xóa được backup?
-> Với cấu hình trên, ai chiếm được VPS cũng có `rclone.conf`, tức là **xóa được** cả backup ngoài. Cách chặt hơn **[Đề xuất]**: tạo access key **chỉ được ghi**, bỏ dòng `rclone delete`, và để **lifecycle rule** của bucket tự xóa bản cũ (nếu nhà cung cấp hỗ trợ, bật thêm object lock/versioning). Bắt đầu bằng bản đơn giản, nâng cấp khi đã chạy ổn.
+`/etc/ondo-backup/rclone.conf` khai báo remote `offsite` kiểu S3-compatible (`type = s3`, `provider`, `access_key_id`, `secret_access_key`, `endpoint`) **[Chính thức]** ([rclone S3](https://rclone.org/s3/)). Dùng nhà cung cấp object storage **khác** nhà cung cấp VPS, hoặc ít nhất tài khoản khác. Từng bước tạo bucket, key, file cấu hình: [[Lab 5 - Backup tự động và diễn tập khôi phục|Lab 5]].
+
+> [!note] Hai loại dump trên VPS
+> `pre-deploy-*.dump` (do `ondo-deploy-release` tạo, giữ 10 bản) **không** mã hóa, chỉ nằm trên VPS trong thư mục quyền 700: để khôi phục nhanh khi một migration hỏng. `nightly-*.dump.age` (do `ondo-backup` tạo) **mã hóa**, có bản ngoài VPS: để sống sót khi mất VPS.
 
 ### Chạy theo lịch bằng systemd timer
+
+Một **[[systemd timer]]** là "đồng hồ hẹn giờ" của Linux: đến giờ thì chạy một service. Cặp file trong `deploy/vps/systemd/`:
 
 ```ini
 # /etc/systemd/system/ondo-backup.service
 [Unit]
-Description=Ondo-Shop nightly PostgreSQL backup
+Description=Ondo-Shop nightly encrypted backup
 Wants=network-online.target
 After=network-online.target docker.service
 
@@ -176,12 +230,12 @@ ExecStart=/usr/local/sbin/ondo-backup
 ```ini
 # /etc/systemd/system/ondo-backup.timer
 [Unit]
-Description=Run ondo-backup every night
+Description=Run Ondo-Shop backup every night
 
 [Timer]
-# Giờ theo múi giờ của VPS (thường UTC): 19:30 UTC = 02:30 giờ Việt Nam
-OnCalendar=*-*-* 19:30:00
-RandomizedDelaySec=15m
+# 02:30 giờ của VPS (xem bằng: timedatectl). Persistent: máy tắt lúc 02:30 thì chạy bù khi bật lại.
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10m
 Persistent=true
 
 [Install]
@@ -189,16 +243,21 @@ WantedBy=timers.target
 ```
 
 ```bash
+# VPS · có sudo, sau khi đã scp các file lên /tmp
+timedatectl | grep "Time zone"                  # VPS thường để UTC: 02:30 UTC = 09:30 giờ Việt Nam
+sudo install -o root -g root -m 755 /tmp/ondo-backup /usr/local/sbin/
+sudo install -o root -g root -m 644 /tmp/ondo-backup.service /tmp/ondo-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now ondo-backup.timer
 systemctl list-timers ondo-backup.timer          # cột NEXT: lần chạy kế tiếp
 sudo systemctl start ondo-backup.service         # chạy thử ngay, không chờ đêm
-journalctl -u ondo-backup.service -n 50          # log của lần chạy
+journalctl -u ondo-backup.service -n 50          # log của lần chạy: tìm "backup ok"
 ```
 
+- Muốn chạy lúc 02:30 giờ Việt Nam trên VPS để UTC: đổi thành `OnCalendar=*-*-* 19:30:00`, hoặc đặt múi giờ VPS bằng `sudo timedatectl set-timezone Asia/Ho_Chi_Minh`.
 - `foo.timer` tự kích hoạt `foo.service` cùng tên **[Chính thức]** ([systemd.timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)).
 - `Persistent=true`: VPS tắt đúng giờ backup thì **chạy bù** ngay khi bật lại. Chỉ có tác dụng với `OnCalendar=` **[Chính thức]**.
-- `RandomizedDelaySec`: lệch ngẫu nhiên tối đa 15 phút, tránh mọi máy cùng đổ dữ liệu vào một lúc **[Chính thức]**.
+- `RandomizedDelaySec`: lệch ngẫu nhiên tối đa 10 phút, tránh mọi máy cùng đổ dữ liệu vào một lúc **[Chính thức]**.
 - Vì sao timer chứ không `cron` **[Đề xuất]**: có `Persistent`, log nằm sẵn trong `journalctl`, `list-timers` cho thấy lần chạy trước và kế tiếp.
 
 ### Cảnh báo khi backup **không** chạy
@@ -206,7 +265,7 @@ journalctl -u ondo-backup.service -n 50          # log của lần chạy
 Script báo "lỗi" chỉ khi nó **được chạy**. Timer bị tắt, VPS chết, ổ đầy làm script không khởi động được thì không ai báo gì. Vì vậy dùng **dead man's switch**: dịch vụ giám sát (ví dụ Healthchecks.io) chờ ping mỗi ngày; **quá hạn mà không có ping** thì nó gửi cảnh báo cho bạn.
 
 - **Period** = khoảng cách giữa hai lần ping (1 ngày); **Grace time** = chờ thêm bao lâu trước khi báo (ví dụ 1 giờ) **[Chính thức]** ([Configuring checks](https://healthchecks.io/docs/configuring_checks/)).
-- URL ping là bí mật nhẹ: ai có nó gửi được ping giả. Cất trong `/etc/ondo-backup/hc-url`, quyền 600.
+- URL ping là bí mật nhẹ: ai có nó gửi được ping giả. Nó nằm trong `/etc/ondo-backup/backup.env`, quyền 600. Trang [[Dead man's switch]] giải thích bằng lời thường.
 
 ### Lịch diễn tập khôi phục
 
@@ -220,20 +279,34 @@ Tự động hóa **backup** chưa phải tự động hóa **khôi phục**. Đ
 
 ## Phần 5. Restore thử: bằng chứng duy nhất
 
-Restore vào **database tạm**, không đè production:
+### Restore thử vào database tạm (không đụng production)
+
+Dùng một bản `pre-deploy-*.dump` (chưa mã hóa) trên VPS, hoặc một bản `nightly-*.dump.age` đã giải mã trên máy bạn (Lab 5):
 
 ```bash
+# VPS · deploy, trong /opt/ondo-shop/run
+f=$(ls -1t /var/backups/ondo-shop/pre-deploy-*.dump | head -n 1)
 docker compose exec -T db createdb -U postgres ondo_restore_test
-docker compose exec -T db pg_restore -U postgres -d ondo_restore_test --no-owner < "$f"
-docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'SELECT count(*) FROM "Products";'
-docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'SELECT max("CreatedAt") FROM "Orders";'
+docker compose exec -T db pg_restore -U postgres -d ondo_restore_test --no-owner < "$f"; echo "pg_restore exit $?"
+docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
+docker compose exec -T db psql -U postgres -d ondo_shop         -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
 docker compose exec -T db dropdb -U postgres ondo_restore_test
 ```
 
-So số dòng và thời điểm bản ghi mới nhất với production. **Bấm giờ** cả quá trình: đó là một phần RTO.
+Đạt khi: `pg_restore exit 0` **không** có dòng cảnh báo nào, và số dòng, thời điểm mới nhất khớp với production tại lúc dump. **Bấm giờ** cả quá trình: đó là một phần RTO.
 
-> [!tip] Tên cột
-> `CreatedAt` là ví dụ; dùng cột thời gian thật trong schema của bạn.
+### Khôi phục thật lên một VPS mới: đúng thứ tự
+
+Thứ tự quyết định thành bại. [Đã chạy] trên PostgreSQL 17:
+
+| Bước | Lệnh | Vì sao ở vị trí này |
+|---|---|---|
+| 1. DB **trống** | `docker compose up -d --wait db` với volume mới | `init-db.sh` tạo role `ondo_app` và quyền mặc định |
+| 2. Restore | `docker compose exec -T db pg_restore -U postgres -d ondo_shop < ban.dump` | Tạo lại bảng, dữ liệu, lịch sử migration, quyền cho `ondo_app` |
+| 3. Migrate | `docker compose run --rm migrate` | Chỉ áp những migration **mới hơn** bản dump (thường là 0) |
+| 4. App | `docker compose up -d --no-deps api web` | Kiểm `/health/ready` và đếm sản phẩm |
+
+Kết quả đã chạy: restore vào DB trống mã 0, không cảnh báo; `ondo_app` đọc được bảng. Làm **sai** thứ tự (chạy migrate trước rồi mới restore) thì `pg_restore` báo `relation "Products" already exists` và `errors ignored on restore: 12`: dữ liệu có thể vào nửa vời. Gặp vậy thì xóa volume, làm lại từ bước 1. Toàn bộ quy trình dựng lại máy: [[Dựng lại VPS từ đầu]].
 
 ## Phần 6. RPO và RTO
 
@@ -249,10 +322,11 @@ RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựn
 ## Tóm tắt nhớ nhanh
 
 - Rollback app ≠ khôi phục dữ liệu. Schema đổi thì rollback app có thể vỡ.
-- `pg_dump -Fc` nhất quán khi DB đang chạy; không chứa role.
-- 3-2-1; mã hóa bằng public key, private key không nằm trên VPS; tự xóa bản cũ.
+- `sudo ondo-rollback N` quay về bất kỳ bản nào trong `deploy-history.log`; image cũ phải còn trên GHCR.
+- `pg_dump -Fc` nhất quán khi DB đang chạy; không chứa role. "Đọc được mục lục" ≠ khôi phục được.
+- 3-2-1; mã hóa bằng public key, private key không nằm trên VPS; key trên VPS chỉ ghi, bucket tự xóa bản cũ.
 - systemd timer (`Persistent=true`) chạy hằng đêm; dead man's switch báo khi backup **không** chạy.
-- Restore thử vào DB tạm, so số liệu, bấm giờ.
+- Restore thử vào DB tạm, so số liệu, bấm giờ. Khôi phục thật: DB trống → restore → migrate → app.
 - RPO = mất bao nhiêu dữ liệu; RTO = ngừng bao lâu. Diễn tập mới có số thật.
 
 ## Nguồn chính nên đọc
@@ -305,13 +379,22 @@ RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựn
 > [!question] 5. Cách nào **chứng minh** backup đêm qua dùng được?
 > - A. Kiểm tra kích thước file lớn hơn 0
 > - B. Restore vào DB tạm và so số liệu
-> - C. Kiểm tra log cron báo chạy xong
+> - C. `journalctl` báo service chạy xong
 > - D. Mở file dump bằng trình soạn thảo
 >
 > > [!success]- Đáp án: B
-> > Chỉ restore thật mới chứng minh được. Các cách khác chỉ là dấu hiệu.
+> > Chỉ restore thật mới chứng minh được. Các cách khác (kể cả `pg_restore --list`) chỉ là dấu hiệu.
 
-> [!question] 6. Timer backup bị ai đó tắt từ 3 tuần trước. Cơ chế nào phát hiện?
+> [!question] 6. VPS mới: bạn chạy `migrate` trước rồi mới `pg_restore` bản dump. Kết quả?
+> - A. Mọi thứ ổn, migrate không làm gì với dữ liệu
+> - B. Lỗi bảng đã tồn tại, dữ liệu có thể vào nửa vời
+> - C. `pg_restore` tự bỏ qua bảng trùng và chạy sạch
+> - D. Migration bị hoàn tác để nhường chỗ cho restore
+>
+> > [!success]- Đáp án: B
+> > [Đã chạy]: `relation "Products" already exists`, `errors ignored on restore: 12`. Thứ tự đúng: DB trống → restore → migrate → app.
+
+> [!question] 7. Timer backup bị ai đó tắt từ 3 tuần trước. Cơ chế nào phát hiện?
 > - A. `trap ... ERR` trong script gửi ping `/fail`
 > - B. `Persistent=true` tự bật lại timer khi khởi động
 > - C. `pg_restore --list` báo lỗi ở lần chạy kế tiếp
@@ -328,13 +411,31 @@ Phần thực hành chính là [[Lab 5 - Backup tự động và diễn tập kh
 Điền bảng Phần 6 cho Ondo-Shop bằng con số của bạn, kèm lý do. Sau Lab 5, sửa RTO bằng thời gian đo thật.
 
 ### Bài tập 2: Rollback frontend
-Merge hai thay đổi giao diện liên tiếp (đổi một dòng chữ), để pipeline deploy cả hai. Lấy digest `web` cũ từ `previous-release.json` và chạy lại deploy với digest đó. Đo thời gian.
+Merge hai thay đổi giao diện liên tiếp (đổi một dòng chữ trong `frontend/index.html`), để pipeline deploy cả hai. Trên VPS: `sudo ondo-rollback` để xem danh sách, rồi `sudo ondo-rollback 1 --web-only`. Đo thời gian từ lúc gõ `yes` tới lúc trình duyệt (Ctrl+F5) hiện dòng chữ cũ. Xem lại `deploy-history.log`: dòng mới có `by=rollback-...`.
+
+### Bài tập 3: Restore thử trên lab
+Trên máy, lab đang chạy (thư mục `ondo-shop-mau`, PowerShell 7):
+
+```powershell
+docker compose exec -T db pg_dump -U postgres -d ondo_shop -Fc -f /tmp/thu.dump
+docker compose exec -T db createdb -U postgres ondo_restore_test
+docker compose exec -T db pg_restore -U postgres -d ondo_restore_test --no-owner /tmp/thu.dump; "pg_restore exit $LASTEXITCODE"
+docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
+docker compose exec -T db dropdb -U postgres ondo_restore_test
+```
+
+(File dump nằm **trong** container để tránh PowerShell làm hỏng dữ liệu nhị phân khi chuyển qua `>`.)
+
+> [!success]- Kết quả [Đã chạy]
+> `pg_restore exit 0`, không cảnh báo; `count` bằng số sản phẩm của lab (6 nếu bạn đã seed và chưa thêm gì), `max` là giờ bạn chạy seed.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Lab 5 xong: backup tự động, có cảnh báo, đã restore một bản lấy từ ngoài VPS.
 > - [ ] Ghi RPO và RTO của Ondo-Shop bằng con số, kèm lý do.
+> - [ ] Kể đúng thứ tự khôi phục lên VPS mới và giải thích vì sao.
+> - [ ] Dùng được `ondo-rollback` và nói được khi nào nó **không** cứu được.
 
 ## Liên quan
 - Bài trước: [[Bài 12 - CD tự động qua SSH]] · Thực hành: [[Lab 5 - Backup tự động và diễn tập khôi phục]] · Tiếp theo: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
-- Khái niệm: [[Rollback]] · [[Backup và restore]] · [[RPO và RTO]] · [[Release]]
+- Khái niệm: [[Rollback]] · [[Backup và restore]] · [[RPO và RTO]] · [[systemd timer]] · [[Dead man's switch]] · [[Object storage]] · [[Release]]
 - [[00 - Mục lục]]
