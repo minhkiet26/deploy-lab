@@ -99,7 +99,7 @@ Biến không bí mật mà CI cần đặt ở **vars** (ai xem repo cũng th�
 | `/etc/sudoers.d/ondo-deploy` | root, 440 | Cho `deploy` chạy `ondo-deploy-release` bằng root không hỏi mật khẩu |
 | `/etc/ondo-backup/backup.env`, `rclone.conf` | root, 600 | Cấu hình backup |
 | `/etc/nginx/sites-available/ondo-shop` | root | Cấu hình Nginx (Certbot tự thêm phần HTTPS) |
-| `/var/backups/ondo-shop/` | root, 700 | Dump trước mỗi deploy (giữ 10) và dump đêm (giữ theo `KEEP_LOCAL_DAYS`) |
+| `/var/backups/ondo-shop/` | `deploy:deploy`, 700 (Bài 6 tạo; script root giữ đúng chủ này). File bên trong do script root ghi | Dump trước mỗi deploy (giữ 10) và dump đêm (giữ theo `KEEP_LOCAL_DAYS`) |
 | `/var/log/nginx/ondo-shop.access.log` | root | Log Nginx có cột `rid=` |
 
 ## 6. Tài khoản cần có

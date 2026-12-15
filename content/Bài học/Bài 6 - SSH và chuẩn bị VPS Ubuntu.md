@@ -59,7 +59,19 @@ Get-Content "$env:USERPROFILE\.ssh\ondo_vps.pub"
 
 Chỉ dán nội dung file **`.pub`** vào dashboard khi tạo VPS hoặc vào `authorized_keys`. Không bao giờ gửi file không có đuôi `.pub` đi đâu.
 
-**VPS · Bash**, từ tài khoản ban đầu có sudo (`root` hoặc `ubuntu` tùy nhà cung cấp):
+> [!warning] Chọn VPS chip **x86_64 (amd64)**, không phải ARM
+> CI của khóa chỉ build image cho `amd64`. Trên VPS ARM (`uname -m` in `aarch64`), container báo `exec format error`. Một số nhà cung cấp bán ARM rẻ hơn: đọc kỹ cấu hình trước khi thuê.
+
+**Lần đăng nhập đầu tiên.** Khi tạo VPS, bạn đã dán `ondo_vps.pub` vào dashboard. Nhà cung cấp gắn nó cho tài khoản ban đầu: `root` (phần lớn nhà cung cấp) hoặc `ubuntu` (một số, ví dụ ảnh Ubuntu trên AWS); trang chi tiết VPS ghi rõ tên nào.
+
+```powershell
+# Máy cá nhân · PowerShell
+ssh -i "$env:USERPROFILE\.ssh\ondo_vps" -o IdentitiesOnly=yes root@203.0.113.10     # hoặc ubuntu@...
+```
+
+Lần đầu SSH hỏi `Are you sure you want to continue connecting`: đối chiếu fingerprint như Phần 1 rồi mới gõ `yes`. Tiếp theo nó hỏi passphrase **của khóa** (cái bạn đặt lúc `ssh-keygen`), không phải mật khẩu VPS.
+
+**VPS · Bash**, trong phiên vừa mở (`root` thì bỏ chữ `sudo` cũng được):
 
 ```bash
 sudo adduser deploy
@@ -71,6 +83,8 @@ sudo chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
 `700` cho thư mục và `600` cho file: chỉ chủ sở hữu đọc được. **Không** dùng `777`.
+
+`adduser deploy` hỏi **mật khẩu mới** (gõ hai lần, không hiện chữ), rồi họ tên, số phòng... (Enter để bỏ qua), cuối cùng `Is the information correct? [Y/n]` (Enter). Mật khẩu này là cái `sudo` hỏi mỗi khi `deploy` chạy lệnh quản trị (đăng nhập SSH vẫn bằng khóa). Sinh bằng trình quản lý mật khẩu và **cất vào đó**: Lab 4, Lab 5 và mọi lần `sudo` sau này đều cần.
 
 **Giữ phiên này mở.** Mở **terminal thứ hai** trên máy bạn:
 
@@ -105,10 +119,18 @@ sudo systemctl reload ssh
 ## Phần 4. Cập nhật và cài Docker Engine
 
 ```bash
-cat /etc/os-release && uname -m          # Ubuntu 24.04, x86_64
+cat /etc/os-release && uname -m          # phải thấy Ubuntu 24.04 và x86_64; aarch64 = ARM, xem cảnh báo ở Phần 2
 sudo apt update && sudo apt upgrade
 sudo apt install ca-certificates curl git ufw nginx jq unzip openssl dnsutils util-linux
 ```
+
+> [!info] Màn hình tím trong lúc `apt upgrade`
+> Có thể hiện hộp thoại nền tím:
+> - **Daemons using outdated libraries / Which services should be restarted?**: giữ lựa chọn sẵn, nhấn **Enter** (Tab tới `<Ok>` nếu cần).
+> - **Pending kernel upgrade**: chỉ là thông báo, **Enter**. Kernel mới có hiệu lực sau khi `sudo reboot` (xem mục "Bản vá bảo mật tự động").
+> - **A new version of configuration file ... is available** (thường là `sshd_config`): chọn **keep the local version currently installed**, vì nhà cung cấp đã chỉnh file đó.
+>
+> Phím mũi tên để chọn, Space để tích, Enter để xác nhận.
 
 Cài Docker từ **kho chính thức của Docker**, không dùng gói `docker.io` cũ hay script không rõ nguồn **[Chính thức]** ([Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)):
 

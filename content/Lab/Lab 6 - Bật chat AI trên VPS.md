@@ -22,7 +22,7 @@ free -h
 docker stats --no-stream
 ```
 
-Nhìn cột `available` của `free -h`. Cần **ít nhất khoảng 1,5 GB**: 1 GB là trần của Ollama (`OLLAMA_MEM_LIMIT`), còn khoảng 0,5 GB để `api` và `db` có chỗ khi đông khách mà không phải tranh RAM với Ollama. Ít hơn thì dừng: nâng VPS, hoặc chọn tuyến A0 (chỉ Groq, không tạo vector) ở Bài 14.
+Nhìn cột `available` của `free -h`. Cần **ít nhất khoảng 1,5 GB**: 1 GB là trần của Ollama (`OLLAMA_MEM_LIMIT`), còn khoảng 0,5 GB để `api` và `db` có chỗ khi đông khách mà không phải tranh RAM với Ollama. Ít hơn thì dừng: **không bật AI** (để `AI_ENABLED=false`, shop vẫn chạy đủ), hoặc nâng VPS. Không có tuyến nào "chỉ Groq": mọi tuyến ở Bài 14, kể cả A0, đều cần Ollama trên VPS để tạo vector (khoảng 870 MB).
 
 ## Mốc 1: Kiểm các lớp chặn lạm dụng
 

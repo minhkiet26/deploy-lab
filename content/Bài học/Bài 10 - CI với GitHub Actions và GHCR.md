@@ -34,7 +34,7 @@ Bạn đã biết CI cần làm gì. Câu hỏi còn lại: **máy nào** chạy
 | **Event** (`on`) | Sự kiện kích hoạt | `pull_request` vào `main`, `push` lên `main` |
 | **Job** | Nhóm bước chạy trên **một** runner; các job mặc định chạy song song | `backend`, `frontend`, `secrets`, `publish` |
 | **Step** | Một lệnh (`run`) hoặc một action (`uses`) | `dotnet test`, `actions/checkout` |
-| **Runner** | Máy ảo chạy job; GitHub-hosted là máy **mới** mỗi lần | `ubuntu-latest` |
+| **Runner** | Máy ảo chạy job; GitHub-hosted là máy **mới** mỗi lần | `ubuntu-24.04` (dự án mẫu ghim bản; `ubuntu-latest` tự đổi sang bản mới theo thời gian) |
 
 **[Chính thức]** ([Understanding GitHub Actions](https://docs.github.com/en/actions/get-started/understand-github-actions))
 
@@ -99,7 +99,7 @@ server {
 
 | Cách gọi image | Ví dụ | Đặc điểm |
 |---|---|---|
-| **Tag** | `ghcr.io/owner/ondo-shop-api:a1b2c3d…` | Tên dễ đọc, **có thể bị đẩy đè** |
+| **Tag** | `ghcr.io/owner/ondo-shop/api:sha-a1b2c3d…` | Tên dễ đọc, **có thể bị đẩy đè** |
 | **Digest** | `ghcr.io/owner/ondo-shop/api@sha256:9f…` | Mã băm nội dung, **không đổi** |
 
 Tag `latest` không có nghĩa "mới nhất", chỉ là tag mặc định. VPS chạy image theo **digest**: thứ CI đã test chính xác là thứ VPS chạy **[Chính thức]** ([docker pull: by digest](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)).
@@ -303,6 +303,7 @@ Vào **Settings → Rules → Rulesets → New branch ruleset** (hoặc **Settin
 
 - **Require a pull request before merging.**
 - **Require status checks to pass**: thêm `backend`, `frontend`, `secrets`. Tên chỉ hiện trong danh sách chọn **sau khi** workflow đã chạy ít nhất một lần.
+- Trong cùng mục đó, tích **Require branches to be up to date before merging**. Đây là dòng chặn đúng ví dụ `GetAll` của [[Bài 9 - CI-CD là gì và vì sao cần|Bài 9]]: CI của PR chạy trên "PR ghép với `main` **lúc đó**" và **không** tự chạy lại khi `main` đổi. 9h CI của PR B xanh; 10h A merge; thiếu dòng này thì 11h B vẫn merge được và `main` chỉ đỏ **sau** khi đã merge. Có dòng này, PR B hiện "This branch is out-of-date": bấm **Update branch**, CI chạy lại trên kết quả ghép mới, xanh mới merge được. Cái giá: mỗi lần `main` đổi, mọi PR đang mở phải cập nhật và chờ CI lại; với nhóm nhỏ như khóa này thì chấp nhận được.
 - **Block force pushes**, **Restrict deletions**.
 - **Bypass list để trống**. Bạn là chủ repo (admin); nếu ruleset cho admin vượt qua (hoặc ở giao diện cũ, không tích **Do not allow bypassing the above settings**) thì bạn vẫn push thẳng được lên `main` và tưởng cấu hình sai.
 

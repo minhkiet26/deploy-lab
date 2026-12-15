@@ -41,9 +41,13 @@ Tạo khóa CI trên máy bạn, **không** đặt passphrase (CI không gõ đ�
 
 ```powershell
 # Máy cá nhân · PowerShell
-ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\ondo_ci" -C "ondo-ci" -N '""'
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\ondo_ci" -C "ondo-ci" -N ""
+ssh-keygen -y -P "" -f "$env:USERPROFILE\.ssh\ondo_ci"   # in ra dòng ssh-ed25519 ... là đúng; báo "incorrect passphrase" là khóa bị đặt passphrase, tạo lại
 Get-Content "$env:USERPROFILE\.ssh\ondo_ci.pub"
 ```
+
+> [!warning] `-N ""`, không phải `-N '""'`
+> Trên PowerShell 7, `-N '""'` đặt passphrase là **hai ký tự** `""` **[Đã chạy]** (PowerShell 7.7). Job deploy sau đó báo `Permission denied` rất khó đoán. Dòng `ssh-keygen -y -P ""` ở trên bắt lỗi này ngay.
 
 Dán dòng `.pub` vào `/home/deploy/.ssh/authorized_keys` trên VPS, **thêm phần đầu** như sau (một dòng):
 
@@ -70,19 +74,20 @@ restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ssh-ed25519 AAAA...phần
 # Nếu khóa CI mở được shell thường thì lộ khóa CI = lộ quyền root của VPS.
 set -euo pipefail
 
-usage() { echo "Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]" >&2; exit 2; }
+usage() { echo "Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]  (sai: $1)" >&2; exit 2; }
 
 read -r sha api web actor extra <<< "${SSH_ORIGINAL_COMMAND:-}" || true
-[[ -z ${extra:-} ]] || usage
-[[ ${sha:-} =~ ^[0-9a-f]{40}$ ]] || usage
-[[ ${api:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
-[[ ${web:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
-[[ -z ${actor:-} || $actor =~ ^[A-Za-z0-9-]{1,39}$ ]] || usage
+[[ -z ${extra:-} ]] || usage "thừa tham số"
+[[ ${sha:-} =~ ^[0-9a-f]{40}$ ]] || usage "SHA"
+[[ ${api:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage "API_DIGEST"
+[[ ${web:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage "WEB_DIGEST"
+# Tên GitHub: chữ, số, gạch ngang (tối đa 39 ký tự); bot có thêm đuôi [bot], ví dụ dependabot[bot]
+[[ -z ${actor:-} || $actor =~ ^[A-Za-z0-9-]{1,39}(\[bot\])?$ ]] || usage "ACTOR"
 
 exec sudo -n /usr/local/sbin/ondo-deploy-release "$sha" "$api" "$web" "${actor:-ci}"
 ```
 
-Wrapper **không bao giờ** chạy dòng nhận được như một lệnh: nó tách thành 4 phần, kiểm từng phần bằng biểu thức (SHA đúng 40 ký tự hex, digest đúng `sha256:` + 64 hex, tên người deploy chỉ chữ, số, gạch ngang), rồi gọi **một** script cố định. `actor` là tên GitHub của người bấm merge, để biết **ai** deploy.
+Wrapper **không bao giờ** chạy dòng nhận được như một lệnh: nó tách thành 4 phần, kiểm từng phần bằng biểu thức (SHA đúng 40 ký tự hex, digest đúng `sha256:` + 64 hex, tên người deploy chỉ chữ, số, gạch ngang, có thể kèm đuôi `[bot]`), rồi gọi **một** script cố định. `actor` là tên GitHub của người kích hoạt lượt chạy, để biết **ai** deploy. Thường là người bấm merge; lượt build lại hằng tháng (`schedule`) ghi tên người sửa workflow lần cuối. Actor có thể là bot (ví dụ `dependabot[bot]` nếu sau này bạn cho Dependabot tự merge), nên wrapper chấp nhận đuôi `[bot]`. Dòng nào sai, wrapper in `Usage: ... (sai: TÊN_PHẦN)` và thoát mã 2: đọc log job deploy là biết phần nào sai **[Đã chạy]**.
 
 ### Sudoers: `deploy` chỉ được chạy một script bằng root
 
@@ -172,7 +177,7 @@ log "images: $(echo "$resolved" | tr '\n' ' ')"
 grep -qF "$api_image" <<< "$resolved" || { echo "Compose did not pick the new API image" >&2; false; }
 
 phase=backup
-install -d -m 700 "$BACKUP_DIR"
+install -d -m 700 -o deploy -g deploy "$BACKUP_DIR"
 dump="$BACKUP_DIR/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-$release_id.dump"
 dc up -d --wait db
 dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$dump"
@@ -230,10 +235,15 @@ log "done: $release_id is live"
 | `prepare` | Kiểm `compose.yaml` và chắc Compose dùng **đúng** image mới | Cấu hình sai; production **chưa bị đụng** |
 | `backup` | `pg_dump` trước khi đụng schema; giữ 10 bản gần nhất | Không có điểm khôi phục → **dừng**, không migrate |
 | `pull` | Kéo hai image mới | Token GHCR hết hạn, sai `PREFIX`; production chưa bị đụng |
-| `migrate` | Áp migration bằng image mới | Schema có thể đã đổi một phần → xem DB **trước khi** thử lại; API cũ vẫn chạy |
+| `migrate` | Áp migration bằng image mới | Schema có thể đã đổi một phần → xem DB **trước khi** thử lại (hộp ngay dưới bảng); API cũ vẫn chạy |
 | `rollout` | Thay container `api`, `web` | Vài giây 502 như [[Bài 9 - CI-CD là gì và vì sao cần#Phần 4. Bốn chiến lược deploy\|Bài 9]] |
 | `verify` | Chờ ready tối đa 90 giây, so nhãn `revision` với SHA, gọi `web` | **Bản mới đang chạy nhưng hỏng**: script in sẵn lệnh `sudo ondo-rollback 0` |
 | `record` | Ghi image mới vào `.env`, `release.json`, lịch sử | Chỉ chạy khi mọi thứ đã đúng |
+
+> [!info] Pha `migrate` lỗi: xem gì trước khi thử lại?
+> - **Migration nào đã vào:** `docker compose exec -T db psql -U postgres -d ondo_shop -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1;'` (chạy trong `/opt/ondo-shop/run`). So với thư mục `Migrations/` của commit đang deploy.
+> - **Có cần restore không:** thường là không. PostgreSQL cho phép lùi cả lệnh đổi bảng (`CREATE`, `ALTER`, `DROP`) trong transaction. Dự án mẫu dùng EF Core 10: **mỗi** migration chạy trong transaction riêng, nên migration **bị lỗi** tự lùi về như trước, còn những migration **trước nó** trong cùng lần chạy đã xong thì vẫn ở lại (EF Core 9 thì khác: mọi migration của một lần chạy chung một transaction, lỗi là lùi hết) **[Chính thức]** ([EF Core 9 breaking changes: single transaction, đã đổi lại ở EF Core 10](https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-9.0/breaking-changes)). Ngoại lệ: migration có SQL tự viết không chạy được trong transaction (ví dụ `CREATE INDEX CONCURRENTLY`), có thể dừng giữa chừng.
+> - **Khi nào restore `pre-deploy-*.dump`:** dữ liệu đã sai (một migration "thành công" nhưng xóa hoặc đổi nhầm dữ liệu), hoặc bảng ở trạng thái lạ mà bạn không giải thích được. Theo [[Bài 13 - Rollback, backup và khôi phục|Bài 13]] Phần 5.
 
 Lỗi ở bất kỳ pha nào: script in `DEPLOY FAILED in phase: <tên pha>` và thoát mã khác 0, job GitHub đỏ.
 
@@ -308,6 +318,11 @@ Job cuối trong `.github/workflows/ci.yml` của dự án mẫu ([[Bài 10 - CI
 | `if: vars.DEPLOY_ENABLED == 'true'` | Job chỉ chạy khi bạn bật biến repo này ([[Lab 4 - CD tự động và diễn tập rollback\|Lab 4]]); trước đó merge chỉ tạo image |
 | `environment: production` | Secret `VPS_SSH_KEY` chỉ job này đọc được; nếu Environment có **required reviewers** thì job dừng chờ người duyệt bấm nút **[Chính thức]** ([Managing environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)). Với gói Free, required reviewers chỉ có cho **repo công khai**. Bỏ reviewer thì thành Continuous Deployment |
 | `concurrency` riêng, `cancel-in-progress: false` | Tối đa **một** đang chạy và **một** đang chờ; lần mới hơn **thay** lần đang chờ cũ (không phải hàng đợi) **[Chính thức]** ([Control concurrency](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)). Không bao giờ hủy giữa pha migration |
+
+> [!warning] Đang chờ duyệt thì cả lượt chạy sau trên `main` cũng chờ
+> `ci.yml` còn một `concurrency` ở **cấp workflow** (`ci-refs/heads/main`, không hủy trên `main`). Lượt 1 đang chờ bạn duyệt job deploy vẫn tính là **đang chạy**. Vì vậy lần merge thứ hai hiện **Pending** ở cả lượt chạy, kể cả `backend` cũng chưa chạy; lần merge thứ ba **thay** lượt thứ hai đang chờ. Lượt build lại hằng tháng (`schedule`, cũng chạy trên `main`) cũng đứng chờ.
+>
+> Cố ý như vậy: các lượt trên `main` đi **đúng thứ tự merge**, nên không bao giờ có chuyện bản cũ deploy đè lên bản mới. Hệ quả cho bạn: **đừng để một lượt chờ duyệt qua đêm**. Không muốn deploy bản đó thì vào lượt chạy, bấm **Review deployments → Reject**: job deploy kết thúc, hàng chờ được giải phóng.
 | `VPS_KNOWN_HOSTS` + `StrictHostKeyChecking=yes` | Runner kiểm host key của VPS thay vì tin mù; giá trị lấy bằng `ssh-keyscan` và **đối chiếu** fingerprint như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu\|Bài 6]] |
 | Dòng gửi lên: `SHA API WEB actor` | Đúng 4 phần wrapper chờ. `github.actor` là tên GitHub người kích hoạt |
 | Smoke test từ Internet | Kiểm cả DNS, TLS, Nginx, không chỉ trên VPS. Thử 10 lần cách 3 giây |
@@ -318,8 +333,8 @@ Nơi đặt từng giá trị (Settings của repo):
 |---|---|---|---|
 | `DEPLOY_ENABLED` | Variable | Settings → Secrets and variables → Actions → **Variables** (mức repo) | `true` |
 | `VPS_SSH_KEY` | **Secret** | Settings → Environments → `production` → Environment secrets | Toàn bộ file `ondo_ci` (khóa riêng) |
-| `VPS_KNOWN_HOSTS` | Variable | Environment `production` | Kết quả `ssh-keyscan -t ed25519 IP_VPS` |
-| `VPS_HOST` | Variable | Environment `production` | IP hoặc tên miền VPS |
+| `VPS_KNOWN_HOSTS` | Variable | Environment `production` | Kết quả `ssh-keyscan -t ed25519 GIA_TRI_VPS_HOST`: quét **đúng cái tên** bạn đặt trong `VPS_HOST` |
+| `VPS_HOST` | Variable | Environment `production` | Nên dùng **IP** VPS. Dùng tên miền thì `VPS_KNOWN_HOSTS` cũng phải quét bằng tên miền đó: dòng `known_hosts` ghi theo IP không khớp khi SSH tới tên miền, job báo `Host key verification failed` |
 | `SITE_HOST` | Variable | Environment `production` | `shop.example.com` |
 
 **Variable** khác **Secret**: variable hiện rõ trong log và trang cài đặt, dùng cho giá trị công khai (IP, tên miền, host key). Secret bị che trong log và không đọc lại được sau khi lưu, dùng cho khóa riêng, mật khẩu.
@@ -439,10 +454,12 @@ docker run --rm -v "${PWD}:/s:ro" ubuntu:24.04 bash -c '
 > Dòng hợp lệ: `SUDO-CALLED: -n /usr/local/sbin/ondo-deploy-release aaaa... sha256:bbbb... sha256:bbbb... octocat` rồi `exit 0`. Ba dòng còn lại: `Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]` và `exit 2`, không gọi gì. Đây chính là điều xảy ra khi kẻ xấu cầm khóa CI gửi lệnh lạ.
 
 ### Bài tập 2: Đối chiếu với Bài 11
-Đặt lệnh bạn gõ ở Bài 11 Phần 3 cạnh `ondo-deploy-release`. Đánh dấu dòng nào giống hệt, dòng nào được thêm, và vì sao thêm. Tìm dòng duy nhất trong Bài 11 **không** có trong script, và giải thích vì sao.
+Đặt lệnh bạn gõ ở Bài 11 Phần 3 cạnh `ondo-deploy-release`. Đánh dấu dòng nào giống hệt, dòng nào được thêm, và vì sao thêm. Tìm các dòng trong Bài 11 **không** có trong script (có ba), và giải thích vì sao.
 
 > [!success]- Gợi ý
-> Không có `docker compose run --rm admin`: tạo admin là việc một lần lúc dựng hệ thống, không phải mỗi lần deploy.
+> - `docker compose run --rm admin`: tạo admin là việc một lần lúc dựng hệ thống, không phải mỗi lần deploy.
+> - `nano .env`: bước tay để xóa `ADMIN_PASSWORD` sau khi tạo admin; script không mở trình soạn thảo, nó tự ghi `.env` mới (pha `prepare`).
+> - `docker network inspect`: kiểm một lần rằng gateway là `172.30.70.1` cho `KnownProxy`; subnet đã cố định trong `compose.yaml` nên không cần kiểm mỗi lần deploy.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Vẽ được đường đi: merge → CI → GHCR → (duyệt) → SSH wrapper → sudo → script → `release.json`.

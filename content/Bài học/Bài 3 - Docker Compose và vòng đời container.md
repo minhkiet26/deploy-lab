@@ -254,6 +254,8 @@ Exit code **137** thường là SIGKILL, có thể do hết RAM (OOM); kiểm tr
 >
 > > [!success]- Đáp án: D
 > > Tên project mặc định là tên thư mục, volume được đặt tên theo project. Volume cũ vẫn còn: kiểm tra `docker volume ls` trước khi làm gì khác.
+> >
+> > **Lấy lại dữ liệu cũ:** đọc tên volume cũ trong `docker volume ls` (dạng `TENTHUMUCCU_pgdata`). Phần trước dấu `_` là tên project cũ. Ở thư mục mới: `docker compose down` (dừng project vừa tạo nhầm, **không** có `-v`), rồi thêm dòng `name: TENTHUMUCCU` vào đầu `compose.yaml` và `docker compose up -d`. Compose dùng lại đúng volume cũ. Volume trống vừa tạo nhầm thì xóa riêng bằng `docker volume rm TENTHUMUCMOI_pgdata` sau khi đã thấy dữ liệu quay lại.
 
 > [!question] 3. `db` healthy nhờ `pg_isready`. Điều đó chứng minh gì?
 > - A. Mọi bảng của Ondo-Shop đã được tạo xong

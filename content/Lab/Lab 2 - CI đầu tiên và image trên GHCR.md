@@ -31,7 +31,7 @@ git push -u origin main
 ```
 
 > [!success]- Xong khi
-> `docker compose build` (Lab 1) thành công, và tab **Actions** của repo có lượt chạy đầu tiên của `ci`. Job `deploy-production` hiện **skipped** vì chưa đặt `DEPLOY_ENABLED`: đúng.
+> `docker compose build` (Lab 1) thành công, và tab **Actions** của repo có lượt chạy đầu tiên của `ci`. Vì đây là một lần **push vào `main`**, job `publish` cũng chạy: trang **Packages** đã có `ondo-shop/api` và `ondo-shop/web` ngay từ mốc này (Mốc 4 sẽ tạo bản mới). Job `deploy-production` hiện **skipped** vì chưa đặt `DEPLOY_ENABLED`: đúng.
 
 ## Mốc 2: CI trên PR
 
@@ -48,26 +48,35 @@ Mở PR từ `thu-ci` vào `main`, xem tab **Checks**.
 
 ## Mốc 3: Cổng chặn merge
 
-1. Bật branch protection cho `main` theo [[Bài 10 - CI với GitHub Actions và GHCR#Phần 5. Đặt cổng: branch protection|Bài 10 Phần 5]]: bắt buộc PR, bắt buộc 3 check trên. **Quan trọng:** để danh sách **bypass trống** (ruleset) hoặc bật *Do not allow bypassing the above settings* (branch protection cổ điển). Không làm vậy thì bạn, chủ repo, vẫn push thẳng được và tưởng mình cấu hình sai.
-2. Trên nhánh `thu-ci`, lần lượt mỗi lần **một** commit, đợi CI, rồi revert:
+1. Bật branch protection cho `main` theo [[Bài 10 - CI với GitHub Actions và GHCR#Phần 5. Đặt cổng: branch protection|Bài 10 Phần 5]]: bắt buộc PR, bắt buộc 3 check trên, tích **Require branches to be up to date before merging**. **Quan trọng:** để danh sách **bypass trống** (ruleset) hoặc bật *Do not allow bypassing the above settings* (branch protection cổ điển). Không làm vậy thì bạn, chủ repo, vẫn push thẳng được và tưởng mình cấu hình sai.
+2. Thử từng lỗi, mỗi lần **một** commit, đợi CI, rồi revert. Hai lỗi đầu làm trên nhánh `thu-ci`. Lỗi **lộ secret** làm trên một nhánh **riêng** (bước 3), vì lý do ghi ngay dưới bảng.
 
 | Lỗi cố tình | Sửa gì | Job đỏ |
 |---|---|---|
 | Code không biên dịch | Trong `System/src/MySystem.API/Features/Products.cs`, xóa một dấu `;` | `backend` |
 | Quên migration | Thêm `public string? Material { get; set; }` vào entity sản phẩm (như Bài 8) | `backend`, bước `has-pending-model-changes` |
-| Lộ secret | Thêm dòng `const key = "ghp_8fK2mQx7Lr4Tz9Wb1Yc6Nd3Hs5Pv0Ja2Ue7G";` vào `frontend/src/main.ts` (token **giả**, đúng định dạng) | `secrets` |
+| Lộ secret (nhánh riêng, bước 3) | Thêm dòng `const key = "ghp_8fK2mQx7Lr4Tz9Wb1Yc6Nd3Hs5Pv0Ja2Ue7G";` vào `frontend/src/main.ts` (token **giả**, đúng định dạng) | `secrets` |
 
-3. Thử push thẳng: `git switch main`, sửa một dòng, `git commit -am x; git push`.
+3. Lỗi lộ secret: trên PR, gitleaks quét **mọi commit của PR**, không chỉ trạng thái cuối. Revert xong thì commit chứa token vẫn nằm trong PR, nên `secrets` **đỏ mãi** và PR không merge được. Vì vậy làm trên nhánh bỏ đi:
+   ```powershell
+   # Máy cá nhân · PowerShell, đứng trong ondo-shop-mau
+   git switch main; git pull
+   git switch -c thu-secret
+   # thêm dòng token giả vào frontend/src/main.ts
+   git commit -am "Thử lộ secret"; git push -u origin thu-secret
+   ```
+   Mở PR `thu-secret` → `main`, thấy `secrets` đỏ, rồi bấm **Close pull request** (không merge) và **Delete branch**. Trên máy: `git switch thu-ci; git branch -D thu-secret`. Với token **thật** thì đóng PR chưa đủ: thu hồi token trước ([[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]).
+4. Thử push thẳng: `git switch main`, sửa một dòng, `git commit -am x; git push`.
 
 > [!success]- Kết quả mong đợi
-> Mỗi lỗi làm đúng job trong bảng đỏ, nút merge bị khóa. Push thẳng bị từ chối với thông báo có `protected branch`. Sau đó `git reset --hard origin/main` trên máy để bỏ commit thử. Commit chứa token giả vẫn còn trong lịch sử nhánh `thu-ci`: xóa nhánh đó sau khi xong (token giả nên không cần thu hồi; với token thật thì xem [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]).
+> Mỗi lỗi làm đúng job trong bảng đỏ, nút merge bị khóa. Push thẳng bị từ chối với thông báo có `protected branch`. Sau đó `git reset --hard origin/main` trên máy để bỏ commit thử. PR `thu-secret` đã đóng, không có gì của nó vào `main`.
 
 ## Mốc 4: Image lên GHCR
 
-Revert hết lỗi, merge PR. Lượt chạy trên `main` có thêm job `publish`.
+Trên `thu-ci`, revert hai lỗi (biên dịch, migration), đợi 3 check xanh, rồi merge PR. Lượt chạy trên `main` có thêm job `publish`, tạo bản image **mới** (SHA của commit merge).
 
 > [!success]- Xong khi
-> - Trang **Packages** của tài khoản có `ondo-shop/api` và `ondo-shop/web`, tag là `sha-` + SHA commit.
+> - Trang **Packages** của tài khoản có `ondo-shop/api` và `ondo-shop/web` với một tag **mới** `sha-` + SHA commit merge (tag của Mốc 1 vẫn còn bên cạnh).
 > - Trang tóm tắt lượt chạy in hai digest `sha256:...`. **Chép hai digest này vào sổ vận hành.**
 
 ## Mốc 5: Kéo image về máy và chạy thử

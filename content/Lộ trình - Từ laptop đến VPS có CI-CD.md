@@ -73,7 +73,7 @@ graph LR
 
 | Tuần | Đọc | Làm | Bằng chứng xong |
 |---|---|---|---|
-| 1 | Trước khi bắt đầu, Bài 0–1 | Cài Docker Desktop, PowerShell 7, Git; tải dự án mẫu; build image `api` | `docker run --rm hello-world` chạy; `docker image ls` có image `ondo-shop-api:lab` |
+| 1 | Trước khi bắt đầu, Bài 0–1 | Cài Docker Desktop, PowerShell 7, Git; tải dự án mẫu; build image `api` | `docker run --rm hello-world` chạy; `docker image ls` có image `ondo-shop-api:manual-v1` (build ở Bài 1; tag `:lab` có từ Lab 1) |
 | 2 | Bài 2–3 | Lab 1 | `/health/ready` trả `ready`, `/api/v1/product` trả danh sách, đăng nhập admin ở `localhost:8000` |
 | 3 | Bài 4–6 (**chỉ đọc**, chưa thuê VPS) | Ôn tập Chặng 1–2 (trang [[02 - Ôn tập]]) | Vẽ ra giấy đường đi request và các cổng |
 | 4 | Git tối thiểu, Bài 7–8 | Đọc code dự án mẫu theo bài; chạy lại 6 bước Lab 1 từ volume trống | Giải thích được từng dòng `Program.cs` mà Bài 7 chỉ ra; `migrate` → `admin` đều thoát `0` |

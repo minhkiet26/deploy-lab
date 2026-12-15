@@ -48,7 +48,13 @@ sudo install -d -m 700 -o root -g root /etc/ondo-backup
 sudo rclone config --config /etc/ondo-backup/rclone.conf
 ```
 
-Trong `rclone config`: `n` (remote mới), tên **`offsite`**, kiểu `s3`, provider `Cloudflare`, dán Access Key ID và Secret của **token VPS**, endpoint như trên; các câu khác để mặc định **[Chính thức]** ([rclone: Cloudflare R2](https://rclone.org/s3/#cloudflare-r2)).
+Trong `rclone config`: `n` (remote mới), tên **`offsite`**, kiểu `s3`, provider `Cloudflare`, dán Access Key ID và Secret của **token VPS**, endpoint như trên; các câu khác để mặc định **[Chính thức]** ([rclone: Cloudflare R2](https://rclone.org/s3/#cloudflare-r2)). Rồi thêm một dòng cấu hình:
+
+```bash
+sudo rclone config update offsite no_check_bucket true --config /etc/ondo-backup/rclone.conf
+```
+
+Mặc định rclone kiểm tra (và nếu cần thì tạo) bucket trước khi chép. Token VPS chỉ có quyền **ghi object** trong một bucket, không có quyền với chính bucket, nên bước kiểm đó có thể báo `403 AccessDenied` dù token đúng. `no_check_bucket` bỏ bước đó **[Chính thức]** ([rclone S3: no_check_bucket](https://rclone.org/s3/#s3-no-check-bucket), [Cloudflare R2: rclone](https://developers.cloudflare.com/r2/examples/rclone/)). Phần R2 này làm theo tài liệu, **chưa** chạy với tài khoản R2 thật trong khóa.
 
 Trên Healthchecks.io tạo check tên `backup`: Period **1 day**, Grace **1 hour**, cảnh báo qua email. Rồi tạo `backup.env`:
 
@@ -74,7 +80,7 @@ sudo rclone --config /etc/ondo-backup/rclone.conf lsf offsite:ondo-backups   # k
 
 ## Mốc 4: Script, service và timer
 
-Cài `ondo-backup`, `ondo-backup.service`, `ondo-backup.timer` bằng đúng khối lệnh ở [[Bài 13 - Rollback, backup và khôi phục#Chạy theo lịch bằng systemd timer|Bài 13 "Chạy theo lịch"]] (đã có `scp` lên `/tmp` ở Bài 12, chưa thì `scp` thêm ba file này). Sau đó:
+Cài `ondo-backup`, `ondo-backup.service`, `ondo-backup.timer` bằng đúng khối lệnh ở [[Bài 13 - Rollback, backup và khôi phục#Chạy theo lịch bằng systemd timer|Bài 13 "Chạy theo lịch"]] (gồm cả lệnh `scp` ba file `ondo-backup`, `systemd/ondo-backup.service`, `systemd/ondo-backup.timer` từ máy cá nhân; Bài 12 chỉ `scp` các file deploy, không có ba file này). Sau đó:
 
 ```bash
 sudo rclone --config /etc/ondo-backup/rclone.conf lsf offsite:ondo-backups/daily

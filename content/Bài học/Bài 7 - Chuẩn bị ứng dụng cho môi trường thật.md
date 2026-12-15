@@ -342,6 +342,7 @@ docker compose logs api --tail 2
 > **Không dòng nào là `1.2.3.4`**, và đó là kết quả đúng:
 > - Lần 1 gọi thẳng: kết nối đến từ gateway Docker (Docker Desktop chuyển cổng vào), không phải `172.30.71.10` nên header bị **bỏ qua**. Khách không giả được IP.
 > - Lần 2 qua proxy: Nginx dùng `$proxy_add_x_forwarded_for`, tức **nối** IP nó thấy vào sau chuỗi khách gửi: `1.2.3.4, 172.30.71.1`. API tin đúng một chặng cuối (`ForwardLimit = 1`) nên lấy `172.30.71.1`, là IP thật mà proxy thấy. Giá trị giả nằm ở chặng trước, không được tin.
+> - `::ffff:172.30.71.1` và `172.30.71.1` là **cùng một địa chỉ**, chỉ khác cách viết. Kestrel nghe cả IPv4 lẫn IPv6 trên một cổng; kết nối IPv4 đi vào được ghi theo dạng IPv6 "bọc" IPv4 (IPv4-mapped): `::ffff:` + địa chỉ IPv4. Lần 2, giá trị lấy từ header `X-Forwarded-For` là chữ thuần nên in dạng IPv4. Khi đọc log hay so IP, bỏ phần `::ffff:` đi.
 > - Lần 2 có `rid` dạng 32 ký tự hex: do Nginx tạo (`$request_id`); lần 1 không qua Nginx nên API tự tạo. Đây là cách nối log Nginx với log API ở [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]].
 > - Cả hai đều `(http)` vì lab không có HTTPS. Trên VPS, dòng qua Nginx sẽ là `(https)` và IP thật của khách.
 

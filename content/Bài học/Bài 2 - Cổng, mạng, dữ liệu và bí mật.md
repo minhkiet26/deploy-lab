@@ -24,7 +24,7 @@ nguon_kiem_tra: 2026-12-09
 
 Ba tin nhắn trong nhóm, cùng một tuần:
 1. "API chạy trong container rồi, `ports: 8080:8080` rồi, sao gọi `localhost:8080` vẫn không được?"
-2. "Em sửa `POSTGRES_PASSWORD` trong `.env`, tạo lại container, giờ API báo `password authentication failed`."
+2. "Em sửa `APP_DB_PASSWORD` trong `.env`, tạo lại container, giờ API báo `password authentication failed`."
 3. "Copy Compose sang thư mục mới chạy lại, database trống trơn. Mất hết dữ liệu rồi à?"
 
 Cả ba đều không phải lỗi Docker. Đều là hiểu sai **ai nghe ở đâu** và **dữ liệu sống bao lâu**.

@@ -9,13 +9,14 @@
 # Nếu khóa CI mở được shell thường thì lộ khóa CI = lộ quyền root của VPS.
 set -euo pipefail
 
-usage() { echo "Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]" >&2; exit 2; }
+usage() { echo "Usage: SHA API_DIGEST WEB_DIGEST [ACTOR]  (sai: $1)" >&2; exit 2; }
 
 read -r sha api web actor extra <<< "${SSH_ORIGINAL_COMMAND:-}" || true
-[[ -z ${extra:-} ]] || usage
-[[ ${sha:-} =~ ^[0-9a-f]{40}$ ]] || usage
-[[ ${api:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
-[[ ${web:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage
-[[ -z ${actor:-} || $actor =~ ^[A-Za-z0-9-]{1,39}$ ]] || usage
+[[ -z ${extra:-} ]] || usage "thừa tham số"
+[[ ${sha:-} =~ ^[0-9a-f]{40}$ ]] || usage "SHA"
+[[ ${api:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage "API_DIGEST"
+[[ ${web:-} =~ ^sha256:[0-9a-f]{64}$ ]] || usage "WEB_DIGEST"
+# Tên GitHub: chữ, số, gạch ngang (tối đa 39 ký tự); bot có thêm đuôi [bot], ví dụ dependabot[bot]
+[[ -z ${actor:-} || $actor =~ ^[A-Za-z0-9-]{1,39}(\[bot\])?$ ]] || usage "ACTOR"
 
 exec sudo -n /usr/local/sbin/ondo-deploy-release "$sha" "$api" "$web" "${actor:-ci}"

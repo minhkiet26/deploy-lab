@@ -34,7 +34,10 @@ flowchart LR
 
 ## Mốc 0: Lấy mã nguồn và đọc hiểu
 
-**[Tải trang-hoc.zip](trang-hoc.zip)** (khoảng 0,5 MB), giải nén ra một thư mục, ví dụ `C:\hoc\trang-hoc`. Bản tải về **không kèm file âm thanh** của video cho nhẹ: video vẫn chạy, chỉ không có tiếng.
+**[Tải trang-hoc.zip](trang-hoc.zip)** (khoảng 0,5 MB), giải nén vào `C:\hoc` (trong zip đã có sẵn thư mục `trang-hoc`, nên bạn được `C:\hoc\trang-hoc`). Windows Explorer hay gợi ý giải nén vào `...\trang-hoc\`: sửa ô đường dẫn thành `C:\hoc`, kẻo thành `C:\hoc\trang-hoc\trang-hoc`. Kiểm: `C:\hoc\trang-hoc\package.json` phải tồn tại. Bản tải về **không kèm file âm thanh** của video cho nhẹ: video vẫn chạy, chỉ không có tiếng.
+
+> [!info] Các file trong `scripts/` bạn không cần đụng tới
+> Chỉ `build.mjs` và `check.mjs` được dùng trong dự án này (`npm run build`, `npm run check`, gọi trong Dockerfile và CI). `voice.mjs`, `voice-test.mjs`, `tts_batch.py`, `audio-check.mjs`, `terms-check.mjs` là công cụ tác giả dùng để thu giọng đọc video; `sync.mjs`, `zip-sample.mjs` để soạn trang. Cứ để nguyên.
 
 Repo đã có sẵn phần **đóng gói** và **CI**. Phần **CD** là việc của bạn ở Mốc 4.
 

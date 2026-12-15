@@ -18,7 +18,7 @@ aliases: ["ngữ cảnh build"]
 Mọi đường dẫn nguồn của `COPY` tính **từ gốc context**, không phải từ vị trí Dockerfile. `.dockerignore` loại `bin/`, `obj/`, `node_modules/`, `.env` khỏi context: build nhanh hơn và không lọt bí mật vào image.
 
 ## Ví dụ Ondo-Shop
-`docker build -f deploy/Dockerfile -t ondo-shop-api .` chạy ở gốc repo: context là cả repo, Dockerfile nằm trong `deploy/`.
+`docker build -f deploy/Dockerfile -t ondo-shop-api:manual-v1 .` chạy ở gốc repo: context là cả repo, Dockerfile nằm trong `deploy/`.
 
 > [!warning] Hiểu sai hay gặp
 > Thiếu `.dockerignore` có thể chép `appsettings.Development.json` chứa mật khẩu vào image.

@@ -58,7 +58,7 @@ ls -l .env
 
 ## Mốc 3: Kéo image, migrate, admin, khởi động
 
-Chạy **từng dòng** chuỗi ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 3. Kéo image và khởi động đúng thứ tự|Bài 11 Phần 3]], đọc kết quả theo bảng ngay dưới chuỗi đó. Mỗi dòng có `&& echo "... OK"`: **không thấy chữ OK thì dừng**, đừng dán dòng tiếp theo. Rồi kiểm tra role database:
+Chạy **từng dòng** chuỗi ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 3. Kéo image và khởi động đúng thứ tự|Bài 11 Phần 3]], đọc kết quả theo bảng ngay dưới chuỗi đó. Ba dòng quan trọng nhất (`config`, `migrate`, `admin`) có `&& echo "... OK"`: **không thấy chữ OK thì dừng**, đừng dán dòng tiếp theo. Các dòng còn lại, so với cột "Thấy gì là đúng" trong bảng. Rồi kiểm tra role database:
 
 ```bash
 docker compose exec db psql -U postgres -d ondo_shop -c '\du'
@@ -76,7 +76,7 @@ grep '^ADMIN_PASSWORD=' .env      # phải là ADMIN_PASSWORD= (trống)
 Cài file `/tmp/nginx-ondo-shop.conf` theo [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 4. Cấu hình Nginx trên host|Bài 11 Phần 4]] (sửa `server_name`), `sudo nginx -t`, `sudo systemctl reload nginx`.
 
 > [!success]- Xong khi
-> `http://shop.TEN_MIEN` hiện giao diện; tab Network không có request đỏ; `/api/v1/product` trả `"items":[]` (production không có dữ liệu demo). Đăng nhập **chưa** chạy được: cookie bắt buộc HTTPS ([[Bài 5 - DNS, HTTPS và reverse proxy#Phần 6. Vì sao đăng nhập chỉ chạy sau khi có HTTPS|Bài 5 Phần 6]]).
+> `http://shop.TEN_MIEN` hiện giao diện; tab Network chỉ có **một** request đỏ là `/api/v1/auth/me` trả `401` (trang hỏi "đã đăng nhập chưa?", chưa đăng nhập thì 401 là đúng), ngoài ra không có request đỏ nào; `/api/v1/product` trả `"items":[]` (production không có dữ liệu demo). Đăng nhập **chưa** chạy được: cookie bắt buộc HTTPS ([[Bài 5 - DNS, HTTPS và reverse proxy#Phần 6. Vì sao đăng nhập chỉ chạy sau khi có HTTPS|Bài 5 Phần 6]]).
 
 ## Mốc 5: HTTPS
 

@@ -46,7 +46,7 @@ log "images: $(echo "$resolved" | tr '\n' ' ')"
 grep -qF "$api_image" <<< "$resolved" || { echo "Compose did not pick the new API image" >&2; false; }
 
 phase=backup
-install -d -m 700 "$BACKUP_DIR"
+install -d -m 700 -o deploy -g deploy "$BACKUP_DIR"
 dump="$BACKUP_DIR/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-$release_id.dump"
 dc up -d --wait db
 dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$dump"

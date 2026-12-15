@@ -28,7 +28,7 @@ Những thứ này **không** nằm trên VPS cũ, hoặc bạn phải giả đ�
 | 1 | Tạo VPS Ubuntu 24.04, thêm SSH key của bạn | [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]] | `ssh root@IP_MOI` vào được |
 | 2 | Tạo user `deploy`, tắt đăng nhập mật khẩu và root, UFW (22, 80, 443), cài Docker, Nginx, thêm `deploy` vào nhóm `docker` | Bài 6 | `ssh deploy@IP_MOI` rồi `docker ps` không lỗi; `sudo ufw status` |
 | 3 | `docker login ghcr.io` bằng user `deploy` | [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]] | `docker pull` được một image của bạn |
-| 4 | Chép `compose.yaml`, `init-db.sh`, `.env` vào `/opt/ondo-shop/run`; `.env` quyền 600. `API_IMAGE`/`WEB_IMAGE` = digest **của bản đang chạy trên VPS cũ** (đọc ở `release.json` cũ, hoặc dòng cuối `deploy-history.log`, hoặc tab Deployments trên GitHub) | Bài 11 | `docker compose config --images` in đúng hai digest |
+| 4 | Chép `compose.yaml`, `init-db.sh`, `.env` vào `/opt/ondo-shop/run`; `.env` quyền 600. `API_IMAGE`/`WEB_IMAGE` = digest **của bản đang chạy trên VPS cũ**. VPS cũ đã mất thì lấy ở: **sổ vận hành** (nếu bạn chép sau mỗi lần deploy), hoặc trên GitHub: tab **Deployments** → lần deploy `production` thành công gần nhất → mở lượt chạy đó → trang tóm tắt của job `publish` có hai digest | Bài 11 | `docker compose config --images` in đúng hai digest |
 | 5 | **Chỉ** bật database: `docker compose up -d --wait db` | | Log `db` có dòng `init-db.sh: role ondo_app created.` |
 | 6 | **Khôi phục** bản backup vào database còn trống (xem bên dưới). **Không** chạy migrate trước | [[Bài 13 - Rollback, backup và khôi phục]] | `pg_restore` thoát `0` và **không** có dòng `warning: errors ignored` |
 | 7 | Chạy migrate (đề phòng backup cũ hơn bản app), rồi bật app: `run --rm migrate` → `up -d --wait api web` | | Trên VPS, `curl` tới `127.0.0.1:8080/health/ready` trả `{"status":"ready"}`; số sản phẩm đúng như trước |
@@ -77,6 +77,12 @@ docker compose exec -T db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FR
 - `init-db.sh` chỉ chạy khi volume **trống**: nó tạo role `ondo_app` mà bản dump cần để cấp quyền. Thiếu role → lỗi `role "ondo_app" does not exist` ở các dòng `GRANT`.
 - Bản dump chứa cả bảng `__EFMigrationsHistory`. Migrate **sau** restore chỉ chạy những migration mà bản backup chưa có. Migrate **trước** thì tạo bảng rỗng và restore va vào đó.
 - API bật trước khi restore xong có thể nhận request và ghi dữ liệu vào database đang dở.
+
+## Sau khi dựng lại: lịch sử deploy bắt đầu từ trống
+
+`deploy-history.log` và `release.json` nằm trên VPS cũ nên mất theo. Trên VPS mới, `sudo ondo-rollback` báo `No /opt/ondo-shop/run/deploy-history.log yet.` cho tới khi pipeline deploy xong lần đầu. Hai việc nên làm:
+- **Từ giờ:** sau mỗi lần deploy thành công, chép dòng cuối của `deploy-history.log` (SHA, hai digest, `by=`) vào [[Sổ vận hành mẫu|sổ vận hành]]. Sổ nằm ngoài VPS nên còn khi VPS mất.
+- **Cần quay về một bản cũ hơn** khi chưa có lịch sử: lấy SHA và hai digest của bản đó (sổ vận hành, hoặc trang tóm tắt job `publish` trên GitHub), rồi chạy thẳng script mà `ondo-rollback` vẫn gọi: `sudo /usr/local/sbin/ondo-deploy-release SHA sha256:API sha256:WEB rebuild`.
 
 ## Liên quan
 - [[Sổ vận hành mẫu]] · [[Bản đồ tra nhanh]] · [[RPO và RTO]] · [[Lab 5 - Backup tự động và diễn tập khôi phục]]

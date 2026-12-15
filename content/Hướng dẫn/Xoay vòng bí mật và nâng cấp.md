@@ -26,12 +26,12 @@ docker compose exec -T db psql -U postgres -d ondo_shop -v pw="$NEW" <<'SQL'
 ALTER ROLE ondo_app PASSWORD :'pw';
 SQL
 sed -i "s|^APP_DB_PASSWORD=.*|APP_DB_PASSWORD=$NEW|" .env
-docker compose up -d --wait api            # tạo lại api với chuỗi kết nối mới
+docker compose up -d --no-deps --wait api  # tạo lại CHỈ api với chuỗi kết nối mới
 curl -fsS http://127.0.0.1:8080/health/ready
 unset NEW
 ```
 
-Giữa lệnh `ALTER ROLE` và lúc API mới chạy (vài giây), kết nối mới của API cũ bị từ chối. Làm vào giờ vắng khách.
+Giữa lệnh `ALTER ROLE` và lúc API mới chạy (vài giây), kết nối mới của API cũ bị từ chối. Làm vào giờ vắng khách. Có `--no-deps` vì `db` cũng có biến `APP_DB_PASSWORD`: thiếu nó thì Compose tạo lại cả `db` (vô hại với dữ liệu nhưng database tắt vài giây). Lần `docker compose up` đầy đủ sau đó (deploy kế tiếp) cũng sẽ tạo lại `db` một lần vì lý do này.
 
 ### Mật khẩu quản trị PostgreSQL (`POSTGRES_PASSWORD`)
 
@@ -50,7 +50,7 @@ nano .env                                   # xóa giá trị ADMIN_PASSWORD
 
 ### Khóa SSH của CI
 
-**Máy cá nhân · PowerShell**: tạo cặp mới `ssh-keygen -t ed25519 -f ondo-ci-new -N '""' -C ondo-ci`. Trên VPS, **thêm** dòng mới vào `~deploy/.ssh/authorized_keys` với đúng tiền tố `restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ` như dòng cũ. Trên GitHub, cập nhật secret `VPS_SSH_KEY` của environment `production`. Chạy lại một deploy, thấy xanh → **xóa dòng cũ** trong `authorized_keys` → xóa hai file khóa trên máy cá nhân.
+**Máy cá nhân · PowerShell**: tạo cặp mới `ssh-keygen -t ed25519 -f ondo-ci-new -N "" -C ondo-ci` (đúng `-N ""`; kiểm bằng `ssh-keygen -y -P "" -f ondo-ci-new`: phải in ra khóa công khai, không báo `incorrect passphrase`). Trên VPS, **thêm** dòng mới vào `~deploy/.ssh/authorized_keys` với đúng tiền tố `restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ` như dòng cũ. Trên GitHub, cập nhật secret `VPS_SSH_KEY` của environment `production`. Chạy lại một deploy, thấy xanh → **xóa dòng cũ** trong `authorized_keys` → xóa hai file khóa trên máy cá nhân.
 
 ### Token đọc GHCR trên VPS
 

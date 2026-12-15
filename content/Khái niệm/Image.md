@@ -18,7 +18,7 @@ aliases: ["docker image"]
 Image giống một **bản cài đặt đóng băng**: tạo bằng `docker build` từ [[Dockerfile]], lưu trên máy hoặc trên [[Registry]], và gọi bằng [[Tag và digest|tag hoặc digest]]. Từ một image có thể tạo nhiều [[Container]].
 
 ## Ví dụ Ondo-Shop
-`ondo-shop-api:lab1` chứa runtime ASP.NET Core và `MySystem.API.dll` đã publish, **không** chứa SDK hay mã nguồn.
+`ondo-shop-api:lab` chứa runtime ASP.NET Core và `MySystem.API.dll` đã publish, **không** chứa SDK hay mã nguồn.
 
 > [!warning] Hiểu sai hay gặp
 > Image **không** chứa dữ liệu database. Rollback image không lấy lại dữ liệu đã mất.

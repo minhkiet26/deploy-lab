@@ -18,7 +18,7 @@ aliases: ["GHCR", "container registry"]
 GHCR (`ghcr.io/owner/ten`) đẩy từ workflow bằng `GITHUB_TOKEN` với `packages: write`. Máy chủ pull image riêng tư bằng token classic chỉ `read:packages`. Tên owner viết thường.
 
 ## Ví dụ Ondo-Shop
-`ghcr.io/owner/ondo-shop-api:<sha>` do job `publish` đẩy lên.
+`ghcr.io/owner/ondo-shop/api:sha-<sha>` do job `publish` đẩy lên.
 
 > [!warning] Hiểu sai hay gặp
 > Đừng để token quyền ghi trên VPS.

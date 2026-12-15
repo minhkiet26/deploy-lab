@@ -41,7 +41,7 @@ Bản lỗi chỉ ở code → rollback app. Migration làm hỏng dữ liệu �
 
 ### Rollback app bằng `ondo-rollback`
 
-`/usr/local/sbin/ondo-rollback` (cài ở Bài 12) đọc `deploy-history.log`, cho bạn chọn một bản đã từng deploy thành công, rồi gọi **chính** `ondo-deploy-release` với SHA và digest của bản đó. Tức là rollback đi qua đủ 7 pha: có backup, có migrate (không làm gì nếu không còn migration mới), có verify.
+`/usr/local/sbin/ondo-rollback` (cài ở Bài 12) đọc `deploy-history.log`, cho bạn chọn một bản đã từng deploy thành công, rồi gọi **chính** `ondo-deploy-release` với SHA và digest của bản đó. Tức là rollback đi qua đủ 7 pha: có backup, có migrate, có verify. Ở pha migrate, image **cũ** chỉ biết các migration cũ; database có thêm migration mới hơn thì EF **không** báo lỗi và **không** lùi chúng: nó chỉ áp những migration có trong code mà database chưa có (ở đây không có cái nào), in `Pending migrations: 0`. Schema mới vẫn nằm nguyên, nên bản cũ phải chạy được với schema đó: lý do của expand–contract ở Phần 1.
 
 ```bash
 # VPS · user của bạn, có sudo (KHÔNG phải khóa CI)
@@ -169,7 +169,7 @@ exec 9>/var/lock/ondo-deploy.lock
 flock -w 900 9
 
 out_dir=/var/backups/ondo-shop
-install -d -m 700 "$out_dir"
+install -d -m 700 -o deploy -g deploy "$out_dir"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 plain="$out_dir/.nightly-$stamp.dump"          # bản chưa mã hóa, chỉ tồn tại vài giây
 out="$out_dir/nightly-$stamp.dump.age"
@@ -243,8 +243,13 @@ Persistent=true
 WantedBy=timers.target
 ```
 
+```powershell
+# Máy cá nhân · PowerShell, đứng trong ondo-shop-mau
+scp -i "$env:USERPROFILE\.ssh\ondo_vps" deploy/vps/ondo-backup deploy/vps/systemd/ondo-backup.service deploy/vps/systemd/ondo-backup.timer deploy@IP_VPS:/tmp/
+```
+
 ```bash
-# VPS · có sudo, sau khi đã scp các file lên /tmp
+# VPS · có sudo
 timedatectl | grep "Time zone"                  # VPS thường để UTC: 02:30 UTC = 09:30 giờ Việt Nam
 sudo install -o root -g root -m 755 /tmp/ondo-backup /usr/local/sbin/
 sudo install -o root -g root -m 644 /tmp/ondo-backup.service /tmp/ondo-backup.timer /etc/systemd/system/

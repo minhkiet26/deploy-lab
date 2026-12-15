@@ -58,7 +58,7 @@ Sản phẩm đúng đứng đầu, nhưng "Dép quai hậu" vẫn có điểm 0
 | Viết câu trả lời | Groq nếu `Groq__ApiKey` khác rỗng → Ollama nếu `Ollama__ChatModel` khác rỗng → không ai | Groq `llama-3.1-8b-instant` | `Groq__ApiKey`, `Groq__Model`, `Ollama__ChatModel` |
 | Groq lỗi | Ghi log `Groq answered 429. Falling back.`, thử bước sau | | |
 | Tìm sản phẩm gần nhất | Cosine **trong RAM của API**, trên mọi sản phẩm có vector | | |
-| Tạo lại vector mọi sản phẩm | `POST /api/v1/ai/reindex`, **chỉ Admin** (nút "Cập nhật AI" khi đăng nhập) | | |
+| Tạo lại vector mọi sản phẩm | `POST /api/v1/ai/reindex`, **chỉ Admin** (nút "Cập nhật chỉ mục AI" khi đăng nhập) | | |
 | Bật/tắt cả tính năng | | Tắt | `Ai__Enabled` |
 
 Ba kết luận:
@@ -94,6 +94,10 @@ x-api-env: &api-env
   Ai__Enabled: ${AI_ENABLED:-false}
   Ollama__BaseUrl: http://ollama:11434
   Ollama__ChatModel: ${OLLAMA_CHAT_MODEL:-}
+  Ollama__EmbedModel: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+  Ai__EmbeddingDimensions: ${AI_EMBEDDING_DIMENSIONS:-768}
+  Ai__RequestsPerMinute: ${AI_REQUESTS_PER_MINUTE:-10}
+  Ollama__TimeoutSeconds: ${OLLAMA_TIMEOUT_SECONDS:-60}
   Groq__ApiKey: ${GROQ_API_KEY:-}
   Groq__Model: ${GROQ_MODEL:-llama-3.1-8b-instant}
 
@@ -135,14 +139,20 @@ curl -fsS http://127.0.0.1:8080/api/v1/ai/status; echo
 Model **không** nằm trong image Ollama. Nó tải một lần và lưu trong volume `ollama`: tải lại được, không cần backup ([[Bài 13 - Rollback, backup và khôi phục#Backup những gì?|Bài 13]]). Vector của sản phẩm nằm trong PostgreSQL, đã có trong `pg_dump`; mất cũng tạo lại được bằng reindex.
 
 > [!warning] Đổi model embedding = phải reindex
-> Vector từ hai model khác nhau không so sánh được, và số chiều có thể khác. Đổi `Ollama__EmbedModel` thì đổi cả `Ai__EmbeddingDimensions` cho khớp, rồi reindex. Quên thì mọi câu hỏi báo lỗi `Embedding has N dimensions, expected 768` trong log và khách nhận 503.
+> Vector từ hai model khác nhau không so sánh được, và số chiều có thể khác. Trong `.env` trên VPS, đổi `OLLAMA_EMBED_MODEL` thì đổi cả `AI_EMBEDDING_DIMENSIONS` cho khớp (compose map chúng thành `Ollama__EmbedModel`, `Ai__EmbeddingDimensions`), rồi `ollama pull` model mới, `docker compose up -d --no-deps api`, và reindex. Quên thì mọi câu hỏi báo lỗi `Embedding has N dimensions, expected 768` trong log và khách nhận 503.
 
 > [!question]- Câu hỏi hay gặp
 > - **`api` có cần `depends_on: ollama` không?** Không. `api` chỉ gọi Ollama khi có người hỏi; Ollama chưa lên hoặc chưa có model thì câu hỏi đó nhận 503, shop vẫn chạy. Thêm `depends_on` lại làm `api` không lên được khi Ollama hỏng: trái nguyên tắc "AI lỗi không kéo shop sập".
 > - **Chọn `OLLAMA_VERSION` thế nào?** Lấy một tag cụ thể trên [trang phát hành của Ollama](https://github.com/ollama/ollama/releases) (dự án mẫu ghim `0.40.22`), thử trên lab, rồi mới đổi trên VPS. Không dùng `latest`: mỗi lần tạo lại container có thể ra bản khác.
-> - **Có cần ghim phiên bản model không?** Nên. `ollama pull nomic-embed-text` lấy tag `latest`; nếu tag đó được cập nhật, vector mới có thể lệch vector cũ. Ghim bằng tag cụ thể (ví dụ `nomic-embed-text:v1.5`, xem trên [thư viện Ollama](https://ollama.com/library/nomic-embed-text/tags)), đặt cả `Ollama__EmbedModel` cùng tag, và reindex sau mỗi lần đổi.
+> - **Có cần ghim phiên bản model không?** Nên. `ollama pull nomic-embed-text` lấy tag `latest`; nếu tag đó được cập nhật, vector mới có thể lệch vector cũ. Ghim bằng tag cụ thể (ví dụ `nomic-embed-text:v1.5`, xem trên [thư viện Ollama](https://ollama.com/library/nomic-embed-text/tags)), đặt `OLLAMA_EMBED_MODEL=nomic-embed-text:v1.5` trong `.env` cùng tag đó, và reindex sau mỗi lần đổi.
 > - **Groq có miễn phí không?** Groq có gói miễn phí với hạn mức theo phút và theo ngày, đủ để học và thử; giá và hạn mức thay đổi, xem trên [console.groq.com](https://console.groq.com). Đăng ký bằng email, tạo API key ở mục *API Keys*.
 > - **Tuyến C (Ollama ở máy khác qua VPN)** nằm ngoài phạm vi khóa này.
+> - **Sản phẩm nào chưa có vector?** Sản phẩm **mới thêm** và sản phẩm **vừa sửa** tên/mô tả (code đặt `Embedding = null` vì vector cũ không còn đúng) đều chưa có, nên trợ lý chưa tìm thấy chúng cho tới lần reindex sau. Đếm trên VPS:
+>   ```bash
+>   # VPS · deploy, trong /opt/ondo-shop/run
+>   docker compose exec -T db psql -U postgres -d ondo_shop -c 'SELECT count(*) FILTER (WHERE "Embedding" IS NULL) AS chua_co_vector, count(*) AS tong FROM "Products";'
+>   ```
+>   [Đã chạy] trên lab sau khi reindex: `0 | 6`. Khác 0 thì bấm **Cập nhật chỉ mục AI**. Thay `count(*)` bằng `"Name"` và bỏ `FILTER` để thấy tên từng sản phẩm.
 > - **Dựng lại VPS thì sao?** Model và vector đều tạo lại được: `ollama pull` rồi reindex. Có trong [[Dựng lại VPS từ đầu]].
 
 > [!info] Thêm sản phẩm mới thì sao?
@@ -244,7 +254,7 @@ Dòng log request có thời gian: `rid=... POST /api/v1/ai/ask -> 200 in 299 ms
 > > [!success]- Đáp án: A
 > > 137 thường là bị kill do hết RAM ([[Exit code và OOM]]). Model chat dự phòng phải vừa với `OLLAMA_MEM_LIMIT`; 1 GB chỉ đủ cho model embedding.
 
-> [!question] 4. Bạn đổi `Ollama__EmbeddingModel` sang một model khác. Bước bắt buộc tiếp theo?
+> [!question] 4. Bạn đổi `OLLAMA_EMBED_MODEL` (tức `Ollama__EmbedModel`) sang một model khác. Bước bắt buộc tiếp theo?
 > - A. Xóa volume `ollama` rồi tải lại toàn bộ
 > - B. Restore backup PostgreSQL bản đêm qua
 > - C. Không cần gì, vector cũ vẫn so sánh được

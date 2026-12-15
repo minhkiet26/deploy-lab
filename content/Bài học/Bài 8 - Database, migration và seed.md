@@ -258,7 +258,7 @@ Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm b�
 > > [!success]- Đáp án: D
 > > Rollback image không đụng schema. Dùng expand–contract để không xóa cột trong cùng release đổi code.
 
-> [!question] 6. Bạn đã xóa `ADMIN_PASSWORD` khỏi `.env` rồi lỡ chạy lại `docker compose run --rm admin`. Kết quả?
+> [!question] 5. Bạn đã xóa `ADMIN_PASSWORD` khỏi `.env` rồi lỡ chạy lại `docker compose run --rm admin`. Kết quả?
 > - A. Mã 0, tạo thêm một admin không mật khẩu
 > - B. Mã 2, từ chối vì mật khẩu trống
 > - C. Mã 3, vì email đã có trong hệ thống
@@ -267,7 +267,7 @@ Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm b�
 > > [!success]- Đáp án: B
 > > Kiểm tra email và mật khẩu chạy **trước** mọi thứ khác; mật khẩu trống bị từ chối với mã 2. Không có gì trong database bị đổi.
 
-> [!question] 5. `init-db.sh` tạo `ondo_app`. Volume đã có dữ liệu, bạn sửa script để cấp thêm quyền rồi tạo lại container `db`. Quyền mới có được áp dụng?
+> [!question] 6. `init-db.sh` tạo `ondo_app`. Volume đã có dữ liệu, bạn sửa script để cấp thêm quyền rồi tạo lại container `db`. Quyền mới có được áp dụng?
 > - A. Có, vì script chạy mỗi lần container khởi động
 > - B. Không, script chỉ chạy khi thư mục dữ liệu trống
 > - C. Có, nhưng chỉ với các bảng được tạo sau đó

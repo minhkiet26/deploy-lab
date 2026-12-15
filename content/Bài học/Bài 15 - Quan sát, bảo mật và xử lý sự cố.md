@@ -151,8 +151,13 @@ WantedBy=timers.target
 
 Mỗi giờ script **luôn** ping Healthchecks: `/fail` nếu ổ `/` dùng từ 80% trở lên, ping thường nếu ổn. Trên Healthchecks.io tạo một check thứ hai tên `disk`, **Period 1 giờ, Grace 30 phút**; như vậy bạn nhận email cả khi ổ sắp đầy **lẫn** khi timer ngừng chạy. Thêm `DISK_HC_URL` và `DISK_LIMIT=80` vào `/etc/ondo-backup/backup.env`, rồi cài giống `ondo-backup` ([[Bài 13 - Rollback, backup và khôi phục#Chạy theo lịch bằng systemd timer|Bài 13]]):
 
+```powershell
+# Máy cá nhân · PowerShell, đứng trong ondo-shop-mau
+scp -i "$env:USERPROFILE\.ssh\ondo_vps" deploy/vps/ondo-disk-check deploy/vps/systemd/ondo-disk-check.service deploy/vps/systemd/ondo-disk-check.timer deploy@IP_VPS:/tmp/
+```
+
 ```bash
-# VPS · có sudo, sau khi scp ba file lên /tmp
+# VPS · có sudo
 sudo install -o root -g root -m 755 /tmp/ondo-disk-check /usr/local/sbin/
 sudo install -o root -g root -m 644 /tmp/ondo-disk-check.service /tmp/ondo-disk-check.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now ondo-disk-check.timer
@@ -317,7 +322,7 @@ Nhờ một người (hoặc tự làm, ghi ra giấy rồi để một ngày) g
 | Lỗi | Cách gây | Cách trả lại |
 |---|---|---|
 | Nginx chết | `sudo systemctl stop nginx` | `sudo systemctl start nginx` |
-| API sai mật khẩu DB | Trong `.env`, sửa một ký tự của `APP_DB_PASSWORD`, rồi `docker compose up -d api`. (Biến này đi vào `ConnectionStrings__PostgresSql` qua `compose.yaml`; mật khẩu thật của role không đổi nên API bị từ chối) | Sửa lại `.env`, `docker compose up -d api` |
+| API sai mật khẩu DB | Trong `.env`, sửa một ký tự của `APP_DB_PASSWORD`, rồi `docker compose up -d --no-deps api`. (Biến này đi vào `ConnectionStrings__PostgresSql` qua `compose.yaml`; mật khẩu thật của role không đổi nên API bị từ chối. Thiếu `--no-deps` thì Compose tạo lại cả `db`, vì `db` cũng có biến này) | Sửa lại `.env`, `docker compose up -d --no-deps api` |
 | Chặn cổng 443 | `sudo ufw delete allow 443/tcp` | `sudo ufw allow 443/tcp` |
 
 Ghi số bước và thời gian tìm ra.

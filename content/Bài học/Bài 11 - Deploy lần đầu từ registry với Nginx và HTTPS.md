@@ -91,6 +91,10 @@ x-api-env: &api-env
   Ai__Enabled: ${AI_ENABLED:-false}
   Ollama__BaseUrl: http://ollama:11434
   Ollama__ChatModel: ${OLLAMA_CHAT_MODEL:-}
+  Ollama__EmbedModel: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+  Ai__EmbeddingDimensions: ${AI_EMBEDDING_DIMENSIONS:-768}
+  Ai__RequestsPerMinute: ${AI_REQUESTS_PER_MINUTE:-10}
+  Ollama__TimeoutSeconds: ${OLLAMA_TIMEOUT_SECONDS:-60}
   Groq__ApiKey: ${GROQ_API_KEY:-}
   Groq__Model: ${GROQ_MODEL:-llama-3.1-8b-instant}
 
@@ -242,6 +246,11 @@ AI_ENABLED=false
 OLLAMA_VERSION=0.40.22
 OLLAMA_MEM_LIMIT=1g
 OLLAMA_CHAT_MODEL=
+# Đổi model embedding thì đổi cả số chiều, rồi bấm "Cập nhật chỉ mục AI" (Bài 14)
+OLLAMA_EMBED_MODEL=nomic-embed-text
+AI_EMBEDDING_DIMENSIONS=768
+AI_REQUESTS_PER_MINUTE=10
+OLLAMA_TIMEOUT_SECONDS=60
 GROQ_API_KEY=
 GROQ_MODEL=llama-3.1-8b-instant
 ```
@@ -493,8 +502,8 @@ Thấy `from <IP nhà bạn> (https)`: `KnownProxy` đúng. Thấy `from 172.30.
 
 > [!question] 5. Mở thẳng `https://shop.example.com/san-pham/12` trả 404 nhưng bấm từ trang chủ thì được. Sửa ở đâu?
 > - A. `web.conf` trong image `web`, rồi build image mới
-> - B. Thêm bản ghi DNS riêng cho đường dẫn `/orders`
-> - C. Thêm một controller `/orders` vào trong API
+> - B. Thêm bản ghi DNS riêng cho đường dẫn `/san-pham/12`
+> - C. Thêm một controller `/san-pham` vào trong API
 > - D. Xin thêm chứng chỉ riêng cho đường dẫn đó
 >
 > > [!success]- Đáp án: A

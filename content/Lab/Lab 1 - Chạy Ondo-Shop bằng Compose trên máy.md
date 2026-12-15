@@ -174,8 +174,11 @@ docker compose exec db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM 
 **Đổi mật khẩu trong `.env` thì sao?** Ghi dự đoán, rồi:
 1. Sao lưu: `Copy-Item .env .env.bak`.
 2. Sửa `APP_DB_PASSWORD` trong `.env` thành giá trị khác.
-3. `docker compose up -d api`, đợi 5 giây, `curl.exe -s -i http://127.0.0.1:8080/health/ready`, rồi `docker compose logs api --tail 10`.
-4. Trả lại: `Copy-Item .env.bak .env -Force; Remove-Item .env.bak; docker compose up -d --wait api`.
+3. `docker compose up -d --no-deps api`, đợi 5 giây, `curl.exe -s -i http://127.0.0.1:8080/health/ready`, rồi `docker compose logs api --tail 10`.
+4. Trả lại: `Copy-Item .env.bak .env -Force; Remove-Item .env.bak; docker compose up -d --no-deps --wait api`.
+
+> [!info] Vì sao `--no-deps`?
+> Service `db` cũng có `APP_DB_PASSWORD` trong `environment` (cho script tạo role lần đầu). Đổi biến này là cấu hình của **cả** `db` đổi theo, và `docker compose up -d api` sẽ tạo lại luôn container `db` (database tắt rồi bật vài giây, dữ liệu trong volume vẫn còn). `--no-deps` bảo Compose chỉ đụng vào `api`.
 
 > [!success]- Kết quả mong đợi [Đã chạy]
 > API vẫn `Up` và `/health/live` vẫn 200, nhưng `/health/ready` trả **503**, log có `28P01: password authentication failed for user "ondo_app"`. Mật khẩu trong database được đặt **một lần** lúc tạo volume; sửa `.env` không đổi được nó. Cách đổi đúng: [[Xoay vòng bí mật và nâng cấp]].
@@ -196,6 +199,12 @@ Tạo một file ghi chép của riêng bạn (ngoài thư mục dự án), tr�
 2. Lệnh nào tạo lại container API, lệnh nào chỉ khởi động lại?
 3. Dữ liệu PostgreSQL nằm ở đâu? Lệnh nào xóa nó?
 4. Vì sao API dùng tài khoản `ondo_app` còn `migrate` dùng `postgres`?
+
+> [!success]- Gợi ý đáp án
+> 1. Image cuối chỉ có runtime ASP.NET và file đã publish; SDK chỉ nằm ở giai đoạn build, không đi vào image cuối ([[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core|Bài 1]]).
+> 2. `docker compose up -d` (khi image hoặc cấu hình đổi) và `up -d --force-recreate` **tạo lại**; `docker compose restart` chỉ khởi động lại container cũ với cấu hình cũ ([[Bài 3 - Docker Compose và vòng đời container|Bài 3]]).
+> 3. Trong volume `ondo-lab_pgdata` (`docker volume inspect ondo-lab_pgdata` cho đường dẫn `Mountpoint`). Trên Windows, đường dẫn đó nằm **bên trong máy ảo Linux (WSL 2) của Docker Desktop**, không phải một thư mục bạn mở được bằng File Explorer; cả máy ảo được lưu trong một file đĩa ảo `.vhdx` trong `%LOCALAPPDATA%\Docker\wsl`. Lệnh xóa: `docker compose down -v` hoặc `docker volume rm ondo-lab_pgdata`. `down` không có `-v` thì dữ liệu còn.
+> 4. Quyền tối thiểu: API chạy suốt và nhận request từ Internet, nên dùng tài khoản chỉ đọc/ghi dữ liệu; `migrate` chạy một lần và cần quyền đổi bảng ([[Bài 8 - Database, migration và seed|Bài 8]]).
 
 > [!todo] Tiêu chí hoàn thành
 > - [ ] `migrate`, `admin` (và `seed` nếu chạy) đều thoát `0`.

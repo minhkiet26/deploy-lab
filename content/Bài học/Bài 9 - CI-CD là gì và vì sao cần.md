@@ -79,7 +79,7 @@ Các từ trong bảng, nói bằng lời thường:
 | **Coverage** | Bao nhiêu phần trăm dòng code được test chạy qua | Không đo (coverage cao không có nghĩa là test tốt) |
 | **Format, lint** | Kiểm cách viết: thụt lề, kiểu dữ liệu, lỗi hay gặp, mà không chạy code | `tsc` kiểm kiểu TypeScript của frontend |
 | **Quét secret** | Tìm mật khẩu, token lỡ commit vào Git | gitleaks |
-| **Quét thư viện** | So các thư viện bạn dùng với danh sách lỗ hổng đã công bố | `dotnet list package --vulnerable`, Dependabot |
+| **Quét thư viện** | So các thư viện bạn dùng với danh sách lỗ hổng đã công bố | Dự án mẫu dùng **Dependabot** (tự mở PR khi có bản vá, [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]). `dotnet list package --vulnerable` là lệnh tra tay trên máy, `ci.yml` **không** có bước này |
 | **SAST** | Đọc source tìm mẫu code nguy hiểm (ghép chuỗi SQL...) | Không dùng ở khóa này |
 | **Quét image** | Tìm lỗ hổng trong các gói Linux bên trong image | Trivy, đọc thêm ở [[Bài 15 - Quan sát, bảo mật và xử lý sự cố\|Bài 15]] |
 

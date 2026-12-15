@@ -37,10 +37,9 @@ tail -n 2 /opt/ondo-shop/run/deploy-history.log
 
 ```powershell
 # Máy cá nhân · PowerShell
-ssh-keygen -t ed25519 -N '""' -C "ondo-ci" -f "$env:USERPROFILE\.ssh\ondo_ci"
+ssh-keygen -t ed25519 -N "" -C "ondo-ci" -f "$env:USERPROFILE\.ssh\ondo_ci"
+ssh-keygen -y -P "" -f "$env:USERPROFILE\.ssh\ondo_ci"   # in ra dòng ssh-ed25519 ... là đúng; báo "incorrect passphrase" là khóa bị đặt passphrase, tạo lại
 ```
-
-(PowerShell 7 thì dùng `-N ""`.)
 
 2. Thêm khóa **công khai** `ondo_ci.pub` vào `/home/deploy/.ssh/authorized_keys` với tiền tố như [[Bài 12 - CD tự động qua SSH#Phần 1. Hai khóa SSH, hai mục đích|Bài 12 Phần 1]]: `restrict,command="/usr/local/sbin/ondo-deploy-wrapper" ssh-ed25519 AAAA... ondo-ci`.
 3. Thử từ máy:
@@ -61,7 +60,7 @@ Trên GitHub, đúng tên trong `ci.yml` (bảng ở [[Bài 12 - CD tự động
 2. Trong environment đó:
    - Secret `VPS_SSH_KEY`: toàn bộ nội dung file khóa **riêng** `ondo_ci` (cả dòng `-----BEGIN...` và `-----END...`).
    - Variable `VPS_HOST`: IP VPS. Variable `SITE_HOST`: `shop.TEN_MIEN`.
-   - Variable `VPS_KNOWN_HOSTS`: kết quả `ssh-keyscan -t ed25519 IP_VPS` **sau khi** đối chiếu fingerprint với console nhà cung cấp như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Phần 1. SSH và hai loại "dấu vân tay"|Bài 6]].
+   - Variable `VPS_KNOWN_HOSTS`: kết quả `ssh-keyscan -t ed25519 IP_VPS` (cùng IP với `VPS_HOST`; đặt `VPS_HOST` là tên miền thì quét bằng tên miền đó) **sau khi** đối chiếu fingerprint với console nhà cung cấp như [[Bài 6 - SSH và chuẩn bị VPS Ubuntu#Phần 1. SSH và hai loại "dấu vân tay"|Bài 6]].
 3. **Settings → Secrets and variables → Actions → Variables** (cấp repo): `DEPLOY_ENABLED` = `true`.
 4. Merge một thay đổi nhìn thấy được (đổi tiêu đề trong `frontend/index.html`). Ở tab Actions, job `deploy-production` dừng chờ **Review deployments**: bấm duyệt.
 
@@ -69,7 +68,7 @@ Trên GitHub, đúng tên trong `ci.yml` (bảng ở [[Bài 12 - CD tự động
 > Tiêu đề mới hiện trên `https://shop.TEN_MIEN`, bước "Smoke test từ Internet" xanh, `release.json` khớp SHA vừa merge, `deploy-history.log` có dòng `by=TEN_GITHUB`. Bạn **không** SSH vào VPS lần nào.
 
 > [!question]- Xóa file khóa `ondo_ci` trên máy được không?
-> Nên xóa **khóa riêng** sau khi đã dán vào secret và deploy xanh: bản cần dùng đã nằm trong GitHub, giữ thêm một bản trên laptop chỉ tăng chỗ có thể lộ. Mất secret thì sinh cặp mới, thay dòng trong `authorized_keys`, cập nhật secret ([[Xoay vòng bí mật và nâng cấp]]). Repo riêng tư ở gói Free không có Required reviewers: job chạy luôn, không chờ duyệt.
+> Nên xóa **khóa riêng** sau khi đã dán vào secret và deploy xanh: bản cần dùng đã nằm trong GitHub, giữ thêm một bản trên laptop chỉ tăng chỗ có thể lộ. Mất secret thì sinh cặp mới, thay dòng trong `authorized_keys`, cập nhật secret ([[Xoay vòng bí mật và nâng cấp]]).
 
 ## Mốc 4: Diễn tập rollback
 
@@ -105,7 +104,7 @@ sudo ondo-rollback 0          # gõ yes
 
 ## Mốc 5: Hai deploy chồng nhau
 
-Merge hai PR cách nhau vài giây. Tab Actions: lần deploy thứ hai **chờ** (`concurrency: deploy-production`) chứ không chạy song song. Trong lúc một deploy đang chạy, gõ trên VPS `sudo /usr/local/sbin/ondo-deploy-release ...`: `flock` từ chối với `Another deploy is running` (mã 75).
+Merge hai PR cách nhau vài giây. Tab Actions: **cả lượt chạy** thứ hai hiện **Pending** (kể cả `backend`), vì `concurrency` cấp workflow xếp các lượt trên `main` theo thứ tự ([[Bài 12 - CD tự động qua SSH|Bài 12]] hộp "Đang chờ duyệt…"). Lượt 1 deploy xong (bạn duyệt), lượt 2 mới bắt đầu. Không có hai deploy song song; `concurrency: deploy-production` là lớp chặn thứ hai ở cấp job. Trong lúc một deploy đang chạy, gõ trên VPS `sudo /usr/local/sbin/ondo-deploy-release ...`: `flock` từ chối với `Another deploy is running` (mã 75).
 
 > [!todo] Tiêu chí hoàn thành
 > - [ ] Script đổi được sang một digest **khác** và trở lại.

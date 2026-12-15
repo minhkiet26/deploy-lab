@@ -113,7 +113,7 @@ $PSVersionTable.PSVersion   # Major phải là 7
 | Bài 14 | **Groq** (model AI viết câu trả lời) | Không bắt buộc. Có gói miễn phí giới hạn số request |
 
 > [!tip] Đỡ tốn tiền VPS
-> - Chỉ thuê VPS khi tới **Bài 6**. Chặng 1 và Lab 1–2 làm hoàn toàn trên máy bạn.
+> - Chỉ thuê VPS ở **tuần 6** của [[Lộ trình - Từ laptop đến VPS có CI-CD|lộ trình]], ngay trước Bài 11, rồi mới làm theo các bước của Bài 6. Bài 6 thì **đọc** từ tuần 3. Chặng 1 và Lab 1–2 làm hoàn toàn trên máy bạn.
 > - Nhiều nhà cung cấp tính tiền **theo giờ**. Nghỉ học vài tuần thì backup, xóa VPS, rồi dựng lại theo [[Dựng lại VPS từ đầu]]. Đó cũng là một lần diễn tập rất đáng giá.
 > - Học xong thì dọn theo [[Dọn dẹp sau khóa học]] để không bị tính tiền tiếp.
 

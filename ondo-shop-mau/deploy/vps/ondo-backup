@@ -19,7 +19,7 @@ exec 9>/var/lock/ondo-deploy.lock
 flock -w 900 9
 
 out_dir=/var/backups/ondo-shop
-install -d -m 700 "$out_dir"
+install -d -m 700 -o deploy -g deploy "$out_dir"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 plain="$out_dir/.nightly-$stamp.dump"          # bản chưa mã hóa, chỉ tồn tại vài giây
 out="$out_dir/nightly-$stamp.dump.age"

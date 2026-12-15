@@ -18,7 +18,7 @@ aliases: ["GitHub-hosted runner"]
 Không có gì từ lần chạy trước trừ cache và artifact. `services:` dựng container phụ (PostgreSQL) cho job. Self-hosted runner tồn tại lâu nên cần dọn dẹp và cân nhắc bảo mật.
 
 ## Ví dụ Ondo-Shop
-`runs-on: ubuntu-latest` + `services: postgres` để chạy integration test.
+`runs-on: ubuntu-24.04` + `services: postgres` để chạy integration test.
 
 > [!warning] Hiểu sai hay gặp
 > Không chạy self-hosted runner cho repo public: code lạ trong PR có thể chạy trên máy bạn.
