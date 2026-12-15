@@ -22,10 +22,12 @@ npm run check        # kiểm tra liên kết, anchor, đáp án quiz (CI chạy
 | Đường dẫn | Là gì |
 |---|---|
 | `content/` | Bản sao ghi chú từ vault (được commit để CI build được) |
-| `extra/` | Trang chỉ có trên web: Dự án tốt nghiệp |
+| `extra/` | Trang chỉ có trên web: Dự án khởi động |
 | `scripts/build.mjs` | Chuyển Markdown Obsidian (wikilink, callout, mermaid, canvas) thành HTML; quiz → câu hỏi tương tác; `[!question]-` → thẻ ôn tập |
 | `site/` | CSS và JS phía trình duyệt (tiến độ, quiz, ôn tập ngắt quãng, tìm kiếm) |
-| `Dockerfile`, `deploy/`, `.github/workflows/ci.yml` | Dùng cho Dự án tốt nghiệp: deploy chính trang này lên VPS |
+| `Dockerfile`, `deploy/`, `.github/workflows/ci.yml` | Dùng cho Dự án khởi động: deploy chính trang này lên VPS |
+| `ondo-shop-mau/` | Dự án mẫu cho các Lab; `npm run build` đóng gói thành `dist/du-an-mau.zip` |
+| `dist/trang-hoc.zip` | Mã nguồn trang này (không kèm âm thanh) cho học viên làm Dự án khởi động |
 
 ## Video bài giảng
 

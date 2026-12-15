@@ -11,6 +11,9 @@ aliases: ["docker image"]
 
 **Định nghĩa:** **Image** là gói **chỉ đọc** chứa ứng dụng cùng mọi thứ nó cần để chạy (runtime, thư viện, file cấu hình mặc định), xếp thành nhiều lớp.
 
+> [!tip] Nói bằng lời thường
+> Một hộp đóng gói sẵn app cùng mọi thứ nó cần để chạy, đóng xong không sửa được. Muốn đổi thì đóng hộp mới.
+
 ## Giải thích
 Image giống một **bản cài đặt đóng băng**: tạo bằng `docker build` từ [[Dockerfile]], lưu trên máy hoặc trên [[Registry]], và gọi bằng [[Tag và digest|tag hoặc digest]]. Từ một image có thể tạo nhiều [[Container]].
 

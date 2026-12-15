@@ -11,6 +11,9 @@ aliases: ["quay lui"]
 
 **Định nghĩa:** **Rollback** là đưa hệ thống về [[Release]] trước khi bản mới có vấn đề.
 
+> [!tip] Nói bằng lời thường
+> Quay về bản trước khi bản mới có lỗi, giống bấm "hoàn tác" cho cả website.
+
 ## Giải thích
 Rollback **app** (đổi digest) nhanh nhưng chỉ an toàn khi schema tương thích; rollback **frontend** là chạy lại digest `web` cũ; dữ liệu hỏng thì phải **restore** và chấp nhận mất dữ liệu sau thời điểm backup.
 

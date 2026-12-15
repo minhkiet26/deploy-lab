@@ -5,108 +5,121 @@ loai: mục lục
 
 # 00 - Mục lục: Docker, VPS và CI/CD cho dự án thật
 
-> [!abstract] Câu hỏi xuyên suốt cả bộ
-> "Ondo-Shop đang chạy ngon trên laptop. Làm sao để **người khác chạy lại được bằng một lệnh**, website **lên tên miền thật có HTTPS**, mỗi lần push code thì **hệ thống tự kiểm tra rồi tự deploy**, và khi hỏng thì **biết lùi về đâu mà không mất dữ liệu**?"
+> [!abstract] Câu hỏi xuyên suốt cả khóa
+> "Dự án của tôi đang chạy ngon trên laptop. Làm sao để **người khác chạy lại được bằng một lệnh**, website **lên tên miền thật có HTTPS**, mỗi lần push code thì **hệ thống tự kiểm tra rồi tự deploy**, và khi hỏng thì **biết lùi về đâu mà không mất dữ liệu**?"
 
-**Ví dụ dùng trong mọi bài:** dự án **Ondo-Shop** của bạn: frontend React + TypeScript/Vite, backend ASP.NET Core .NET 10 (`MySystem.API` → `MySystem.Service` → `MySystem.Repository`), PostgreSQL có pgvector. Người dùng mở `https://shop.example.com/shop`, trình duyệt gọi `GET /api/v1/product`, Nginx chuyển vào API, API đọc PostgreSQL. Mọi bài đều trả lời: **request đó đi qua đâu, cái gì có thể hỏng ở chặng đó, kiểm chứng bằng lệnh gì.**
+**Ví dụ dùng trong mọi bài:** **Ondo-Shop**, một website bán hàng: frontend chạy trên trình duyệt, API ASP.NET Core .NET 10, database PostgreSQL, thêm trợ lý AI. Người dùng mở `https://shop.example.com`, trình duyệt gọi `GET /api/v1/product`, Nginx chuyển vào API, API đọc PostgreSQL. Mọi bài đều trả lời: **request đó đi qua đâu, cái gì có thể hỏng ở chặng đó, kiểm chứng bằng lệnh gì.**
 
-**Trọng tâm:** đi từ "Docker là gì" tới một quy trình phát hành thật: CI chặn code lỗi, CD đưa đúng bản đã kiểm tra lên VPS, có backup và rollback. Mỗi bài trả lời 3 câu hỏi:
+Bạn thực hành trên **dự án mẫu Ondo-Shop** (tải ở [[Trước khi bắt đầu]]): nhỏ hơn bản thật nhưng cùng hình dạng khi deploy, nên mọi lệnh trong bài chạy nguyên văn. Có dự án riêng thì mỗi lab có ghi chú phần cần tương đương.
+
+Mỗi bài trả lời 3 câu hỏi:
 
 | Câu hỏi | Ý nghĩa |
 |---|---|
-| **Nó chạy ở đâu?** | Laptop, container, VPS, runner GitHub hay trình duyệt của khách |
+| **Nó chạy ở đâu?** | Máy cá nhân, container, VPS, máy chạy CI của GitHub hay trình duyệt của khách |
 | **Trạng thái nằm ở đâu?** | Code/image, cấu hình/bí mật, hay dữ liệu: ba thứ có vòng đời khác nhau |
-| **Kiểm chứng bằng gì?** | `docker compose ps`, `curl`, `dig`, log, readiness, `release.json` |
+| **Kiểm chứng bằng gì?** | `docker compose ps`, `curl.exe`, `nslookup`, log, `/health/ready`, `release.json` |
 
 ---
 
 ## Thứ tự nên đọc
 
 ### Bắt đầu
-1. [[Lộ trình - Từ laptop đến VPS có CI-CD]]: biết mình đang ở đâu và học xong làm được gì.
+1. [[Trước khi bắt đầu]]: cần biết gì, tải dự án mẫu, cài đặt, chi phí, khi bí thì làm gì.
+2. [[Lộ trình - Từ laptop đến VPS có CI-CD]]: biết mình đang ở đâu và học xong làm được gì.
 
 ### Chặng 1: Docker nền tảng
-2. [[Bài 0 - Docker giải quyết vấn đề gì]]
-3. [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core]]
-4. [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]]
-5. [[Bài 3 - Docker Compose và vòng đời container]]
-6. [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy]]: API + PostgreSQL chạy bằng một lệnh, dữ liệu còn sau khi tạo lại container.
+3. [[Bài 0 - Docker giải quyết vấn đề gì]]
+4. [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core]]
+5. [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]]
+6. [[Bài 3 - Docker Compose và vòng đời container]]
+7. [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy]]: cả shop chạy bằng vài lệnh, đăng nhập admin được, dữ liệu còn sau khi tạo lại container.
 
 ### Chặng 2: VPS và mạng
-7. [[Bài 4 - Từ Render đến VPS]]
-8. [[Bài 5 - DNS, HTTPS và reverse proxy]]
-9. [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]]
+8. [[Bài 4 - Từ Render đến VPS]]
+9. [[Bài 5 - DNS, HTTPS và reverse proxy]]
+10. [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]]
 
 ### Chặng 3: Sẵn sàng phát hành
-10. [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]]
-11. [[Bài 8 - Database, migration và seed]]
-12. [[Bài 9 - CI-CD là gì và vì sao cần]]
-13. [[Bài 10 - CI với GitHub Actions và GHCR]]
-14. [[Lab 2 - CI đầu tiên và image trên GHCR]]: PR có CI chặn lỗi; merge xong thì image `api` và `web` nằm trên GHCR, kéo về chạy được.
+11. [[Git tối thiểu cho khóa này]]
+12. [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]]
+13. [[Bài 8 - Database, migration và seed]]
+14. [[Bài 9 - CI-CD là gì và vì sao cần]]
+15. [[Bài 10 - CI với GitHub Actions và GHCR]]
+16. [[Lab 2 - CI đầu tiên và image trên GHCR]]: PR có CI chặn lỗi; merge xong thì image `api` và `web` nằm trên GHCR, kéo về chạy được.
 
 ### Chặng 4: Deploy từ registry
-15. [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
-16. [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR]]: website chạy trên tên miền thật, có HTTPS, VPS chỉ kéo image.
-17. [[Bài 12 - CD tự động qua SSH]]
-18. [[Lab 4 - CD tự động và diễn tập rollback]]: merge một dòng chữ, xem nó tự lên production, rồi lùi lại.
+17. [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
+18. [[Dự án khởi động - Tự deploy chính trang học này]]: đi hết đường ống trên một trang không có dữ liệu (Mốc 0–3 bây giờ, Mốc 4–5 sau Bài 12).
+19. [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR]]: shop chạy trên tên miền thật, có HTTPS, VPS chỉ kéo image.
+20. [[Bài 12 - CD tự động qua SSH]]
+21. [[Lab 4 - CD tự động và diễn tập rollback]]: merge một dòng chữ, xem nó tự lên production, rồi lùi lại.
 
 ### Chặng 5: Vận hành
-19. [[Bài 13 - Rollback, backup và khôi phục]]
-20. [[Lab 5 - Backup tự động và diễn tập khôi phục]]: backup mã hóa mỗi đêm ra ngoài VPS, có cảnh báo, đã restore thử.
-21. [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
-22. [[Lab 6 - Bật chat AI trên VPS]]: chat AI chạy trên production, không mở cổng Ollama, shop vẫn bán được khi AI lỗi.
-23. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
-24. [[Bài 16 - Khi một VPS không còn đủ]]
+22. [[Bài 13 - Rollback, backup và khôi phục]]
+23. [[Lab 5 - Backup tự động và diễn tập khôi phục]]: backup mã hóa mỗi đêm ra ngoài VPS, có cảnh báo, đã khôi phục thử.
+24. [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
+25. [[Lab 6 - Bật chat AI trên VPS]]: trợ lý AI chạy trên production, không mở cổng Ollama, shop vẫn bán được khi AI lỗi.
+26. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
+27. [[Bài 16 - Khi một VPS không còn đủ]]
 
-### Ôn tập, sơ đồ, nguồn
+### Tra cứu và vận hành
+- [[Bản đồ tra nhanh]]: lệnh chạy ở đâu, lệnh Compose, bí mật, cổng, file trên VPS, tài khoản.
+- [[Từ điển cho người mới]]: mỗi từ một câu bằng lời thường.
+- [[Sổ vận hành mẫu]]: việc định kỳ và các bước khi có sự cố, chép về điền cho website của bạn.
+- [[Dựng lại VPS từ đầu]]: thứ tự đúng khi mất VPS, kể cả khôi phục database.
+- [[Xoay vòng bí mật và nâng cấp]]: đổi mật khẩu, khóa, token và nâng phiên bản mà không làm sập dịch vụ.
+- [[Dọn dẹp sau khóa học]]: tắt mọi thứ để khỏi bị tính tiền.
 - [[02 - Ôn tập]]: câu hỏi trộn nhiều bài, làm lại sau 1, 3 và 7 ngày.
 - [[Sơ đồ kiến trúc.canvas|Sơ đồ kiến trúc]]: đường đi của một request và một lần deploy, gắn với từng khái niệm.
-- [[Phụ lục - Bộ mẫu deploy-playbook]]: bản đồ các file mẫu (workflow, Compose, script deploy) và nên đọc file nào khi nào.
+- [[Phụ lục - Bộ mẫu deploy-playbook]]: bản đồ các file trong dự án mẫu và nên đọc file nào khi nào.
 - [[Nguồn đã kiểm chứng]]: link gốc cho mọi nhận định kỹ thuật quan trọng.
-
-### Theo dõi
-- [[Tiến độ học.base|Tiến độ học]]: đổi `status` từng ghi chú thành `chưa học`, `đang học` hoặc `đã hiểu`.
 
 ---
 
-> [!warning] Mức kiểm chứng của cả bộ
-> Bộ này viết lại từ tài liệu bạn tự soạn trước đây (xem [[Nguồn đã kiểm chứng#Tài liệu gốc|Tài liệu gốc]]) và đối chiếu với tài liệu chính thức được dẫn link. **Chưa có lệnh Docker, VPS hay workflow nào được chạy trong lúc soạn** (Docker Desktop chưa bật, chưa có VPS/GitHub thật). Mỗi Lab là lần kiểm chứng đầu tiên của bạn: làm xong, sửa nhãn trong bài thành **[Đã chạy]** nếu kết quả khớp.
+> [!info] Mức kiểm chứng
+> Toàn bộ phần chạy trên máy cá nhân (Chặng 1, Lab 1, phần build/test/migration của Chặng 3, AI với Ollama, khôi phục database) đã được **chạy thật** với dự án mẫu trên Docker Desktop (tháng 12/2026); chỗ nào chạy rồi có nhãn **[Đã chạy]**. Phần cần VPS, tên miền và GitHub thật (Lab 3–6) được viết theo tài liệu chính thức và đã soát kỹ, nhưng chưa chạy trên một VPS thật: nếu kết quả của bạn khác bài, ghi lại thông báo lỗi và đối chiếu theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
+
+> [!tip] Tiến độ học lưu ở đâu
+> Trang web lưu bài đã học, kết quả quiz và thẻ ôn tập **trong trình duyệt trên máy này**. Dùng nút **Xuất** ở trang chủ để sao lưu, **Nhập** để chuyển sang máy khác.
 
 ## Tra cứu khái niệm
 
 **A. Docker**
-- [[Image]] · [[Container]] · [[Dockerfile]] · [[Multi-stage build]] · [[Build context]] · [[Layer cache]]
+- [[Image]] · [[Container]] · [[Dockerfile]] · [[Multi-stage build]] · [[Build context]] · [[Layer cache]] · [[Exit code và OOM]]
 
 **B. Mạng, dữ liệu, cấu hình**
-- [[Port publish]] · [[Volume]] · [[Bind mount]] · [[Biến môi trường và secret]] · [[Docker Compose]] · [[Healthcheck]]
+- [[Port publish]] · [[Địa chỉ 0.0.0.0 và 127.0.0.1]] · [[Volume]] · [[Bind mount]] · [[Biến môi trường và secret]] · [[Docker Compose]] · [[Healthcheck]]
 
 **C. Máy chủ và mạng Internet**
-- [[VPS]] · [[SSH key]] · [[Firewall]] · [[DNS]] · [[TLS và HTTPS]] · [[Reverse proxy]] · [[Forwarded headers]] · [[Origin và CORS]]
+- [[VPS]] · [[SSH key]] · [[sudo và user deploy]] · [[Firewall]] · [[DNS]] · [[TLS và HTTPS]] · [[Reverse proxy]] · [[Nginx]] · [[Forwarded headers]] · [[Origin và CORS]] · [[SSE và WebSocket]] · [[systemd timer]]
 
 **D. Ứng dụng và dữ liệu**
-- [[Migration]] · [[Liveness và readiness]] · [[Backup và restore]] · [[RPO và RTO]]
+- [[Migration]] · [[PostgreSQL role và quyền]] · [[Expand–contract]] · [[Liveness và readiness]] · [[Rate limit]] · [[Embedding và vector]] · [[Backup và restore]] · [[Object storage]] · [[Dead man's switch]] · [[RPO và RTO]]
 
 **E. Phát hành**
-- [[Registry]] · [[Tag và digest]] · [[Release]] · [[Rollback]] · [[Chiến lược deploy]]
+- [[Registry]] · [[Tag và digest]] · [[Release]] · [[Staging]] · [[Rollback]] · [[Chiến lược deploy]]
 
 **F. CI/CD**
-- [[Continuous Integration]] · [[Continuous Delivery]] · [[Workflow GitHub Actions]] · [[Runner]] · [[Deploy key]]
+- [[Continuous Integration]] · [[Continuous Delivery]] · [[Workflow GitHub Actions]] · [[Runner]] · [[Branch protection]] · [[GitHub Environment]] · [[Deploy key]]
 
 ---
 
-## Cách đọc ký hiệu nguồn
+## Cách đọc ký hiệu
 
 | Ký hiệu | Nghĩa |
 |---|---|
 | **[Chính thức]** | Có trong tài liệu chính thức: Docker Docs, GitHub Docs, Microsoft Learn, PostgreSQL, Nginx, Let's Encrypt, Ubuntu. Có link nguồn. |
-| **[Đã chạy]** | Đã chạy thử và thấy đúng kết quả ghi trong bài. Hiện bộ này **chưa có** nhãn này: bạn tự thêm sau khi làm Lab. |
-| **[Đề xuất]** | Cách tổ chức hoặc lựa chọn của giáo trình cho Ondo-Shop. Hợp lý, nhưng không phải cách duy nhất. |
-| **(địa chỉ mẫu)** | `203.0.113.10` và `shop.example.com` là địa chỉ dành cho tài liệu. Thay bằng IP và tên miền **bạn kiểm soát**. |
+| **[Đã chạy]** | Đã chạy thật với dự án mẫu và thấy đúng kết quả ghi trong bài. |
+| **[Đề xuất]** | Cách khóa học chọn. Hợp lý, nhưng không phải cách duy nhất. |
+| **(địa chỉ mẫu)** | `203.0.113.10` và `shop.example.com` là địa chỉ dành cho tài liệu. Thay bằng IP và tên miền **của bạn**. |
 
 > [!tip] Quy ước nơi chạy lệnh
 > | Nhãn | Nơi chạy |
 > |---|---|
-> | **Máy cá nhân · PowerShell** | Windows của bạn, ở thư mục gốc Ondo-Shop |
-> | **VPS · Bash** | Phiên SSH vào Ubuntu |
+> | **Máy cá nhân · PowerShell** | Máy của bạn, PowerShell 7, ở thư mục gốc dự án mẫu `ondo-shop-mau` |
+> | **VPS · Bash (deploy)** | Phiên SSH vào Ubuntu bằng user `deploy`; dòng có `sudo` chạy bằng quyền root |
 > | **Trong psql** | Phiên PostgreSQL, không phải shell Linux |
-> | **GitHub Actions** | Runner GitHub tạo cho một lượt chạy, **khác VPS** |
+> | **GitHub Actions** | Máy chạy tạm GitHub tạo cho một lượt CI, **khác VPS** |
+>
+> Xem đầy đủ ở [[Bản đồ tra nhanh]].

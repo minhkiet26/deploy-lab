@@ -11,6 +11,9 @@ aliases: ["CD", "Continuous Deployment"]
 
 **Định nghĩa:** **Continuous Delivery** đưa sản phẩm đã qua CI lên môi trường một cách tự động, lặp lại được, có kiểm tra và đường lùi; lên **production cần người duyệt**. **Continuous Deployment** bỏ bước duyệt.
 
+> [!tip] Nói bằng lời thường
+> Mỗi lần code xong và qua kiểm tra, hàng đã đóng hộp sẵn trên kệ: muốn giao cho khách chỉ còn một nút bấm.
+
 ## Giải thích
 Build một lần, deploy nhiều nơi (cùng digest cho staging và production). Secret theo môi trường, migration là một bước, health check rồi mới coi là xong.
 

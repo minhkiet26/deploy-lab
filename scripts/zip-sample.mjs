@@ -9,16 +9,18 @@ const SKIP_DIR = new Set(['bin', 'obj', 'node_modules', 'dist', '.vs', '.idea'])
 const SKIP_FILE = (name) => name === '.env' || (name.startsWith('.env.') && name !== '.env.example') || /\.(dump|age|user)$/.test(name);
 const BINARY = /\.(png|jpe?g|gif|ico|webp|zip|gz)$/i;
 
-function walk(dir) {
+function walk(dir, root, skip) {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
-    if (statSync(p).isDirectory()) return SKIP_DIR.has(n) ? [] : walk(p);
+    const rel = relative(root, p).split(/[\\/]/).join('/');
+    if (skip(rel)) return [];
+    if (statSync(p).isDirectory()) return SKIP_DIR.has(n) ? [] : walk(p, root, skip);
     return SKIP_FILE(n) ? [] : [p];
   });
 }
 
-export function zipSample(srcDir, outFile, rootName = 'ondo-shop-mau') {
-  const files = walk(srcDir).sort();
+export function zipSample(srcDir, outFile, rootName = 'ondo-shop-mau', skip = () => false) {
+  const files = walk(srcDir, srcDir, skip).sort();
   const parts = [], central = [];
   let offset = 0;
   // Giờ DOS cố định cho mọi file → zip giống hệt nhau giữa các lần build

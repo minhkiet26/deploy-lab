@@ -11,6 +11,9 @@ aliases: ["workflow", "GitHub Actions"]
 
 **Định nghĩa:** **Workflow** là file YAML trong `.github/workflows/` mô tả: sự kiện kích hoạt (`on`), các job, mỗi job gồm các step.
 
+> [!tip] Nói bằng lời thường
+> Một file kịch bản trong repo: "khi có chuyện X (push, PR) thì làm các bước Y trên máy của GitHub".
+
 ## Giải thích
 Job mặc định song song, phụ thuộc bằng `needs`. `permissions` giới hạn `GITHUB_TOKEN`. `concurrency` gom lần chạy: với `cancel-in-progress: false` có tối đa một đang chạy + một đang chờ. Workflow dùng lại qua `workflow_call`; job gọi nó không có `runs-on`/`steps`.
 

@@ -13,7 +13,8 @@ services:
       - /var/cache/nginx
       - /var/run
       - /tmp
-    deploy:
-      resources:
-        limits:
-          memory: 64m
+    mem_limit: 64m
+    # Giới hạn log (Bài 3, Bài 15): tối đa 3 file x 10 MB, không để log làm đầy ổ
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

@@ -4,12 +4,15 @@ status: chưa học
 loai: khái niệm
 nhom: "C. Máy chủ và mạng Internet"
 bai: "[[Bài 5 - DNS, HTTPS và reverse proxy]]"
-aliases: ["Nginx", "proxy ngược"]
+aliases: ["proxy ngược"]
 ---
 
 # Reverse proxy
 
 **Định nghĩa:** **Reverse proxy** nhận request thay ứng dụng phía sau rồi chuyển tiếp, thường kiêm kết thúc TLS và phục vụ file tĩnh.
+
+> [!tip] Nói bằng lời thường
+> Lễ tân đứng ở cửa chính: nhận mọi khách, xem khách hỏi gì rồi dẫn vào đúng phòng phía sau.
 
 ## Giải thích
 Nginx chọn website theo `server_name`. `proxy_pass` **không** có URI giữ nguyên đường dẫn. WebSocket cần `proxy_http_version 1.1` + `Upgrade`/`Connection`. SPA cần `try_files ... /index.html` (với Ondo-Shop, nằm trong Nginx của image `web`). 502 = proxy không nhận được phản hồi hợp lệ từ app.

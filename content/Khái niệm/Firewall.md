@@ -11,6 +11,9 @@ aliases: ["UFW", "tường lửa"]
 
 **Định nghĩa:** **Firewall** quyết định kết nối mạng nào được vào/ra máy. Trên Ubuntu thường dùng **UFW**; nhà cung cấp VPS thường có thêm firewall riêng.
 
+> [!tip] Nói bằng lời thường
+> Bảo vệ cổng tòa nhà: chỉ cho khách vào qua những cửa đã ghi trong danh sách (22, 80, 443).
+
 ## Giải thích
 Request phải qua **mọi** lớp. Ondo-Shop chỉ mở 22, 80, 443. `ufw allow OpenSSH` **trước** `ufw enable`.
 

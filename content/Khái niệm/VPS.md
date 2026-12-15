@@ -11,6 +11,9 @@ aliases: ["Virtual Private Server", "máy chủ ảo"]
 
 **Định nghĩa:** **VPS** là máy chủ ảo được cấp vCPU, RAM, ổ đĩa và quyền quản trị, chạy trên máy vật lý của nhà cung cấp.
 
+> [!tip] Nói bằng lời thường
+> Thuê một máy tính chạy suốt ngày đêm trong trung tâm dữ liệu, bạn điều khiển từ xa qua SSH.
+
 ## Giải thích
 Khác PaaS (Render): bạn tự lo hệ điều hành, Docker, Nginx, HTTPS, firewall, backup, deploy. Đổi lại có toàn quyền và chi phí thấp. Cloud là **mô hình** rộng hơn; một máy ảo cloud có thể đóng vai VPS.
 

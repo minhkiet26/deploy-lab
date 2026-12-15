@@ -11,6 +11,9 @@ aliases: ["X-Forwarded-For", "KnownProxies"]
 
 **Định nghĩa:** **Forwarded headers** (`X-Forwarded-For`, `X-Forwarded-Proto`) do proxy gửi kèm để app biết IP và giao thức gốc của khách.
 
+> [!tip] Nói bằng lời thường
+> Lễ tân (Nginx) chuyển khách vào phòng và ghi kèm tờ giấy "khách thật đến từ đâu, đi đường HTTPS". Phòng trong chỉ tin tờ giấy khi nó đến từ đúng lễ tân đó.
+
 ## Giải thích
 ASP.NET Core chỉ tin header từ proxy trong `KnownProxies`/`KnownIPNetworks` (mặc định loopback). Nginx trên host gọi container qua gateway mạng Docker nên phải khai báo IP đó. `UseForwardedHeaders()` đặt trước auth, rate limiter, logging.
 

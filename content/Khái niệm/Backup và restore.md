@@ -11,6 +11,9 @@ aliases: ["pg_dump", "sao lưu"]
 
 **Định nghĩa:** **Backup** là bản sao dữ liệu để khôi phục; **restore** là đưa dữ liệu từ bản sao về. Backup chỉ có giá trị khi đã restore thử thành công.
 
+> [!tip] Nói bằng lời thường
+> Backup là chụp lại sổ sách cất ở nơi khác; restore là chép sổ đó vào lại. Chưa từng thử chép lại thì chưa biết bản chụp có đọc được không.
+
 ## Giải thích
 `pg_dump -Fc` cho bản chụp nhất quán một database khi đang chạy, **không** gồm role (dùng `pg_dumpall --globals-only`). Quy tắc 3-2-1; mã hóa; khóa giải mã không để trên VPS.
 

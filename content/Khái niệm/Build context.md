@@ -11,6 +11,9 @@ aliases: ["ngữ cảnh build"]
 
 **Định nghĩa:** **Build context** là tập file gửi cho builder khi chạy `docker build`, thường là thư mục ở cuối lệnh (dấu `.`).
 
+> [!tip] Nói bằng lời thường
+> Cái thùng đồ bạn đưa cho thợ (Docker) trước khi bảo "đóng gói đi". Thợ chỉ dùng được đồ trong thùng.
+
 ## Giải thích
 Mọi đường dẫn nguồn của `COPY` tính **từ gốc context**, không phải từ vị trí Dockerfile. `.dockerignore` loại `bin/`, `obj/`, `node_modules/`, `.env` khỏi context: build nhanh hơn và không lọt bí mật vào image.
 

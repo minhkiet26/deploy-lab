@@ -10,6 +10,9 @@ bai: "[[Bài 2 - Cổng, mạng, dữ liệu và bí mật]]"
 
 **Định nghĩa:** **Bind mount** gắn một file hoặc thư mục **cụ thể trên máy chủ** vào [[Container]].
 
+> [!tip] Nói bằng lời thường
+> Đục một lỗ từ container nhìn thẳng vào một thư mục của máy thật: sửa bên này, bên kia thấy ngay.
+
 ## Giải thích
 Hợp với file cấu hình bạn tự quản (`init-db.sh`, cấu hình Nginx), thêm `:ro` để chỉ đọc. Khác [[Volume]]: đường dẫn do bạn chọn, quyền file theo máy chủ.
 

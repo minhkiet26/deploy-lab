@@ -11,6 +11,9 @@ aliases: ["health endpoint", "/health/ready"]
 
 **Định nghĩa:** **Liveness** trả lời "tiến trình còn đáp ứng không"; **readiness** trả lời "đã đủ điều kiện phục vụ chưa" (DB, schema, quyền).
 
+> [!tip] Nói bằng lời thường
+> Liveness hỏi "còn thở không?"; readiness hỏi "đã sẵn sàng tiếp khách chưa?" (đã nối được database chưa).
+
 ## Giải thích
 Running ≠ [[Healthcheck|healthy]] ≠ ready. Readiness dùng **tài khoản thật** của app, trả 503 không lộ chi tiết lỗi. Bằng chứng cuối vẫn là một request nghiệp vụ.
 

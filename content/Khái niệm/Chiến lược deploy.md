@@ -11,6 +11,9 @@ aliases: ["Blue-Green", "Canary", "Rolling", "Recreate"]
 
 **Định nghĩa:** **Chiến lược deploy** là cách thay bản cũ bằng bản mới: Recreate, Rolling, Blue-Green, Canary.
 
+> [!tip] Nói bằng lời thường
+> Bốn cách thay đèn trong phòng đang có người: tắt hết rồi thay, thay từng bóng, lắp sẵn dàn đèn mới rồi bật công tắc, hoặc thử một bóng mới trước.
+
 ## Giải thích
 Recreate đơn giản, có downtime ngắn. Rolling/Canary chạy hai phiên bản song song nên schema phải tương thích cả hai. Blue-Green rollback tức thì nhưng tốn gấp đôi tài nguyên.
 

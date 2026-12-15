@@ -11,6 +11,9 @@ aliases: ["GitHub-hosted runner"]
 
 **Định nghĩa:** **Runner** là máy chạy một job của workflow. GitHub-hosted runner là máy ảo **mới** cho mỗi job.
 
+> [!tip] Nói bằng lời thường
+> Một máy tính tạm GitHub cho mượn để chạy CI, chạy xong là xóa. Nó không phải VPS của bạn.
+
 ## Giải thích
 Không có gì từ lần chạy trước trừ cache và artifact. `services:` dựng container phụ (PostgreSQL) cho job. Self-hosted runner tồn tại lâu nên cần dọn dẹp và cân nhắc bảo mật.
 

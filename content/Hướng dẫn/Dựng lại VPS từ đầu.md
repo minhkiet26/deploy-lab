@@ -1,0 +1,81 @@
+---
+tags: [devops]
+loai: hướng dẫn
+---
+
+# Dựng lại VPS từ đầu
+
+> [!abstract] Khi nào dùng
+> - VPS cũ hỏng, bị xâm nhập, hoặc nhà cung cấp mất dữ liệu.
+> - Đổi nhà cung cấp, đổi VPS mạnh hơn.
+> - Diễn tập định kỳ (mỗi quý một lần) để biết RTO thật của bạn.
+>
+> Trang này gom các bước rải rác ở Bài 6, 11, 12, 13 thành **một danh sách theo đúng thứ tự**. Bấm giờ từ bước 1 tới bước 9: đó là RTO thật.
+
+## Cần có trong tay trước khi bắt đầu
+
+Những thứ này **không** nằm trên VPS cũ, hoặc bạn phải giả định VPS cũ đã mất:
+
+- [ ] Repo GitHub (chứa `deploy/vps/` và workflow).
+- [ ] Bản backup mới nhất trên object storage + **key chỉ đọc** + **age private key** (trong trình quản lý mật khẩu).
+- [ ] Nội dung `.env` trên VPS (cất trong trình quản lý mật khẩu khi dựng lần đầu). Không có thì tạo mật khẩu mới, nhưng `APP_DB_PASSWORD` mới phải đặt **trước** khi tạo database (bước 5).
+- [ ] Tài khoản nhà cung cấp VPS, quản lý DNS, GitHub, Healthchecks.
+
+## Các bước
+
+| # | Việc | Chi tiết ở | Kiểm tra trước khi đi tiếp |
+|---|---|---|---|
+| 1 | Tạo VPS Ubuntu 24.04, thêm SSH key của bạn | [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]] | `ssh root@IP_MOI` vào được |
+| 2 | Tạo user `deploy`, tắt đăng nhập mật khẩu và root, UFW (22, 80, 443), cài Docker, Nginx, thêm `deploy` vào nhóm `docker` | Bài 6 | `ssh deploy@IP_MOI` rồi `docker ps` không lỗi; `sudo ufw status` |
+| 3 | `docker login ghcr.io` bằng user `deploy` | [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]] | `docker pull` được một image của bạn |
+| 4 | Chép `compose.yaml`, `init-db.sh`, `.env` vào `/opt/ondo-shop/run`; `.env` quyền 600. `API_IMAGE`/`WEB_IMAGE` = digest **của bản đang chạy trên VPS cũ** (đọc ở `release.json` cũ, hoặc dòng cuối `deploy-history.log`, hoặc tab Deployments trên GitHub) | Bài 11 | `docker compose config --images` in đúng hai digest |
+| 5 | **Chỉ** bật database: `docker compose up -d --wait db` | | Log `db` có dòng `init-db.sh: role ondo_app created.` |
+| 6 | **Khôi phục** bản backup vào database còn trống (xem bên dưới). **Không** chạy migrate trước | [[Bài 13 - Rollback, backup và khôi phục]] | `pg_restore` thoát `0` và **không** có dòng `warning: errors ignored` |
+| 7 | Chạy migrate (đề phòng backup cũ hơn bản app), rồi bật app: `run --rm migrate` → `up -d --wait api web` | | `curl.exe` tới `127.0.0.1:8080/health/ready` trả `{"status":"ready"}`; số sản phẩm đúng như trước |
+| 8 | Nginx + Certbot, rồi đổi bản ghi DNS sang IP mới | [[Bài 5 - DNS, HTTPS và reverse proxy]], Bài 11 | Từ máy cá nhân: `https://shop.example.com/health/ready` trả 200, đăng nhập admin được |
+| 9 | Cài lại wrapper, sudoers, khóa CI (`authorized_keys`), backup, timer; cập nhật `VPS_HOST` và `VPS_KNOWN_HOSTS` trên GitHub | [[Bài 12 - CD tự động qua SSH]], Bài 13, [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]] | Merge một thay đổi nhỏ → job deploy xanh; `systemctl list-timers ondo-*` có 2 dòng |
+
+> [!warning] Người dùng bị đăng xuất
+> Khóa mã hóa cookie (Data Protection keys) nằm trong volume `dpkeys` trên VPS cũ, không nằm trong backup database. VPS mới tạo khóa mới nên mọi người phải **đăng nhập lại**. Chấp nhận được với khóa học. Muốn tránh thì backup thêm volume `dpkeys` (`docker run --rm -v ondo-shop_dpkeys:/k alpine tar -C /k -czf - .`).
+
+## Khôi phục database (bước 6)
+
+**VPS mới · Bash (deploy)**, ở `/opt/ondo-shop/run`. Máy cá nhân đã tải file backup về và giải mã:
+
+**Máy cá nhân · PowerShell**
+```powershell
+rclone --config .\rclone-readonly.conf copy offsite:ten-bucket/ondo-shop/nightly-20261214T023000Z.dump.age .
+age -d -i $HOME\age-ondo.key -o ondo.dump nightly-20261214T023000Z.dump.age
+scp ondo.dump deploy@IP_MOI:/tmp/ondo.dump
+Remove-Item ondo.dump        # đừng để bản giải mã nằm lại trên máy
+```
+
+**VPS mới · Bash (deploy)**
+```bash
+cd /opt/ondo-shop/run
+docker compose exec -T db pg_restore -U postgres -d ondo_shop < /tmp/ondo.dump
+echo "pg_restore exit: $?"
+rm /tmp/ondo.dump
+docker compose exec -T db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM "Products";'
+```
+
+> [!success]- Kết quả mong đợi [Đã chạy]
+> `pg_restore exit: 0`, không in gì khác. Số sản phẩm bằng số trước khi mất VPS. Đã chạy thử với dự án mẫu: database mới tạo bằng `init-db.sh`, khôi phục bản dump → exit 0, `ondo_app` đọc được bảng.
+
+> [!failure]- Nếu thấy `relation "Products" already exists` và `errors ignored on restore: 12`
+> Bạn đã chạy `migrate` (hoặc khởi động API) **trước** khi restore, nên bảng đã có. [Đã chạy] đúng thông báo này. Dữ liệu **không** được nạp đủ dù lệnh vẫn chạy xong. Làm lại sạch:
+> ```bash
+> docker compose down            # dừng app, giữ volume
+> docker volume rm ondo-shop_pgdata
+> docker compose up -d --wait db # init-db.sh chạy lại, tạo ondo_app
+> ```
+> rồi khôi phục lại từ đầu.
+
+## Vì sao thứ tự là "db trống → restore → migrate → app"
+
+- `init-db.sh` chỉ chạy khi volume **trống**: nó tạo role `ondo_app` mà bản dump cần để cấp quyền. Thiếu role → lỗi `role "ondo_app" does not exist` ở các dòng `GRANT`.
+- Bản dump chứa cả bảng `__EFMigrationsHistory`. Migrate **sau** restore chỉ chạy những migration mà bản backup chưa có. Migrate **trước** thì tạo bảng rỗng và restore va vào đó.
+- API bật trước khi restore xong có thể nhận request và ghi dữ liệu vào database đang dở.
+
+## Liên quan
+- [[Sổ vận hành mẫu]] · [[Bản đồ tra nhanh]] · [[RPO và RTO]] · [[Lab 5 - Backup tự động và diễn tập khôi phục]]

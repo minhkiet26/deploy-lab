@@ -11,6 +11,9 @@ aliases: ["bản phát hành", "release manifest"]
 
 **Định nghĩa:** **Release** là một tổ hợp cụ thể được đưa lên môi trường: commit SHA + digest image + bản frontend, có ghi lại.
 
+> [!tip] Nói bằng lời thường
+> Một bản phát hành có tên rõ ràng: đúng commit nào, đúng image nào. Giống số lô in trên hộp sữa.
+
 ## Giải thích
 Ghi `current-release.json`, `previous-release.json`, `deploy-history.log` để trả lời "đang chạy gì, trước đó là gì, ai deploy lúc nào". Kiểm tra label `org.opencontainers.image.revision` của container khớp SHA.
 

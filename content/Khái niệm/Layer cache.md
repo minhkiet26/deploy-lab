@@ -11,6 +11,9 @@ aliases: ["build cache"]
 
 **Định nghĩa:** **Layer cache** là việc Docker dùng lại lớp đã build nếu lệnh và file đầu vào của nó không đổi.
 
+> [!tip] Nói bằng lời thường
+> Docker nhớ kết quả từng bước của công thức. Bước nào nguyên liệu không đổi thì lấy lại kết quả cũ, không làm lại.
+
 ## Giải thích
 Một lớp đổi thì **mọi lớp sau** build lại. Vì vậy chép file ít đổi (`*.csproj`, `package-lock.json`) và restore **trước**, chép mã nguồn **sau**. Trên CI, cache lưu bằng `cache-from/cache-to: type=gha`.
 

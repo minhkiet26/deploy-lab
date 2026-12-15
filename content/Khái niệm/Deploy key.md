@@ -11,6 +11,9 @@ aliases: ["deploy keys"]
 
 **Định nghĩa:** **Deploy key** là khóa SSH công khai gắn vào **một** repo GitHub, mặc định **chỉ đọc**, để một máy chủ clone/pull repo đó.
 
+> [!tip] Nói bằng lời thường
+> Chìa khóa riêng cho người giao hàng: chỉ mở được cửa kho, và chỉ để đặt hàng vào đúng một chỗ.
+
 ## Giải thích
 Khác khóa đăng nhập VPS (hướng ngược lại). Khóa riêng nằm trên VPS. Chỉ cần khi VPS **tự build từ source**; khóa học này build trên CI và VPS chỉ kéo image, nên Ondo-Shop **không dùng** deploy key.
 

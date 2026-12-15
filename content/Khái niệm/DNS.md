@@ -11,6 +11,9 @@ aliases: ["Domain Name System", "bản ghi A"]
 
 **Định nghĩa:** **DNS** đổi tên miền thành địa chỉ IP (và lưu các bản ghi khác như CNAME, TXT, NS).
 
+> [!tip] Nói bằng lời thường
+> Danh bạ điện thoại của Internet: bạn nhớ tên `shop.example.com`, máy tra ra số `203.0.113.10`.
+
 ## Giải thích
 Sửa bản ghi ở nơi **nameserver** đang trỏ tới. Resolver cache kết quả theo **TTL**: hạ TTL **trước** khi đổi IP. Bản ghi A chỉ chứa IP, không cổng, không đường dẫn.
 

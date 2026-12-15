@@ -1,6 +1,6 @@
 # CI của Deploy Lab: cùng khung với ci.yml của Ondo-Shop ở Bài 10.
 # PR: build + kiểm tra liên kết. Merge vào main: đóng gói image và đẩy lên GHCR, in digest.
-# Job deploy-production là BÀI TẬP của dự án tốt nghiệp (xem trang "Dự án tốt nghiệp").
+# Job deploy-production là BÀI TẬP của trang "Dự án khởi động - Tự deploy chính trang học này".
 name: ci
 
 on:
@@ -12,16 +12,17 @@ on:
 permissions:
   contents: read
 
+# Chỉ hủy lượt cũ khi là PR. Trên main KHÔNG hủy: lượt cũ có thể đang ở giữa job deploy.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -40,19 +41,19 @@ jobs:
       image: ${{ steps.name.outputs.image }}
       digest: ${{ steps.web.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: name                  # tên image trên GHCR phải viết thường
         env:
           OWNER: ${{ github.repository_owner }}
         run: echo "image=ghcr.io/${OWNER,,}/deploy-lab" >> "$GITHUB_OUTPUT"
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - id: web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true

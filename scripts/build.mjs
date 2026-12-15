@@ -94,12 +94,12 @@ const groups = [];
     }
   }
 }
-// Chặng 6: dự án tốt nghiệp (thư mục extra/) chèn trước nhóm tham khảo
+// Trang dự án (thư mục extra/) chưa được Mục lục liệt kê thì chèn trước nhóm tham khảo
 const listed = new Set(groups.flatMap((g) => g.items));
 const projects = pages.filter((p) => p.kind === 'project' && !listed.has(p));
 if (projects.length) {
   const refIdx = groups.findIndex((g) => !/Chặng|Bắt đầu/.test(g.title));
-  groups.splice(refIdx < 0 ? groups.length : refIdx, 0, { title: 'Chặng 6: Dự án tốt nghiệp', items: projects });
+  groups.splice(refIdx < 0 ? groups.length : refIdx, 0, { title: 'Dự án', items: projects });
 }
 for (const g of groups) {
   const m = /Chặng\s+(\d+)/.exec(g.title);
@@ -543,6 +543,9 @@ if (existsSync(SAMPLES)) cpSync(SAMPLES, join(OUT, 'thu-giong'), { recursive: tr
 // dự án mẫu để học viên tải: dist/du-an-mau.zip
 const SAMPLE = join(ROOT, 'ondo-shop-mau');
 if (existsSync(SAMPLE)) console.log(`Dự án mẫu: ${zipSample(SAMPLE, join(OUT, 'du-an-mau.zip'))} file -> dist/du-an-mau.zip`);
+// mã nguồn trang học (không kèm âm thanh: build vẫn chạy, video dùng thời lượng ước tính) cho dự án deploy trang học
+const SITE_SKIP = /^(\.git|\.claude|node_modules|dist|audit|ondo-shop-mau\/\.env|videos\/(audio|thu-giong))(\/|$)|^CAU-HOI-HOC-VIEN\.md$/;
+console.log(`Mã nguồn trang: ${zipSample(ROOT, join(OUT, 'trang-hoc.zip'), 'trang-hoc', (rel) => SITE_SKIP.test(rel))} file -> dist/trang-hoc.zip`);
 if (usedAudio.size) {
   mkdirSync(join(OUT, 'assets/audio'), { recursive: true });
   for (const a of usedAudio) cpSync(join(AUDIO_SRC, a), join(OUT, 'assets/audio', a));

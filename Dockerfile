@@ -15,7 +15,7 @@ COPY videos ./videos
 COPY ondo-shop-mau ./ondo-shop-mau
 RUN npm run build && npm run check
 
-FROM nginx:1.29-alpine AS final
+FROM nginx:1.30-alpine AS final
 ARG GIT_SHA=dev
 LABEL org.opencontainers.image.revision=$GIT_SHA \
       org.opencontainers.image.title="deploy-lab"

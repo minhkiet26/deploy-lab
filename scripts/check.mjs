@@ -19,6 +19,10 @@ for (const f of files) {
     if (/^(https?:|mailto:|data:)/.test(href)) continue;
     const [path, anchor] = href.split('#');
     const target = path || f;
+    if (path && !path.endsWith('.html')) {          // file tải về (zip...) phải có thật trong dist
+      if (!existsSync(join(DIST, decodeURIComponent(path)))) errors.push(`${f}: file tải về không có: ${href}`);
+      continue;
+    }
     if (!html[target]) { errors.push(`${f}: liên kết tới trang không có: ${href}`); continue; }
     if (anchor && !ids[target].has(decodeURIComponent(anchor))) errors.push(`${f}: không có mục #${anchor} trong ${target}`);
   }

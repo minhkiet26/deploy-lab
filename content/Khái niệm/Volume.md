@@ -11,6 +11,9 @@ aliases: ["named volume"]
 
 **Định nghĩa:** **Volume** là vùng lưu trữ do Docker quản lý, gắn vào [[Container]] và **sống độc lập** với vòng đời container.
 
+> [!tip] Nói bằng lời thường
+> Một ổ đĩa rời Docker quản lý. Xóa container (cái máy), ổ đĩa vẫn còn để cắm vào container mới.
+
 ## Giải thích
 Xóa và tạo lại container, dữ liệu trong volume vẫn còn. `docker compose down` giữ volume; `down -v` **xóa** volume có tên. Tên volume có tiền tố tên project Compose.
 

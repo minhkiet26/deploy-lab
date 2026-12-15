@@ -11,6 +11,9 @@ aliases: ["khóa SSH", "host key"]
 
 **Định nghĩa:** **SSH key** là cặp khóa: khóa **riêng** giữ bí mật để chứng minh danh tính, khóa **công khai** đặt ở máy cần đăng nhập (`authorized_keys`).
 
+> [!tip] Nói bằng lời thường
+> Một cặp chìa và ổ khóa: ổ khóa (public key) gắn ở VPS, chìa (private key) chỉ bạn giữ. Không cần gõ mật khẩu nữa.
+
 ## Giải thích
 Khác **host key** của máy chủ, dùng để client chắc đang nói chuyện đúng máy (fingerprint). Khóa CI nên bị giới hạn bằng `restrict,command=` trong `authorized_keys`.
 

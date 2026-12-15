@@ -11,6 +11,9 @@ aliases: ["secret", ".env"]
 
 **Định nghĩa:** **Biến môi trường** đưa cấu hình vào ứng dụng lúc chạy; **secret** là cấu hình mà lộ ra sẽ gây hại (mật khẩu, khóa, token).
 
+> [!tip] Nói bằng lời thường
+> Code là cái máy, biến môi trường là các nút chỉnh gắn bên ngoài: cùng một máy, chỉnh nút khác nhau cho máy tính của bạn và cho VPS. Secret là những nút có mật khẩu, không được ghi vào code.
+
 ## Giải thích
 ASP.NET Core đổi `__` thành `:` (`ConnectionStrings__PostgresSql`). File `.env` của Compose dùng để **thay biến trong `compose.yaml`**, không tự đổ vào container. `ARG` có thể lộ trong lịch sử image. `VITE_*` nhúng vào JavaScript lúc build nên **công khai**.
 

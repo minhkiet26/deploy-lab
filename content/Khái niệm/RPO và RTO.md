@@ -11,6 +11,9 @@ aliases: ["RPO", "RTO"]
 
 **Định nghĩa:** **RPO** là lượng dữ liệu tối đa được phép mất (đo bằng thời gian); **RTO** là thời gian ngừng dịch vụ tối đa được phép.
 
+> [!tip] Nói bằng lời thường
+> RPO: chấp nhận mất tối đa bao nhiêu phút dữ liệu. RTO: chấp nhận website ngừng tối đa bao lâu.
+
 ## Giải thích
 RPO quyết định tần suất backup (hoặc cần PITR). RTO chỉ là con số trên giấy cho tới khi diễn tập khôi phục và bấm giờ.
 

@@ -11,6 +11,9 @@ aliases: ["CORS", "same-origin"]
 
 **Định nghĩa:** **Origin** = giao thức + hostname + cổng. **CORS** là cách server cho phép **trình duyệt** đọc phản hồi từ origin khác.
 
+> [!tip] Nói bằng lời thường
+> Origin là "địa chỉ nhà" của trang web. CORS là luật trình duyệt: trang ở nhà A muốn đọc dữ liệu của nhà B thì nhà B phải đồng ý.
+
 ## Giải thích
 Frontend và API cùng origin (API dưới `/api`) thì không cần CORS cho frontend đó. CORS **không** là cơ chế xác thực và không chặn Postman/script.
 

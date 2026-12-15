@@ -11,6 +11,9 @@ aliases: ["publish cổng", "ports"]
 
 **Định nghĩa:** **Port publish** (`-p`, `ports:`) nối một cổng trên **máy chủ** tới cổng trong [[Container]].
 
+> [!tip] Nói bằng lời thường
+> Container có cửa riêng bên trong. Publish cổng là trổ một cửa ở tường máy host thông vào cửa đó.
+
 ## Giải thích
 `"127.0.0.1:8080:8080"` chỉ nghe trên loopback của máy chủ; bỏ IP thì nghe **mọi** giao diện. Cổng Docker publish có thể **vượt qua UFW** vì Docker tự quản lý luật iptables/nftables.
 

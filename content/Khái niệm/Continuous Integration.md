@@ -11,6 +11,9 @@ aliases: ["tích hợp liên tục"]
 
 **Định nghĩa:** **Continuous Integration** là kiểm tra **tự động** code sau khi ghép (build, test, quét) mỗi lần có thay đổi, để `main` luôn build được và chạy đúng.
 
+> [!tip] Nói bằng lời thường
+> Mỗi lần có người nộp bài, máy chấm tự chạy ngay. Lỗi phát hiện trong vài phút thay vì vài tuần.
+
 ## Giải thích
 Git chỉ phát hiện sửa cùng dòng; CI phát hiện ghép xong có chạy không. Kết hợp branch protection để CI đỏ chặn merge. CI xanh ≠ code tốt nhất.
 

@@ -11,6 +11,9 @@ aliases: ["health check"]
 
 **Định nghĩa:** **Healthcheck** là lệnh Docker chạy định kỳ trong [[Container]] để đánh dấu nó `healthy` hay `unhealthy`.
 
+> [!tip] Nói bằng lời thường
+> Y tá đi khám định kỳ từng container và ghi lên cửa "khỏe" hay "không khỏe".
+
 ## Giải thích
 `depends_on: condition: service_healthy` cho service khác **chờ lúc khởi động**. Docker Engine (không Swarm) **không** tự restart container unhealthy: restart policy chỉ phản ứng khi tiến trình thoát.
 

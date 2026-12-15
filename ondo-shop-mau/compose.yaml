@@ -82,6 +82,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
     networks: [appnet]
+    logging: *logs
 
   seed:
     image: ondo-shop-api:lab
@@ -93,6 +94,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
     networks: [appnet]
+    logging: *logs
 
   web:
     build: { context: ./frontend }

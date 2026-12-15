@@ -11,6 +11,9 @@ aliases: ["GHCR", "container registry"]
 
 **Định nghĩa:** **Registry** là kho lưu và phân phối [[Image]], tương tự NuGet/npm nhưng cho image.
 
+> [!tip] Nói bằng lời thường
+> Kho hàng trên mạng chứa image. Build ở một nơi, đẩy lên kho, máy nào cần thì kéo về.
+
 ## Giải thích
 GHCR (`ghcr.io/owner/ten`) đẩy từ workflow bằng `GITHUB_TOKEN` với `packages: write`. Máy chủ pull image riêng tư bằng token classic chỉ `read:packages`. Tên owner viết thường.
 
