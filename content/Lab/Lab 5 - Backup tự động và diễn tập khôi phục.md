@@ -7,122 +7,150 @@ status: chưa học
 # Lab 5: Backup tự động và diễn tập khôi phục
 
 > [!abstract] Bạn sẽ làm gì
-> Cài backup chạy **mỗi đêm**: `pg_dump` → mã hóa bằng `age` → đẩy lên object storage ngoài VPS → tự xóa bản cũ → ping dịch vụ giám sát. Rồi **cố tình làm hỏng** để nhận cảnh báo, và kết thúc bằng việc restore một bản **lấy từ ngoài VPS** trên một máy khác.
+> Cài backup chạy **mỗi đêm**: `pg_dump` → mã hóa bằng `age` → chép lên object storage ngoài VPS → ping dịch vụ giám sát. Rồi **cố tình làm hỏng** để nhận cảnh báo, và kết thúc bằng việc restore một bản **lấy từ ngoài VPS** trên máy cá nhân.
 >
-> **Học sau:** [[Bài 13 - Rollback, backup và khôi phục|Bài 13]] · **Cần:** VPS đang chạy từ [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]], một tài khoản object storage S3-compatible (khác nhà cung cấp VPS), một tài khoản dịch vụ giám sát kiểu ping (ví dụ Healthchecks.io) · **Thời gian:** 2 buổi (cách nhau ít nhất một đêm)
+> **Học sau:** [[Bài 13 - Rollback, backup và khôi phục|Bài 13]] · **Cần:** VPS đang chạy từ [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]], tài khoản object storage (ví dụ dưới đây dùng Cloudflare R2, gói miễn phí 10 GB), tài khoản Healthchecks.io (miễn phí) · **Thời gian:** 2 buổi (cách nhau ít nhất một đêm)
 
 > [!warning] Mức kiểm chứng
-> Lab **chưa được chạy** lúc soạn. Lệnh theo tài liệu chính thức của `age`, `rclone`, systemd và PostgreSQL. Tên gói, giao diện object storage và dịch vụ giám sát có thể khác; đọc thông báo lỗi trước khi sửa.
+> `ondo-backup` là file thật trong `ondo-shop-mau/deploy/vps/`, đã chạy trọn trên DB của lab ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]). Mốc 6 đã chạy trên Windows, PowerShell 7: bản dump của lab → mã hóa `age` → giải mã → restore vào PostgreSQL 17 tạm → `pg_restore exit 0`, `count` = 6. Giao diện Cloudflare và Healthchecks làm theo tài liệu chính thức được dẫn link; có thể đổi chữ theo thời gian.
 
-## Mốc 1: Khóa mã hóa
+## Mốc 1: Khóa mã hóa (máy cá nhân)
 
-1. Trên **máy cá nhân**, cài `age` rồi tạo khóa:
+Làm đúng [[Bài 13 - Rollback, backup và khôi phục#Khóa mã hóa: public key trên VPS, private key ở chỗ khác|Bài 13 "Khóa mã hóa"]]: `winget install FiloSottile.age`, mở lại PowerShell, `age-keygen -o ondo-backup-key.txt`.
 
-```bash
-age-keygen -o ondo-backup-key.txt
-```
-
-2. Cất `ondo-backup-key.txt` vào trình quản lý mật khẩu (đính kèm file hoặc dán nội dung). Giữ thêm một bản trên máy.
-3. Chép **dòng public key** (`age1...`) để dùng ở Mốc 2.
+1. Cất `ondo-backup-key.txt` vào trình quản lý mật khẩu (đính kèm file hoặc dán nội dung). Giữ thêm một bản trên máy.
+2. Chép **dòng public key** (`age1...`) để dùng ở Mốc 3.
 
 > [!success]- Xong khi
-> Private key có **hai** bản, cả hai **không** nằm trên VPS. Bạn có dòng `age1...` trong clipboard.
+> Private key có **hai** bản, cả hai **không** nằm trên VPS.
 
-## Mốc 2: Cài công cụ và cấu hình trên VPS
+## Mốc 2: Bucket và hai access key (ví dụ Cloudflare R2)
+
+Nhà cung cấp khác thì tên nút khác, nhưng cùng ba việc: tạo bucket, tạo key **ghi** cho VPS, tạo key **chỉ đọc** cho máy bạn.
+
+1. Cloudflare dashboard → **R2** → **Create bucket**, tên `ondo-backups`.
+2. Trong bucket → **Settings** → **Object lifecycle rules** → thêm luật xóa object sau **30 ngày**. Script trên VPS chỉ chép lên, không xóa: bản cũ do luật này dọn ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]).
+3. **R2** → **Manage API tokens** → **Create API token**:
+   - Token cho VPS: quyền **Object Read & Write**, **chỉ** bucket `ondo-backups`.
+   - Token cho máy bạn: quyền **Object Read only**, **chỉ** bucket `ondo-backups`.
+
+   Mỗi token cho **Access Key ID**, **Secret Access Key** và **endpoint** dạng `https://ACCOUNT_ID.r2.cloudflarestorage.com`. Secret chỉ hiện một lần: cất vào trình quản lý mật khẩu **[Chính thức]** ([R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/)).
+
+> [!info] "S3-compatible" nghĩa là gì?
+> Amazon S3 đặt ra cách gọi để cất và lấy file qua mạng. Nhiều nhà cung cấp khác (Cloudflare R2, Backblaze B2, Wasabi...) nói **cùng cách gọi** đó, nên một công cụ như `rclone` dùng chung được cho tất cả, chỉ đổi `provider` và `endpoint`.
+
+## Mốc 3: Cấu hình trên VPS
 
 ```bash
+# VPS · có sudo
 sudo apt update && sudo apt install -y age rclone
 sudo install -d -m 700 -o root -g root /etc/ondo-backup
-echo 'age1...PUBLIC_KEY...' | sudo tee /etc/ondo-backup/recipients.txt
+sudo rclone config --config /etc/ondo-backup/rclone.conf
 ```
 
-1. Tạo bucket (ví dụ `ondo-backups`) và một access key **chỉ cho bucket đó** trên object storage.
-2. `sudo rclone config --config /etc/ondo-backup/rclone.conf`: tạo remote tên **`offsite`**, kiểu `s3`, chọn đúng `provider`, nhập key và `endpoint`.
-3. Tạo một check trên dịch vụ giám sát: Period **1 ngày**, Grace **1 giờ**, cảnh báo về email của bạn. Lưu URL ping:
+Trong `rclone config`: `n` (remote mới), tên **`offsite`**, kiểu `s3`, provider `Cloudflare`, dán Access Key ID và Secret của **token VPS**, endpoint như trên; các câu khác để mặc định **[Chính thức]** ([rclone: Cloudflare R2](https://rclone.org/s3/#cloudflare-r2)).
+
+Trên Healthchecks.io tạo check tên `backup`: Period **1 day**, Grace **1 hour**, cảnh báo qua email. Rồi tạo `backup.env`:
 
 ```bash
-echo 'https://hc-ping.com/UUID_CUA_BAN' | sudo tee /etc/ondo-backup/hc-url
-sudo chmod 600 /etc/ondo-backup/*
+sudo install -o root -g root -m 600 /dev/null /etc/ondo-backup/backup.env
+sudo nano /etc/ondo-backup/backup.env
+```
+
+```bash
+HC_URL=https://hc-ping.com/UUID_CHECK_BACKUP
+AGE_RECIPIENT=age1...PUBLIC_KEY_CUA_BAN
+RCLONE_REMOTE=offsite:ondo-backups/daily
+KEEP_LOCAL_DAYS=7
+# Bài 15 thêm hai dòng DISK_HC_URL, DISK_LIMIT cho ondo-disk-check
+```
+
+```bash
 sudo rclone --config /etc/ondo-backup/rclone.conf lsf offsite:ondo-backups   # không lỗi là kết nối được
 ```
 
-> [!tip] Phiên bản `rclone` từ `apt`
-> Gói của Ubuntu thường cũ hơn bản mới nhất. Đủ dùng cho S3; nếu provider của bạn không có trong danh sách, cài theo trang chính thức của rclone.
+> [!tip] `rclone` từ `apt` cũ hơn bản mới nhất
+> Đủ dùng cho S3/R2. Nếu `provider` của bạn không có trong danh sách, cài theo [trang chính thức](https://rclone.org/install/).
 
-## Mốc 3: Script, service và timer
+## Mốc 4: Script, service và timer
 
-1. Tạo `/usr/local/sbin/ondo-backup` theo [[Bài 13 - Rollback, backup và khôi phục#Phần 4. Tự động hóa backup|Bài 13 Phần 4]], `sudo chmod 755`.
-2. Tạo `ondo-backup.service` và `ondo-backup.timer`, rồi:
+Cài `ondo-backup`, `ondo-backup.service`, `ondo-backup.timer` bằng đúng khối lệnh ở [[Bài 13 - Rollback, backup và khôi phục#Chạy theo lịch bằng systemd timer|Bài 13 "Chạy theo lịch"]] (đã có `scp` lên `/tmp` ở Bài 12, chưa thì `scp` thêm ba file này). Sau đó:
 
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl start ondo-backup.service          # chạy thử ngay
-journalctl -u ondo-backup.service -n 30
 sudo rclone --config /etc/ondo-backup/rclone.conf lsf offsite:ondo-backups/daily
-sudo systemctl enable --now ondo-backup.timer
-systemctl list-timers ondo-backup.timer
 ```
 
 > [!success]- Kết quả mong đợi
-> `journalctl` không có lỗi; `lsf` liệt kê một file `...-nightly.dump.age`; trang giám sát hiện check **xanh** kèm thời gian chạy; `list-timers` cho thấy lần chạy kế tiếp đêm nay.
+> `journalctl` có dòng `backup ok: /var/backups/ondo-shop/nightly-...dump.age (..K)`; `lsf` liệt kê file đó; trang Healthchecks hiện check **xanh**; `list-timers` cho thấy lần chạy kế tiếp đêm nay.
 
-## Mốc 4: Qua một đêm
+## Mốc 5: Qua một đêm
 
 Ngày hôm sau, không chạy tay gì cả:
 
 ```bash
 systemctl list-timers ondo-backup.timer      # cột LAST là đêm qua
-journalctl -u ondo-backup.service --since yesterday
+journalctl -u ondo-backup.service --since yesterday | grep "backup ok"
 ```
 
-Ghi vào sổ vận hành: kích thước bản dump, thời gian chạy (trang giám sát hiện sẵn), giờ chạy thật (lệch bao nhiêu do `RandomizedDelaySec`).
+Ghi vào sổ vận hành: kích thước bản dump, giờ chạy thật (lệch bao nhiêu do `RandomizedDelaySec`).
 
-## Mốc 5: Cố tình làm hỏng, nhận cảnh báo
+## Mốc 6: Cố tình làm hỏng, nhận cảnh báo
 
-Làm lần lượt, khôi phục sau mỗi lần:
-
-| Thử | Cách gây lỗi | Mong đợi |
-|---|---|---|
-| A. Script lỗi | Sửa tạm `recipients.txt` thành chuỗi sai, `systemctl start ondo-backup.service` | Service `failed`, giám sát báo **down** gần như ngay (ping `/fail`) |
-| B. Script **không chạy** | `sudo systemctl disable --now ondo-backup.timer`, chờ quá Period + Grace | Giám sát báo **down** vì **không** có ping |
-| C. Đang deploy | Merge một PR, trong lúc job deploy chạy thì `start` backup | Backup **chờ** khóa `flock`, chạy sau khi deploy xong |
+| Thử | Cách gây lỗi | Mong đợi | Trả lại |
+|---|---|---|---|
+| A. Script lỗi | Trong `backup.env`, sửa `AGE_RECIPIENT` thành `age1sai`; `sudo systemctl start ondo-backup.service` | Service `failed`; Healthchecks báo **down** gần như ngay (script gửi ping `/fail`) | Sửa lại `AGE_RECIPIENT`, `start` lại, check xanh |
+| B. Script **không chạy** | Tạm đổi check sang Period **5 minutes**, Grace **5 minutes**; `sudo systemctl disable --now ondo-backup.timer`; chờ khoảng 10 phút | Healthchecks báo **down** vì **không** có ping nào | `enable --now` timer, `start` service một lần, trả Period 1 day / Grace 1 hour |
+| C. Đang deploy | Merge một PR; trong lúc job deploy chạy, `start` backup | `journalctl` cho thấy backup **chờ** khóa, chạy sau khi deploy xong | |
 
 > [!success]- Xong khi
-> Bạn đã **nhận** cảnh báo thật (email) cho A và B, và hiểu vì sao chỉ B mới cần dead man's switch. Timer đã bật lại: `list-timers` có lần chạy kế tiếp.
+> Bạn đã **nhận** email thật cho A và B, và nói được vì sao chỉ B mới cần dead man's switch. `list-timers` lại có lần chạy kế tiếp.
 
-## Mốc 6: Restore từ bản ngoài VPS, trên máy khác
+## Mốc 7: Restore bản ngoài VPS trên máy cá nhân
 
-Làm trên **máy cá nhân** (có Docker), giả định VPS đã mất:
+Giả định VPS đã mất. Làm trên **máy cá nhân · PowerShell 7**, trong một thư mục trống.
 
-```bash
-rclone copy offsite:ondo-backups/daily/TEN_FILE.dump.age .      # dùng key đọc của bạn
-age -d -i ondo-backup-key.txt -o ondo.dump TEN_FILE.dump.age
-docker run -d --name restore-test -e POSTGRES_PASSWORD=test pgvector/pgvector:pg17
-sleep 5
-docker exec -i restore-test createdb -U postgres ondo_restore_test
-docker exec -i restore-test psql -U postgres -d ondo_restore_test -c 'CREATE EXTENSION IF NOT EXISTS vector;'
-docker exec -i restore-test pg_restore -U postgres -d ondo_restore_test --no-owner < ondo.dump
-docker exec -i restore-test psql -U postgres -d ondo_restore_test -c 'SELECT count(*) FROM "Products";'
+1. Cài và cấu hình rclone **bằng token chỉ đọc**:
+
+```powershell
+winget install Rclone.Rclone            # mở lại PowerShell sau khi cài
+rclone config                           # remote "offsite", s3, Cloudflare, token CHỈ ĐỌC
+rclone lsf offsite:ondo-backups/daily   # chọn file mới nhất
+```
+
+2. **Bấm giờ**, rồi:
+
+```powershell
+rclone copy offsite:ondo-backups/daily/nightly-XXXX.dump.age .
+age -d -i C:\duong-dan\ondo-backup-key.txt -o ondo.dump nightly-XXXX.dump.age
+
+docker run -d --name restore-test -e POSTGRES_PASSWORD=test postgres:17
+do { Start-Sleep 1; docker exec restore-test pg_isready -h 127.0.0.1 -U postgres *> $null } until ($LASTEXITCODE -eq 0)
+docker cp ondo.dump restore-test:/tmp/ondo.dump
+docker exec restore-test createdb -U postgres ondo_restore_test
+docker exec restore-test pg_restore -U postgres -d ondo_restore_test --no-owner --no-privileges /tmp/ondo.dump
+"pg_restore exit $LASTEXITCODE"
+docker exec restore-test psql -U postgres -d ondo_restore_test -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
 docker rm -f restore-test
 ```
 
-**Bấm giờ** từ lúc tải file tới lúc có số dòng.
+3. Dừng giờ. Xóa `ondo.dump` (bản **chưa mã hóa**) khỏi máy: `Remove-Item ondo.dump`.
+
+- `docker cp` đưa file vào container rồi `pg_restore` đọc trong đó: PowerShell không có `<` để chuyển file vào lệnh, và `>`/`|` của Windows PowerShell 5.1 làm hỏng dữ liệu nhị phân.
+- `--no-owner --no-privileges`: DB tạm không có role `ondo_app`, nên bỏ qua chủ sở hữu và quyền. [Đã chạy]: có hai cờ này thì `pg_restore exit 0`; thiếu `--no-privileges` thì báo `errors ignored on restore: 8` và thoát `1` dù dữ liệu đã vào, rất dễ tưởng nhầm là hỏng. Trên VPS mới thì **không** dùng hai cờ này: role đã có sẵn ([[Bài 13 - Rollback, backup và khôi phục#Khôi phục thật lên một VPS mới: đúng thứ tự|Bài 13]]).
+- Dự án mẫu dùng `postgres:17` thường (vector lưu bằng `real[]`), không cần extension.
 
 > [!success]- Kết quả mong đợi
-> Số sản phẩm khớp production lúc backup. Thời gian đo được là phần "lấy lại dữ liệu" của **RTO**. Thêm thời gian dựng VPS mới theo sổ vận hành là ra RTO đầy đủ.
-
-> [!tip] `CREATE EXTENSION` báo đã có?
-> Bản dump có thể đã chứa lệnh tạo extension `vector`. Lệnh trên dùng `IF NOT EXISTS` nên chạy hai lần không sao. Lỗi về role `ondo_app` khi restore là bình thường với `--no-owner` ở DB tạm ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]] Quiz 2).
+> `pg_restore exit 0`; số sản phẩm và thời điểm mới nhất khớp production lúc backup. Thời gian đo được là phần "lấy lại dữ liệu" của **RTO**; cộng thời gian dựng VPS theo [[Dựng lại VPS từ đầu]] là ra RTO đầy đủ.
 
 > [!todo] Tiêu chí hoàn thành
-> - [ ] Backup tự chạy qua ít nhất một đêm, file `.age` nằm ngoài VPS.
-> - [ ] Private key không có trên VPS; có hai bản ở nơi khác.
+> - [ ] Backup tự chạy qua ít nhất một đêm, file `.age` nằm ngoài VPS, bản cũ có luật tự xóa.
+> - [ ] Private key không có trên VPS; có hai bản ở nơi khác. Máy bạn chỉ có key **đọc** bucket.
 > - [ ] Đã nhận cảnh báo thật khi script lỗi **và** khi script không chạy.
-> - [ ] Đã restore một bản tải từ object storage trên máy khác, có số liệu và thời gian.
+> - [ ] Đã restore một bản tải từ object storage, `pg_restore exit 0`, có số liệu và thời gian.
 > - [ ] Đặt lịch diễn tập hằng tháng vào lịch cá nhân.
 
 ## Liên quan
 - Bài học: [[Bài 13 - Rollback, backup và khôi phục]]
-- Khái niệm: [[Backup và restore]] · [[RPO và RTO]]
+- Khái niệm: [[Backup và restore]] · [[RPO và RTO]] · [[Dead man's switch]] · [[Object storage]]
 - Tiếp theo: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
 - [[00 - Mục lục]]

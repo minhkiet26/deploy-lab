@@ -130,7 +130,7 @@ docker compose up -d --no-deps api           # api nhận biến môi trường 
 curl -fsS http://127.0.0.1:8080/api/v1/ai/status; echo
 ```
 
-`status` trả `{"enabled":true,"chatProvider":"groq"}` (có key) hoặc `"none"` (không có model chat). Rồi đăng nhập admin trên trang web, bấm **Cập nhật AI** (gọi `reindex`): [Đã chạy] 6 sản phẩm mất khoảng 1,2 giây.
+`status` trả `{"enabled":true,"chatProvider":"groq"}` (có key) hoặc `"none"` (không có model chat). Rồi đăng nhập admin trên trang web, bấm **Cập nhật chỉ mục AI** (gọi `reindex`): [Đã chạy] 6 sản phẩm mất khoảng 1,2 giây.
 
 Model **không** nằm trong image Ollama. Nó tải một lần và lưu trong volume `ollama`: tải lại được, không cần backup ([[Bài 13 - Rollback, backup và khôi phục#Backup những gì?|Bài 13]]). Vector của sản phẩm nằm trong PostgreSQL, đã có trong `pg_dump`; mất cũng tạo lại được bằng reindex.
 
@@ -285,7 +285,7 @@ docker compose up -d --no-deps api
 curl.exe -s http://localhost:8000/api/v1/ai/status
 ```
 
-Mở `http://localhost:8000`, đăng nhập admin, bấm **Cập nhật AI**, rồi hỏi "tôi cần đồ uống cà phê" ở ô trợ lý.
+Mở `http://localhost:8000`, đăng nhập admin, bấm **Cập nhật chỉ mục AI**, rồi hỏi "tôi cần đồ uống cà phê" ở ô trợ lý.
 
 > [!success]- Kết quả [Đã chạy]
 > `status`: `{"enabled":true,"chatProvider":"none"}`. Cập nhật AI: "Đã cập nhật 6 sản phẩm." Hỏi: "Cà phê phin nhôm" đứng đầu, kèm câu "Đây là các sản phẩm gần với câu hỏi của bạn nhất. (none)". `docker stats --no-stream`: ollama khoảng 870 MB / 1 GB.
