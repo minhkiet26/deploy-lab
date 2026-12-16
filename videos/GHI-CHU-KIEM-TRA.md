@@ -75,6 +75,22 @@ Kiểm tra: `node scripts/audio-check.mjs`, rồi `npm run build`.
 | 10 | event, runner, image web, tag, ci.yml, publish | event có lịch tháng + chạy tay, `ubuntu-24.04`, `nginx:1.30`, `frontend/web.conf`, bỏ React Router, `/hubs`, bước grep `localhost:5000` và `--vulnerable`; `checkout@v7`, `gitleaks@v3`, tag `…/api:sha-…`, `if: != 'pull_request'`, chữ thường bằng `,,` |
 | 11 | bức tranh, `.env`, Nginx, bằng chứng, thử đoán, chốt | `.env` tạo bằng `install -m 600`, Nginx theo file mẫu (`ask-stream`, `/health/`, keepalive), bỏ `/hubs` và 101; `/health/ready` gọi được từ ngoài; F5 vẫn còn đăng nhập |
 
+## Cập nhật 16/12/2026 (Đợt D, kế hoạch cải thiện): 5 video, 23 câu thu mới
+
+Hình và lời sửa cùng nhau, khớp bài viết sau Đợt A–C. Chỉ 23 câu đổi lời được thu lại. Từ điển thêm 7 từ (`failed`, `error`, `EventStream`, `not ready`, `UseExceptionHandler`, `requestId`, `GET`); không câu cũ nào bị đổi cách đọc. Bố cục đã soát bằng `site/video-lint.js` (OK cả 5 bài) và xem tận mắt câu cuối từng cảnh.
+
+| Bài | Cảnh | Đổi gì | Nghe kỹ |
+|---|---|---|---|
+| 4 | 10 "Thử đoán: đường đăng nhập" | mũi tên ghi ba giao thức (HTTPS, HTTP, PostgreSQL/TCP) + bảng 3 chặng + hộp dời DB; câu dừng "Mỗi chặng nói bằng giao thức gì? Chặng nào được mã hóa?"; lời đáp tách 4 câu | cả cảnh (5 câu mới) |
+| 7 | **Cảnh mới** 8 "Ba endpoint khi DB tắt" (sau "Health: live và ready") | live 200 · ready 503 · sản phẩm 500 + JSON `requestId` + header; tra mã trong log; "live xanh không báo động ai"; có câu dừng đoán mã | cả cảnh (7 câu); "not ready", "UseExceptionHandler", "GET" |
+| 12 | 8 "Thử đoán" | thêm dòng 6 "đã record, smoke Internet đỏ": kiểm `X-App-Version`, DNS, TLS, Nginx trước; app lỗi → `ondo-rollback 1`; đường vào lỗi → sửa, không rollback. "Năm" → "Sáu" tình huống | câu 1 và câu 3 |
+| 14 | 7 "Khi AI lỗi" | bảng "Ollama dừng" ghi mã tùy đường; hai hộp `/ask` 503 + `AI ask failed` và `ask-stream` 200 `text/event-stream` + `event: error` + `AI stream failed`; đếm theo log | câu 3–6; "EventStream", "error", "failed" |
+| 14 | 8 "Đo trước khi tin" | grep `AI (ask\|stream) failed`, thêm `grep -cE 'AI (ask\|stream) failed'` | câu 1, 2, 4 |
+| 14 | 10 "Chốt bài" | ý 6: `/ask` 503 · `ask-stream` 200 + `event: error`, đếm lỗi theo log | câu 7 |
+| 15 | 2 "Ba nguồn tín hiệu" | thêm "request lỗi 500/502 cũng có mã" (hình + một câu) | câu 4 |
+
+Không đổi: Bài 8 (video không có bảng v3).
+
 ## File liên quan
 - `scripts/tts_batch.py`: đọc cả cảnh rồi cắt ra từng câu.
 - `scripts/audio-check.mjs`: rà độ dài từng câu.

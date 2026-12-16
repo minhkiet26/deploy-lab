@@ -717,5 +717,13 @@
   "Profile": "prô phai",
   "backplane": "béc plên",
   "GB": "gi ga bai",
-  "MB": "mê ga bai"
+  "MB": "mê ga bai",
+  "_dot_d": "---- Đợt D (16/12/2026): Bài 7, 14 ----",
+  "failed": "phêu",
+  "error": "e rơ",
+  "EventStream": "i ven x trim",
+  "not ready": "nót rét đi",
+  "UseExceptionHandler": "diu ích xép sần hen đơ lơ",
+  "requestId": "ri quét ai đi",
+  "GET": "ghét"
 }

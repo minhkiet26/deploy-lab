@@ -36,12 +36,12 @@ ${box(50, 150, 380, 260, '<span class="big">📜</span><b>Log</b><small><code>do
 ${box(450, 150, 380, 260, '<span class="big">📊</span><b>Chỉ số</b><small><code>df -h</code> · <code>free -h</code> · <code>docker stats</code> · <code>uptime</code></small><small style="margin-top:6px"><b>tài nguyên có sắp cạn</b></small>', { in: 2, tone: 'amber' })}
 ${box(850, 150, 380, 260, '<span class="big">🌐</span><b>Kiểm tra từ ngoài</b><small>dịch vụ uptime gọi <code>/api/v1/product</code> mỗi vài phút</small><small style="margin-top:6px"><b>khách có dùng được không</b></small>', { in: 3, tone: 'green' })}
 ${pill(905, 425, '⭐ quan trọng nhất ở quy mô nhỏ', { in: 3, tone: 'green', style: 'font-size:16px' })}
-${box(50, 480, 1180, 150, '<b>📝 Log tốt cho vận hành</b><small style="font-size:19px">có thời gian, mức độ, <b>request id</b> nối Nginx với API · <b>không</b> chứa mật khẩu, token, chuỗi kết nối, toàn bộ body · có <b>giới hạn</b>: <code>max-size</code>/<code>max-file</code> (Bài 3), logrotate cho Nginx</small>', { in: 4, tone: 'muted' })}`,
+${box(50, 480, 1180, 150, '<b>📝 Log tốt cho vận hành</b><small style="font-size:19px">có thời gian, mức độ, <b>request id</b> nối Nginx với API (request lỗi <b>500/502 cũng có mã</b>) · <b>không</b> chứa mật khẩu, token, chuỗi kết nối, toàn bộ body · có <b>giới hạn</b>: <code>max-size</code>/<code>max-file</code> (Bài 3), logrotate cho Nginx</small>', { in: 4, tone: 'muted' })}`,
       say: [
         'Phần một: ba nguồn tín hiệu. Log cho biết chuyện gì đã xảy ra, lỗi cụ thể là gì. Xem bằng docker compose logs, log của Nginx, và journalctl.',
         'Chỉ số cho biết tài nguyên có sắp cạn không: df trừ h cho ổ đĩa, free trừ h cho RAM, docker stats cho từng container.',
         'Và kiểm tra từ ngoài: một dịch vụ uptime gọi API của bạn mỗi vài phút, lỗi thì báo qua email hay Telegram. Ở quy mô nhỏ đây là thứ quan trọng nhất, vì nó trả lời đúng câu hỏi của khách: có dùng được không. Nhớ kiểm tra một request nghiệp vụ, không chỉ trang chủ. Trang chủ là file tĩnh, API chết rồi nó vẫn lên.',
-        'Log tốt cho vận hành thì có thời gian, mức độ, và request id để nối log Nginx với log API. Không chứa mật khẩu, token, hay toàn bộ dữ liệu khách gửi. Và có giới hạn kích thước, như bài 3, để không bao giờ lặp lại sáng thứ Hai đó.',
+        'Log tốt cho vận hành thì có thời gian, mức độ, và request id để nối log Nginx với log API. Không chứa mật khẩu, token, hay toàn bộ dữ liệu khách gửi. Và có giới hạn kích thước, như bài 3, để không bao giờ lặp lại sáng thứ Hai đó. Request lỗi 500 hay 502 cũng có mã: khách thấy nó trong header X Request ID, với lỗi 500 còn có trong JSON trả về. Khách gửi mã đó, bạn tìm ra đúng dòng log.',
       ],
     },
     // ================================================================ 3

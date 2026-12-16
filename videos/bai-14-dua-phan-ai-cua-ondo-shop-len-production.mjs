@@ -140,13 +140,17 @@ ${box(50, 520, 1180, 110, '🔐 Tuyến A gửi câu hỏi + mô tả 5 sản ph
       title: 'Khi AI lỗi',
       html: `
 ${head('Phần 5 · Khi AI lỗi', 'AI lỗi không được kéo cả shop sập')}
-${table(50, 150, 1180, [['Sự cố', 'App làm gì', 'Khách thấy'], ['Groq sai key / 429 / sập', 'log <code>Groq answered 401. Falling back.</code>', '5 sản phẩm + câu chung, không có câu viết sẵn'], ['Ollama dừng', 'log <code>AI ask failed</code> · trả <b>503</b>', '“Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường.”'], ['Ollama quá lâu', 'hết giờ sau 60 giây → 503', 'thông báo tạm nghỉ sau khi chờ'], ['Stream im lặng quá lâu', 'Nginx cắt theo <code>proxy_read_timeout</code> (300s cho <code>ask-stream</code>)', 'câu trả lời đứt giữa chừng']], { in: 1, size: 16, rowIn: [1, 2, 3, 3] })}
-${box(50, 470, 1180, 160, '<b>🛡️ Đã thử: tắt Ollama</b><small style="font-size:19px"><code>/api/v1/ai/ask</code> → 503 có câu dễ hiểu · cùng lúc <code>/api/v1/product</code> vẫn <b>200</b>, <code>/health/ready</code> vẫn <b>ready</b> · readiness không gọi AI, Ollama có giới hạn RAM riêng</small>', { in: 3, tone: 'green' })}`,
+${table(50, 145, 1180, [['Sự cố', 'App làm gì', 'Khách thấy'], ['Groq sai key / 429 / sập', 'log <code>Groq answered 401. Falling back.</code>', '5 sản phẩm + câu chung, không có câu viết sẵn'], ['Ollama dừng', 'không tạo được vector · mã HTTP <b>tùy đường</b> ↓', '“Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường.”'], ['Ollama quá lâu', 'hết giờ sau 60 giây → như dòng trên', 'thông báo tạm nghỉ sau khi chờ'], ['Stream im lặng quá lâu', 'Nginx cắt theo <code>proxy_read_timeout</code> (300s cho <code>ask-stream</code>)', 'câu trả lời đứt giữa chừng']], { in: 1, size: 15, rowIn: [1, 2, 2, 2] })}
+${box(50, 378, 580, 180, '<b>POST /api/v1/ai/ask</b> <small>gọi một lần</small><small style="font-size:19px;margin-top:6px">mã <b>503</b> · JSON <code>"success":false</code> + câu “tạm nghỉ”</small><small style="font-size:19px">log: <code>AI ask failed</code></small>', { in: 3, tone: 'amber' })}
+${box(650, 378, 580, 180, '<b>GET /api/v1/ai/ask-stream</b> <small>ô trợ lý trên trang</small><small style="font-size:19px;margin-top:6px">mã <b>200</b> <code>text/event-stream</code> · <code>event: error</code> + câu “tạm nghỉ”</small><small style="font-size:19px">log: <code>AI stream failed</code></small>', { in: 4, tone: 'violet' })}
+${box(50, 574, 1180, 106, '🛡️ Đã thử: tắt Ollama → <code>/api/v1/product</code> vẫn <b>200</b>, <code>/health/ready</code> vẫn <b>ready</b> · đếm lỗi AI theo <b>dòng log</b>, đếm 5xx sẽ sót đường stream', { in: 5, tone: 'green', style: 'font-size:19px' })}`,
       say: [
         'Phần năm: khi nhà cung cấp AI lỗi, app phản ứng thế nào? Mình đã thử từng trường hợp trên lab.',
         'Groq sai key, hết hạn mức hay sập: app ghi một dòng cảnh báo vào log, rồi bỏ qua bước viết câu trả lời. Khách vẫn nhận năm sản phẩm, chỉ thiếu câu trả lời viết sẵn.',
-        'Ollama dừng hoặc quá lâu: không tạo được vector, app trả mã 503 kèm câu: trợ lý AI đang tạm nghỉ, bạn vẫn xem và mua hàng bình thường. Còn luồng stream im lặng quá lâu thì Nginx cắt, câu trả lời đứt giữa chừng.',
-        'Và điều quan trọng nhất: lúc tắt Ollama, trang sản phẩm vẫn trả 200, health ready vẫn ready. Nguyên tắc chung: AI lỗi không được kéo cả shop sập theo. Trợ lý là tính năng phụ, đừng để nó thành điểm chết của cả hệ thống.',
+        'Ollama dừng hoặc quá lâu: không tạo được vector, khách nhận câu: trợ lý AI đang tạm nghỉ, bạn vẫn xem và mua hàng bình thường. Còn luồng stream im lặng quá lâu thì Nginx cắt, câu trả lời đứt giữa chừng.',
+        'Nhưng cùng một lỗi Ollama, hai đường trả lời khác nhau. Đường ask, gọi một lần, trả mã 503 kèm JSON có câu tạm nghỉ, và log ghi AI ask failed.',
+        'Còn ô trợ lý trên trang dùng đường ask stream. Server đã gửi mã 200 để mở luồng ngay từ đầu, nên lỗi xảy ra sau đó chỉ báo được bằng một sự kiện tên error trong luồng. Log ghi AI stream failed. Trong tab Network bạn thấy 200, phải mở tab EventStream của request đó mới thấy lỗi.',
+        'Và điều quan trọng nhất: lúc tắt Ollama, trang sản phẩm vẫn trả 200, health ready vẫn ready. Nguyên tắc chung: AI lỗi thì khách nhận một câu dễ hiểu, shop vẫn chạy. Có điều, nếu chỉ đếm mã 5xx, bạn sẽ bỏ sót mọi lỗi của đường stream, nên phải đếm theo dòng log.',
       ],
     },
     // ================================================================ 8
@@ -154,14 +158,15 @@ ${box(50, 470, 1180, 160, '<b>🛡️ Đã thử: tắt Ollama</b><small style="
       title: 'Đo trước khi tin',
       html: `
 ${head('Phần 6 · Đo', 'Đo trước khi tin')}
-${term(70, 160, 1140, 190, [{ cmd: "docker compose logs api --since 10m | grep -E 'ai/ask|Groq|AI ask failed'", in: 0 }, { out: 'rid=… POST /api/v1/ai/ask -&gt; 200 in 299 ms from 203.0.113.7 (https)', in: 0, tone: 'muted' }, { cmd: 'docker stats --no-stream', in: 1 }, { cmd: 'free -h', in: 1 }], { title: 'VPS · deploy' })}
-${box(70, 380, 360, 250, '<span class="big">🧠</span><b>RAM của Ollama</b><small>khi rảnh và sau khi hỏi</small>', { in: 2, tone: 'blue' })}
-${box(460, 380, 360, 250, '<span class="big">⏱️</span><b>Thời gian trả lời</b><small>có Groq và không có Groq</small>', { in: 2, tone: 'amber' })}
-${box(850, 380, 360, 250, '<span class="big">🏷️</span><b>Provider thật sự dùng</b><small>trường <code>provider</code>: <code>groq</code>, <code>ollama</code> hay <code>none</code></small>', { in: 2, tone: 'violet' })}`,
+${term(70, 150, 1140, 250, [{ cmd: "docker compose logs api --since 10m | grep -E 'ai/ask|Groq|AI (ask|stream) failed'", in: 0 }, { out: 'rid=… POST /api/v1/ai/ask -&gt; 200 in 299 ms from 203.0.113.7 (https)', in: 0, tone: 'muted' }, { cmd: "docker compose logs api --since 1h | grep -cE 'AI (ask|stream) failed'", in: 1 }, { out: '# đếm số câu hỏi lỗi trong 1 giờ: cả /ask (503) lẫn ask-stream (200 + event: error)', in: 1, tone: 'amber' }, { cmd: 'docker stats --no-stream', in: 2 }, { cmd: 'free -h', in: 2 }], { title: 'VPS · deploy' })}
+${box(70, 425, 360, 220, '<span class="big">🧠</span><b>RAM của Ollama</b><small>khi rảnh và sau khi hỏi</small>', { in: 3, tone: 'blue' })}
+${box(460, 425, 360, 220, '<span class="big">⏱️</span><b>Thời gian trả lời</b><small>có Groq và không có Groq</small>', { in: 3, tone: 'amber' })}
+${box(850, 425, 360, 220, '<span class="big">🏷️</span><b>Provider thật sự dùng</b><small>trường <code>provider</code>: <code>groq</code>, <code>ollama</code> hay <code>none</code></small>', { in: 3, tone: 'violet' })}`,
       say: [
-        'Phần cuối: đo trước khi tin. Mỗi request có một dòng log kèm thời gian. Lọc log của api theo đường dẫn ai ask, theo chữ Groq và chữ failed, bạn thấy từng câu mất bao lâu, có lỗi hay chuyển dự phòng không.',
+        'Phần cuối: đo trước khi tin. Mỗi request có một dòng log kèm thời gian. Lọc log của api theo đường dẫn ai ask, theo chữ Groq, và theo hai dòng lỗi AI ask failed và AI stream failed, bạn thấy từng câu mất bao lâu, có lỗi hay chuyển dự phòng không.',
+        'Thêm cờ c cho grep thì nó đếm số dòng khớp thay vì in ra. Đếm hai dòng lỗi đó trong một giờ, bạn có số câu hỏi lỗi, kể cả những lỗi nằm trong luồng stream mà mã HTTP vẫn là 200.',
         'Docker stats cho RAM của từng container: ollama, api, db. Free trừ h cho RAM của cả máy.',
-        'Ghi ba con số vào sổ vận hành: RAM của Ollama khi rảnh và sau khi hỏi, thời gian trả lời có Groq và không có Groq, và provider thật sự được dùng. Nếu kết quả toàn thấy provider none mà bạn đã đặt key Groq, đó là dấu hiệu Groq đang có vấn đề.',
+        'Ghi các con số vào sổ vận hành: RAM của Ollama khi rảnh và sau khi hỏi, thời gian trả lời có Groq và không có Groq, provider thật sự được dùng, và số câu hỏi lỗi. Nếu kết quả toàn thấy provider none mà bạn đã đặt key Groq, đó là dấu hiệu Groq đang có vấn đề.',
       ],
     },
     // ================================================================ 9
@@ -186,7 +191,7 @@ ${bullets(70, 155, 1140, [
   [3, '🚪 Ollama không có xác thực: <b>không</b> <code>ports:</code> · <code>profiles: [ai]</code> · giới hạn RAM riêng'],
   [4, '📥 Model tải lại được, không backup · đổi model embedding = reindex'],
   [5, '🚦 Reindex chỉ admin · 10 câu/phút · câu hỏi 3–300 ký tự'],
-  [6, '🛡️ AI lỗi → 503 dễ hiểu, shop vẫn 200 · đo RAM, thời gian, provider'],
+  [6, '🛡️ AI lỗi → câu dễ hiểu (<code>/ask</code> 503 · <code>ask-stream</code> 200 + <code>event: error</code>), shop vẫn chạy · đếm lỗi theo log'],
 ], { size: 21 })}
 ${box(70, 550, 1140, 90, '📝 Quiz → Lab 6: bật chat AI trên VPS → <b>Bài 15:</b> quan sát, bảo mật và xử lý sự cố', { in: 7, tone: 'teal', style: 'font-size:20px' })}`,
       say: [
@@ -196,7 +201,7 @@ ${box(70, 550, 1140, 90, '📝 Quiz → Lab 6: bật chat AI trên VPS → <b>B�
         'Ba: Ollama không có xác thực, không mở cổng, chỉ bật khi cần, và có giới hạn RAM riêng.',
         'Bốn: model tải lại được, không cần backup. Đổi model embedding thì phải reindex.',
         'Năm: reindex chỉ cho admin, mười câu mỗi phút, câu hỏi từ ba tới ba trăm ký tự.',
-        'Sáu: AI lỗi thì trả 503 dễ hiểu, shop vẫn chạy, và luôn đo trước khi tin. Làm Lab 6 nhé. Bài sau mình học cách quan sát, bảo mật và xử lý sự cố.',
+        'Sáu: AI lỗi thì khách nhận một câu dễ hiểu, shop vẫn chạy. Đường ask trả 503, còn đường stream trả 200 kèm sự kiện error, nên đếm lỗi theo dòng log, và luôn đo trước khi tin. Làm Lab 6 nhé. Bài sau mình học cách quan sát, bảo mật và xử lý sự cố.',
       ],
     },
   ],

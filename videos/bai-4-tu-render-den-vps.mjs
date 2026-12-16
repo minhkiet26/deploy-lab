@@ -180,20 +180,27 @@ ${text(70, 590, 'Vòng đời khác nhau → nằm chỗ khác nhau · xóa imag
     {
       title: 'Thử đoán: đường đăng nhập',
       html: `
-${head('Đến lượt bạn', 'Đăng nhập: chặng nào mã hóa?')}
-${box(60, 180, 250, 130, '<span class="big">🧑‍💻</span><b>Trình duyệt</b><small>gửi mật khẩu</small>', { in: 0, tone: 'blue' })}
-${box(420, 180, 220, 130, '<span class="big">🚦</span><b>Nginx</b>', { in: 0, tone: 'violet' })}
-${box(750, 180, 220, 130, '<span class="big">⚙️</span><b>API</b>', { in: 0, tone: 'teal' })}
-${box(1070, 180, 150, 130, '<span class="big">🐘</span><b>DB</b>', { in: 0, tone: 'amber' })}
-${arrow(315, 245, 415, 245, { in: 1, label: '🔒 HTTPS 443', labelDy: -20, tone: 'green' })}
-${arrow(645, 245, 745, 245, { in: 1, label: 'HTTP :8080', labelDy: -20 })}
-${arrow(975, 245, 1065, 245, { in: 1, label: ':5432', labelDy: -20 })}
-${text(60, 340, '<code>POST /api/v1/auth/login</code>', { in: 0, size: 22, w: 1160, align: 'center' })}
-${box(60, 410, 1160, 200, '<b>🔒 Chặng Internet có TLS</b><small style="font-size:20px">Mật khẩu người dùng được bảo vệ trên đường đi qua Internet. Các chặng sau là HTTP nội bộ <b>trong một máy bạn kiểm soát</b>.</small>', { in: 1, tone: 'green' })}`,
+${head('Đến lượt bạn', 'Đăng nhập: mỗi chặng nói giao thức gì?')}
+${box(40, 175, 190, 120, '<span class="big">🧑‍💻</span><b>Trình duyệt</b><small>gửi mật khẩu</small>', { in: 0, tone: 'blue' })}
+${box(380, 175, 180, 120, '<span class="big">🚦</span><b>Nginx</b>', { in: 0, tone: 'violet' })}
+${box(710, 175, 170, 120, '<span class="big">⚙️</span><b>API</b>', { in: 0, tone: 'teal' })}
+${box(1040, 175, 190, 120, '<span class="big">🐘</span><b>DB</b>', { in: 0, tone: 'amber' })}
+${arrow(235, 235, 375, 235, { in: 1, label: '🔒 HTTPS', labelDy: -20, tone: 'green' })}
+${text(230, 252, '① :443', { in: 1, size: 16, w: 150, align: 'center', tone: 'muted' })}
+${arrow(565, 235, 705, 235, { in: 2, label: 'HTTP', labelDy: -20 })}
+${text(560, 252, '② :8080', { in: 2, size: 16, w: 150, align: 'center', tone: 'muted' })}
+${arrow(885, 235, 1035, 235, { in: 3, label: 'PostgreSQL', labelDy: -20, tone: 'amber' })}
+${text(885, 252, '③ TCP :5432', { in: 3, size: 16, w: 150, align: 'center', tone: 'muted' })}
+${text(40, 320, '<code>POST /api/v1/auth/login</code>', { in: 0, size: 22, w: 1190, align: 'center' })}
+${table(40, 375, 1190, [['Chặng', 'Nói bằng giao thức', 'Mã hóa?'], ['① Trình duyệt → Nginx · qua Internet', '<b>HTTPS</b> = HTTP bọc trong TLS · cổng 443', '🔒 có'], ['② Nginx → API · loopback trong VPS', '<b>HTTP</b> thường · <code>127.0.0.1:8080</code>', 'không · trong máy bạn kiểm soát'], ['③ API → DB · mạng Docker', '<b>giao thức PostgreSQL</b> qua TCP · <code>db:5432</code> · <b>không phải HTTP</b>', 'không · trong máy bạn kiểm soát']], { in: 1, size: 18, rowIn: [1, 2, 3] })}
+${box(40, 600, 1190, 85, '🧭 Dời DB sang máy khác → chặng ③ đi qua mạng: phải bật TLS có kiểm chứng chỉ, không mở 5432 ra Internet', { in: 4, tone: 'violet', style: 'font-size:20px' })}`,
       say: [
-        'Đến lượt bạn. Khách bấm đăng nhập, trình duyệt gửi mật khẩu tới đường dẫn auth login. Trên đường đi qua Nginx, API, rồi database, chặng nào được mã hóa, chặng nào không?',
-        'Chặng từ trình duyệt tới Nginx là HTTPS qua cổng 443, có mã hóa TLS, nên mật khẩu được bảo vệ khi đi qua Internet. Từ Nginx vào API là HTTP thường qua cổng 8080, và từ API tới database qua cổng 5432. Hai chặng sau không mã hóa, nhưng chúng nằm trong một máy mà bạn kiểm soát. Bạn tự vẽ lại sơ đồ này ra giấy nhé.',
-      ].map((t, i) => (i === 0 ? { t, pause: 'Chặng nào có HTTPS, chặng nào là HTTP nội bộ?' } : t)),
+        'Đến lượt bạn. Khách bấm đăng nhập, trình duyệt gửi mật khẩu tới đường dẫn auth login. Request đi qua Nginx, rồi API, rồi tới database. Mỗi chặng nói chuyện bằng giao thức gì, và chặng nào được mã hóa?',
+        'Chặng một, từ trình duyệt tới Nginx, là HTTPS qua cổng 443. HTTPS chính là HTTP bọc trong TLS, nên mật khẩu được mã hóa khi đi qua Internet.',
+        'Chặng hai, từ Nginx vào API, là HTTP thường qua cổng 8080, trên loopback của chính VPS.',
+        'Chặng ba, từ API tới database, không phải HTTP. API nói chuyện với PostgreSQL bằng giao thức riêng của PostgreSQL, chạy trên TCP, cổng 5432 trong mạng Docker.',
+        'Hai chặng sau không mã hóa, nhưng cả hai nằm trong một máy mà bạn kiểm soát. Nếu sau này dời database sang máy khác, chặng ba sẽ đi qua mạng, lúc đó phải bật TLS và không mở cổng 5432 ra Internet. Bạn tự vẽ lại sơ đồ ra giấy, ghi giao thức cạnh từng mũi tên nhé.',
+      ].map((t, i) => (i === 0 ? { t, pause: 'Mỗi chặng nói bằng giao thức gì? Chặng nào được mã hóa?' } : t)),
     },
     // ================================================================ 11
     {

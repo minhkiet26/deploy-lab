@@ -127,6 +127,25 @@ ${box(50, 525, 1180, 110, '🧾 Bằng chứng cuối luôn là <b>request nghi�
         'Và ready cũng không chứng minh gửi email được hay AI trả lời được. Đừng gửi email thật trong health check. Bằng chứng cuối cùng luôn là một request nghiệp vụ thật: gọi danh sách sản phẩm, thấy success bằng true và có data items.',
       ],
     },
+    // ================================================================ 7b
+    {
+      title: 'Ba endpoint khi DB tắt',
+      html: `
+${head('Phần 6 · Thử thật', 'Ba endpoint khi DB tắt')}
+${term(50, 134, 1180, 332, [{ cmd: 'docker compose stop db', in: 0 }, { cmd: 'curl.exe -s -w " %{http_code}" http://127.0.0.1:8080/health/live', in: 1 }, { out: '{"status":"live"} 200', in: 1, tone: 'green' }, { cmd: 'curl.exe -s -w " %{http_code}" http://127.0.0.1:8080/health/ready', in: 2 }, { out: '{"status":"not ready"} 503', in: 2 }, { cmd: 'curl.exe -s -i http://localhost:8000/api/v1/product', in: 3 }, { out: 'HTTP/1.1 500 Internal Server Error', in: 3, tone: 'red' }, { out: 'X-Request-ID: 1b051571…', in: 3 }, { out: '{"success":false,"message":"Máy chủ gặp lỗi…","requestId":"1b051571…"}', in: 3, tone: 'red' }], { title: 'Máy cá nhân · PowerShell 7 · lab đang chạy' })}
+${term(50, 476, 760, 164, [{ cmd: "docker compose logs api --since 5m | Select-String '1b051571'", in: 4 }, { out: 'rid=1b051571… unhandled InvalidOperationException', in: 4, tone: 'red' }, { out: 'rid=1b051571… GET /api/v1/product -&gt; 500 in 4029 ms', in: 4 }], { title: 'tra mã khách gửi' })}
+${box(830, 476, 400, 164, '<b>Ba mã, một nguyên nhân</b><small>live: không đụng DB → 200</small><small>ready: code <b>tự bắt</b> lỗi → chọn 503</small><small>sản phẩm: không ai bắt → <code>UseExceptionHandler</code> → 500</small>', { in: 5, tone: 'amber' })}
+${box(50, 650, 1180, 54, '🔔 live xanh <b>không báo động ai</b> · theo dõi request nghiệp vụ từ bên ngoài (Bài 15) · xong nhớ <code>docker compose up -d --wait db</code>', { in: 6, tone: 'violet', style: 'font-size:18px' })}`,
+      say: [
+        { t: 'Giờ thử thật trên lab để thấy live, ready và request nghiệp vụ khác nhau thế nào. Mình dừng container db, rồi gọi ba đường. Bạn đoán trước mã của từng đường nhé.', pause: 'DB đang dừng: đoán mã của /health/live, /health/ready và /api/v1/product.' },
+        'Health live trả 200. Nó không đụng tới database, nên vẫn xanh.',
+        'Health ready trả 503, not ready. Code ở đây tự bắt lỗi, và chọn trả 503, nghĩa là: tôi còn sống, nhưng chưa phục vụ được.',
+        'Còn danh sách sản phẩm, gọi qua proxy đúng đường khách đi, trả 500. Code đọc sản phẩm không bắt lỗi, nên exception bay lên tới UseExceptionHandler. Thân phản hồi là JSON có mã requestId, và header X Request ID mang đúng mã đó.',
+        'Khách gửi mã đó cho bạn. Bạn lọc log của api theo mã, ra đúng request ấy: một dòng exception cho biết nguyên nhân, và một dòng GET product, trả 500, mất khoảng bốn giây.',
+        'Ba mã khác nhau cho cùng một nguyên nhân. Live không đụng database. Ready tự bắt lỗi nên chọn 503. Còn lỗi không ai bắt thì thành 500.',
+        'Và nhớ: live xanh không báo động cho ai cả. Muốn biết khách đang gặp lỗi, phải có một dịch vụ bên ngoài gọi request nghiệp vụ, như danh sách sản phẩm, vài phút một lần. Bài 15 mình làm phần đó. Thử xong thì nhớ bật lại db.',
+      ],
+    },
     // ================================================================ 8
     {
       title: 'Gửi email từ VPS',
