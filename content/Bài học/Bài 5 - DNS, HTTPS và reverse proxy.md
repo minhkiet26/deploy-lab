@@ -137,6 +137,26 @@ Cờ `Secure` là lý do của triệu chứng ở đầu bài. Trên `http://20
 > 3. Quay lại **Network**, chọn request ngay sau đó (`me` hoặc `product`). Ở **Request Headers** có dòng `cookie: ondo_auth=...` không. Không có thì API trả 401 là đúng.
 >
 > Ba bằng chứng này cho biết lỗi nằm ở **lưu cookie**, không phải ở CORS hay mật khẩu sai.
+>
+> Ảnh chụp thật [Đã chạy 16/12/2026, Chrome 159] từ một bản sao lab của dự án mẫu (cổng `28000` thay cho `8000`; tên `shop.test` được trỏ về máy mình), cùng một tài khoản, chỉ khác địa chỉ mở trang. Giá trị cookie đã được che.
+>
+> ![[bai-5-devtools-cookie-bi-chan.png|Mở bằng http://shop.test:28000 (không HTTPS, không phải localhost, giống http://IP_VPS): login trả 200 OK, dòng Set-Cookie có cờ secure và tam giác cảnh báo; sau khi trang tải lại, request me vẫn đỏ (401).]]
+>
+> ![[bai-5-devtools-cookie-duoc-gui.png|Mở bằng http://localhost:28000: me đầu tiên đỏ (chưa đăng nhập), rồi login, trang tải lại, request me thứ hai trả 200; tab Cookies của nó ghi Request cookies: ondo_auth đã được gửi kèm.]]
+
+**"Không lưu" khác "lưu mà không gửi".** Cùng triệu chứng `401`, nhưng hai chỗ hỏng khác nhau và DevTools chỉ ra ở hai nơi khác nhau:
+
+| Trường hợp | Cookie có trong Application → Cookies? | Request sau có gửi? | Dấu hiệu trong DevTools |
+|---|---|---|---|
+| `Secure` nhận qua `http://` (không phải `localhost`) | **Không** (bị chặn khi lưu) | Không | Network → `login` → Response Headers: tam giác cảnh báo cạnh `Set-Cookie` (ảnh trên) |
+| `Domain=` ghi tên miền khác tên đang mở | **Không** | Không | Như trên, lý do là domain không hợp lệ |
+| `Expires` trong quá khứ hoặc `Max-Age=0` | **Không** (bị xóa; đăng xuất làm đúng cách này) | Không | `Set-Cookie` có ngày `1970` |
+| Lưu ở `localhost`, rồi mở bằng `127.0.0.1` (hay ngược lại) | Có, nhưng dưới **tên khác** | **Không**: cookie gắn với tên máy, `localhost` và `127.0.0.1` là hai tên | Application → Cookies → chỉ thấy dưới `http://localhost...` |
+| Lưu qua `https://`, rồi mở `http://` cùng tên miền | Có | **Không** (`Secure` không bao giờ đi qua HTTP) | Network → request → tab **Cookies** → bật **Show filtered-out request cookies**: cookie hiện ra kèm lý do |
+| `SameSite=Lax`: một trang **khác** gửi `POST` hay `fetch` tới shop | Có | **Không** (đúng thiết kế, chặn CSRF) | Như trên, lý do là SameSite |
+| `Path=/api` mà trang ở `/admin` | Có | **Không** | Như trên, lý do là path |
+
+Dự án mẫu đặt `Path=/` và không đặt `Domain`, nên hai dòng cuối không xảy ra với nó; chúng hay gặp khi bạn mang khung này sang dự án khác **[Chính thức]** ([MDN: Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)). Hỏi theo thứ tự: cookie **có được lưu** không (Application)? Có rồi thì **có được gửi** không (tab Cookies của request, nhớ bật "Show filtered-out")?
 
 Có HTTPS rồi vẫn còn hai cách làm hỏng đăng nhập, cả hai đều gặp lại ở các bài sau:
 

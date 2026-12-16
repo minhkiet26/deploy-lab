@@ -265,6 +265,38 @@ Trên GitHub, tab **Deployments** của repo (cột bên phải trang chính →
 - `set -Eeuo pipefail` ở đầu script: dừng ngay khi một lệnh lỗi (`-e`), coi biến chưa đặt là lỗi (`-u`), lỗi ở giữa một chuỗi `|` cũng tính (`pipefail`), và `trap ... ERR` vẫn chạy trong hàm (`-E`).
 - Lỗi ở pha nào xem ở đâu: dòng `DEPLOY FAILED in phase: ...` nằm trong log của bước "Gửi lệnh deploy cho wrapper" trên GitHub Actions (SSH chuyển nguyên output về). Bản pre-deploy dump giữ 10 bản gần nhất, tự xóa bản cũ hơn.
 
+### Job đỏ: lỗi ở đâu thì làm gì
+
+Câu hỏi đầu tiên khi job deploy đỏ **không** phải "rollback không?" mà là "**khách đang dùng bản nào, và lỗi nằm ở app hay ở đường vào?**". Vị trí lỗi trả lời gần hết:
+
+| Job đỏ ở đâu | Dấu hiệu trong log Actions | Khách đang dùng | Làm gì |
+|---|---|---|---|
+| Pha `prepare`, `backup`, `pull`, `migrate` | `DEPLOY FAILED in phase: prepare` (hoặc `backup`, `pull`, `migrate`) | Bản **cũ**, chưa bị đụng | **Không** rollback: không có gì để quay lại. Sửa nguyên nhân (ổ đầy, token, migration), rồi chạy lại. Riêng `migrate`: xem hộp "Pha `migrate` lỗi" ở trên |
+| Pha `rollout`, `verify` | `API not ready after 90s. Containers now run the NEW (broken) version.` rồi `DEPLOY FAILED in phase: verify` | Bản **mới**, đang hỏng; `.env` và lịch sử vẫn ghi bản cũ | `sudo ondo-rollback 0` (bản thành công gần nhất = bản tốt) |
+| Bước "Smoke test từ Internet", **sau** khi bước deploy đã xanh | Bước deploy kết thúc bằng `[record] done: <sha12> is live`; bước smoke in lỗi của `curl` rồi `Website không trả danh sách sản phẩm từ Internet` | Bản **mới**, đã ghi vào `release.json` và lịch sử (là dòng `0`) | Tách **app** với **đường vào** trước, bằng hai lệnh dưới. App lỗi: `sudo ondo-rollback 1` (dòng `1` = bản trước bản mới). Đường vào lỗi: sửa DNS, TLS, Nginx, firewall; rollback **không** giúp |
+
+Phân biệt app với đường vào khi smoke test đỏ:
+
+```bash
+# VPS · deploy, /opt/ondo-shop/run: gọi thẳng API, bỏ qua DNS, TLS, Nginx
+cat release.json                                                          # bản đang chạy theo VPS
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/api/v1/product
+curl -s -D - -o /dev/null http://127.0.0.1:8080/api/v1/product | grep -i '^x-app-version'  # 12 ký tự đầu SHA vừa deploy?
+```
+
+```powershell
+# Máy cá nhân · PowerShell: đi đúng đường khách đi
+curl.exe -sS -o NUL -w "%{http_code}`n" https://shop.TEN_MIEN/api/v1/product
+```
+
+| Trong VPS | Từ Internet | Lỗi nằm ở | Rollback? |
+|---|---|---|---|
+| `500` (hoặc lỗi), `x-app-version` = bản mới | Lỗi | Code bản mới | **Có**: `sudo ondo-rollback 1`, rồi đọc log API theo `rid` |
+| `200` | Lỗi TLS (`SSL certificate problem`), không phân giải được tên, hết giờ kết nối | Đường vào: chứng chỉ, DNS, firewall | **Không**: bản cũ cũng đi qua đúng đường đó. Sửa theo [[Bài 15 - Quan sát, bảo mật và xử lý sự cố#Phần 2. Chẩn đoán theo tầng\|Bài 15 Phần 2]] |
+| `200` | `502`/`504` | Nginx không tới được API (cấu hình, cổng) | Không; xem `sudo tail /var/log/nginx/error.log` |
+
+Smoke test đỏ vì lý do tạm thời (mạng của runner GitHub chập chờn) thì gọi lại từ máy bạn: xanh là xong, ghi vào sổ vận hành.
+
 ### Khi bạn đổi `compose.yaml` hoặc thêm biến
 
 Pipeline **chỉ** đổi ba dòng image trong `.env`. Thêm một biến môi trường mới hay sửa `compose.yaml` là việc **bằng tay**, theo thứ tự:
@@ -434,6 +466,15 @@ Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều n
 > > [!success]- Đáp án: B
 > > `env_reset` của sudo bỏ `API_IMAGE` vừa export. Truyền bằng `sudo -u deploy env API_IMAGE=... docker compose ...`, và kiểm bằng `docker compose config --images`.
 
+> [!question] 7. Bước deploy xanh, kết thúc bằng `done: 4f2c9a1b7d3e is live`; bước smoke test đỏ với `SSL certificate problem: certificate has expired`. Trên VPS, `curl 127.0.0.1:8080/api/v1/product` trả `200`. Việc đúng?
+> - A. `sudo ondo-rollback 0` để dựng lại bản đang chạy
+> - B. `sudo ondo-rollback 1` để về bản trước bản mới
+> - C. Gia hạn chứng chỉ, không rollback bản mới
+> - D. Revert commit trên `main` rồi deploy lại
+>
+> > [!success]- Đáp án: C
+> > App bản mới trả lời đúng trong VPS; lỗi nằm ở chứng chỉ trên đường vào. Bản cũ cũng đi qua đúng chứng chỉ đó, nên rollback (B, D) mất công mà khách vẫn lỗi. A dựng lại chính bản mới. Xem bảng "Job đỏ: lỗi ở đâu thì làm gì".
+
 ## Thực hành
 
 Phần thực hành chính là [[Lab 4 - CD tự động và diễn tập rollback]].
@@ -458,13 +499,58 @@ docker run --rm -v "${PWD}:/s:ro" ubuntu:24.04 bash -c '
 
 > [!success]- Gợi ý
 > - `docker compose run --rm admin`: tạo admin là việc một lần lúc dựng hệ thống, không phải mỗi lần deploy.
-> - `nano .env`: bước tay để xóa `ADMIN_PASSWORD` sau khi tạo admin; script không mở trình soạn thảo, nó tự ghi `.env` mới (pha `prepare`).
+> - `nano .env`: bước tay để xóa `ADMIN_PASSWORD` sau khi tạo admin; script không mở trình soạn thảo, nó tự ghi `.env` mới (pha `record`).
 > - `docker network inspect`: kiểm một lần rằng gateway là `172.30.70.1` cho `KnownProxy`; subnet đã cố định trong `compose.yaml` nên không cần kiểm mỗi lần deploy.
+
+### Bài tập 3: Ba log gần giống nhau, ba quyết định khác nhau
+Ba lần deploy cùng commit `4f2c9a1b7d3e…`, bản tốt trước đó là `9a1e07c4b2d8…`. Với mỗi log, trả lời: (1) khách **đang** dùng bản nào, (2) có rollback không, lệnh nào, (3) còn cần kiểm gì trước khi quyết. Không mở đáp án trước khi viết xong cả ba.
+
+**Log A**: bước "Gửi lệnh deploy cho wrapper" đỏ, bước smoke test **bị bỏ qua**:
+```text
+[02:10:03] [prepare] release 4f2c9a1b7d3e by minh
+[02:10:09] [backup] backup 52K /var/backups/ondo-shop/pre-deploy-20261216T021003Z-4f2c9a1b7d3e.dump
+[02:10:31] [migrate] ... Database migrations completed.
+API not ready after 90s. Containers now run the NEW (broken) version.
+To go back: sudo ondo-rollback 0   (last good: ghcr.io/.../api@sha256:7d1f... / ghcr.io/.../web@sha256:c03a...)
+DEPLOY FAILED in phase: verify (line 78)
+```
+
+**Log B**: bước deploy **xanh**, bước smoke test đỏ:
+```text
+[02:12:20] [prepare] release 4f2c9a1b7d3e by minh
+...
+[02:12:41] [record] done: 4f2c9a1b7d3e is live
+--- Smoke test từ Internet
+curl: (22) The requested URL returned error: 500
+(lặp 10 lần)
+Website không trả danh sách sản phẩm từ Internet
+```
+Trên VPS: `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/api/v1/product` in `500`.
+
+**Log C**: bước deploy xanh, smoke test đỏ:
+```text
+[02:15:02] [record] done: 4f2c9a1b7d3e is live
+--- Smoke test từ Internet
+curl: (60) SSL certificate problem: certificate has expired
+(lặp 10 lần)
+Website không trả danh sách sản phẩm từ Internet
+```
+Trên VPS cùng lệnh đó in `200`.
+
+> [!success]- Đáp án
+> | | Khách đang dùng | Quyết định | Kiểm thêm |
+> |---|---|---|---|
+> | A | Bản **mới** hỏng (rollout đã chạy, verify lỗi) | `sudo ondo-rollback 0`: dòng `0` là `9a1e07c4b2d8`, bản tốt, vì bản mới **chưa** được ghi | Sau rollback: `curl .../health/ready`, `cat release.json` vẫn là `9a1e07c4b2d8`. Đọc log API để tìm vì sao bản mới không ready. Migration của bản mới **đã chạy**: bản cũ chạy được với schema mới không? (Bài 8, expand–contract) |
+> | B | Bản **mới**, đã ghi; lỗi ở **app** (trong VPS cũng `500`) | `sudo ondo-rollback 1`: dòng `0` giờ là chính bản mới, dòng `1` mới là `9a1e07c4b2d8` | Trước khi gõ: `sudo ondo-rollback` (không số) để **nhìn** danh sách, chắc dòng `1` là bản tốt. Sau đó tìm `-> 500` trong log API để có `rid` và nguyên nhân |
+> | C | Bản **mới**, app chạy đúng (trong VPS `200`); lỗi ở **chứng chỉ** | **Không** rollback. Gia hạn chứng chỉ (`sudo certbot renew`, xem vì sao tự gia hạn không chạy) | `sudo certbot certificates` xem ngày hết hạn; sau khi sửa, gọi lại `https://` từ máy bạn. Rollback ở đây chỉ làm mất bản mới mà khách vẫn lỗi |
+>
+> Ba log chỉ khác vài dòng; điều quyết định là **dòng `[record] done` có hay không**, và **lỗi có xuất hiện khi gọi thẳng trong VPS** hay không.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Vẽ được đường đi: merge → CI → GHCR → (duyệt) → SSH wrapper → sudo → script → `release.json`.
 > - [ ] Giải thích được cái bẫy `sudo` xóa biến môi trường.
 > - [ ] Nói được pha nào lỗi thì production còn nguyên, pha nào thì không.
+> - [ ] Với ba log ở Bài tập 3, chọn đúng `ondo-rollback 0`, `ondo-rollback 1` hay không rollback, và nói được vì sao.
 > - [ ] Giải thích vì sao khóa CI lộ ra vẫn không mở được shell.
 
 ## Liên quan

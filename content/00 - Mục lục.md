@@ -75,6 +75,7 @@ Mỗi bài trả lời 3 câu hỏi:
 - [[Xoay vòng bí mật và nâng cấp]]: đổi mật khẩu, khóa, token và nâng phiên bản mà không làm sập dịch vụ.
 - [[Mang khung này sang dự án của bạn]]: đối chiếu từng khái niệm của khóa với AWS, Azure, GitLab CI, Kubernetes, và các câu nên hỏi trước khi đụng vào hệ thống công ty.
 - [[Thêm môi trường staging]]: VPS staging riêng, hai environment GitHub, cùng một digest đi qua staging rồi production.
+- [[Lab SSH trên máy - tự khóa rồi tự cứu]]: tập sửa cấu hình SSH, tự khóa mình ra ngoài và cứu lại trên một container, trước khi đụng VPS thật (đi kèm Bài 6).
 - [[Migration an toàn trên bảng lớn]]: thêm cột, đặt NOT NULL, tạo index, lấp dữ liệu trên bảng hàng triệu dòng mà không khóa shop.
 - [[Dọn dẹp sau khóa học]]: tắt mọi thứ để khỏi bị tính tiền.
 - [[02 - Ôn tập]]: câu hỏi trộn nhiều bài, làm lại sau 1, 3 và 7 ngày.

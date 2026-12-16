@@ -136,8 +136,19 @@ docker exec restore-test createdb -U postgres ondo_restore_test
 docker exec restore-test pg_restore -U postgres -d ondo_restore_test --no-owner --no-privileges /tmp/ondo.dump
 "pg_restore exit $LASTEXITCODE"
 docker exec restore-test psql -U postgres -d ondo_restore_test -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
+docker exec restore-test psql -U postgres -d ondo_restore_test -tAc 'SELECT count(*), md5(string_agg(t::text, ''|'' ORDER BY "Id")) FROM "Products" t;'
 docker rm -f restore-test
 ```
+
+Dòng cuối trước `docker rm` in số dòng và **checksum nội dung** của bảng ([[Bài 13 - Rollback, backup và khôi phục#Phần 5. Restore thử: bằng chứng duy nhất|Bài 13 Phần 5]]). Chạy cùng câu trên VPS, chỉ lấy những sản phẩm đã có lúc backup (giờ UTC nằm trong tên file `nightly-...`):
+
+```bash
+# VPS · deploy, /opt/ondo-shop/run
+docker compose exec -T db psql -U postgres -d ondo_shop -tAc \
+  'SELECT count(*), md5(string_agg(t::text, '"'|'"' ORDER BY "Id")) FROM "Products" t WHERE "CreatedAt" < '"'2026-12-16T03:00:00Z'"';'
+```
+
+Trùng chuỗi: bản restore đúng từng giá trị. Khác: hoặc có người **sửa** sản phẩm sau giờ backup (bình thường, hỏi lại), hoặc bản backup có vấn đề; so từng dòng `SELECT "Id","Price" ...` hai bên để biết.
 
 3. Dừng giờ. Xóa `ondo.dump` (bản **chưa mã hóa**) khỏi máy: `Remove-Item ondo.dump`.
 
@@ -153,6 +164,7 @@ docker rm -f restore-test
 > - [ ] Private key không có trên VPS; có hai bản ở nơi khác. Máy bạn chỉ có key **đọc** bucket.
 > - [ ] Đã nhận cảnh báo thật khi script lỗi **và** khi script không chạy.
 > - [ ] Đã restore một bản tải từ object storage, `pg_restore exit 0`, có số liệu và thời gian.
+> - [ ] Checksum bảng `Products` của bản restore trùng với production (trên các dòng đã có lúc backup), hoặc giải thích được vì sao khác.
 > - [ ] Đặt lịch diễn tập hằng tháng vào lịch cá nhân.
 
 ## Liên quan

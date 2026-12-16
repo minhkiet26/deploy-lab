@@ -78,6 +78,9 @@ So `rt=` của Nginx với `in N ms` của API: chênh lớn nghĩa là thời g
 
 Mã có trong log Nginx mà không có trong log API: request **không tới** API, hướng điều tra là Nginx → API (container chết, cổng sai), không phải code.
 
+> [!info] Trên lab, dừng `api` cho ra `504` sau một phút, không phải `502` ngay
+> [Đã chạy 16/12/2026]. Nginx trên VPS gọi `127.0.0.1:8080`: không ai nghe thì hệ điều hành từ chối ngay, Nginx trả `502` tức thì. Nginx của lab chạy trong Compose, gọi tên `api`; tên được đổi ra IP **lúc Nginx khởi động**. Container `api` dừng thì IP đó không còn ai trả lời, Nginx chờ hết `proxy_connect_timeout` (mặc định 60 giây) rồi trả `504`. Cùng một sự cố, hai mã khác nhau vì đường đi khác nhau.
+
 > [!question]- "Trang chủ vẫn 200, khách báo lỗi. Hỏi khách những gì?"
 > Bốn câu, theo thứ tự hữu ích:
 > 1. **Lúc mấy giờ**, càng sát càng tốt, và ở **múi giờ** nào. Log ghi giờ UTC (`2026-12-16T05:24:14Z`); 12 giờ 24 trưa ở Việt Nam là `05:24Z`.
@@ -114,6 +117,17 @@ flowchart TD
 
 > [!tip] Câu hỏi đầu tiên luôn là "vừa thay đổi gì?"
 > Phần lớn sự cố đến sau một thay đổi: deploy, sửa cấu hình, cập nhật hệ điều hành, gia hạn chứng chỉ. `deploy-history.log` và `git log` trả lời nhanh nhất.
+
+**Nhưng "vừa deploy" chưa chắc là thủ phạm.** Ví dụ: email `ondo-disk-check` báo ổ 87%, và 20 phút trước vừa có một release. Có rollback không? Xem dấu hiệu, không xem thứ tự sự kiện:
+
+| Dấu hiệu | Nghiêng về | Làm gì |
+|---|---|---|
+| Lỗi bắt đầu ngay sau giờ trong `deploy-history.log`; chỉ chức năng bản mới đụng tới bị lỗi; log API có exception từ code mới | Release | `sudo ondo-rollback 1` ([[Bài 12 - CD tự động qua SSH#Job đỏ: lỗi ở đâu thì làm gì\|Bài 12]]), rồi tìm lỗi trong code |
+| `df -h` tăng đều nhiều ngày (cảnh báo đã đến từ trước); log có `No space left on device` hoặc `could not extend file`; mọi chức năng có ghi đều lỗi, đọc vẫn được | Ổ đầy | Dọn ổ theo bảng "Dọn ổ an toàn" bên dưới. **Không** rollback: bản cũ ghi vào đúng cái ổ đó, và `pull` lại image cũ còn cần thêm chỗ |
+| Ổ tăng vọt đúng lúc deploy (image mới vài trăm MB, file `pre-deploy-*.dump` mới) và vượt ngưỡng | Ổ đầy; release chỉ là giọt nước cuối | Dọn image không dùng (`docker image prune`), không rollback. Việc cho lần sau: cảnh báo ở ngưỡng thấp hơn, xem lại số bản dump giữ lại |
+| Ổ 87% nhưng app không lỗi gì | Chưa có sự cố | Dọn ổ trong giờ thấp điểm; release không liên quan |
+
+Hai lệnh tách nhanh: `tail -3 deploy-history.log` (giờ release) và `docker compose logs api --since 2h | grep -cE 'No space left|could not extend'` (số lỗi ổ đầy). Nếu ổ đã đầy **trước** khi deploy, pha `backup` hoặc `pull` sẽ lỗi và production chưa đổi gì.
 
 > [!info] `Test-NetConnection` chậm là bình thường
 > Khi cổng bị chặn, lệnh chờ khoảng 20 giây và in cảnh báo màu vàng. Dòng cần đọc là `TcpTestSucceeded : False` (bị chặn) hoặc `True` (mở).
@@ -357,12 +371,103 @@ Viết báo cáo 5 dòng (Phần 5) cho bài tập 2.
 ### Bài tập 4: Quét image của bạn
 Chạy Trivy (Phần 4) với image `api` đang chạy trên VPS (`docker compose images api` cho biết tên). Có lỗ hổng có bản vá thì chạy lại workflow bằng tay (tab **Actions** → `ci` → **Run workflow**) để build lại, deploy, rồi quét lại.
 
+### Bài tập 5 (cấp 4, tự đánh giá bằng thang điểm): Bộ log ẩn danh
+Không có hướng dẫn từng bước. Bạn nhận một bộ log và phải tự dựng lại câu chuyện. Log lấy từ một lần chạy thật trên lab ngày 16/12/2026, đã cắt bớt, đổi IP khách thành `203.0.113.7` và bỏ tên máy.
+
+**Tình huống.** 12 giờ 40 trưa (giờ Việt Nam), chủ shop nhắn: "Khách bảo lúc nãy trang sản phẩm báo lỗi một lúc rồi lại được. Có phải bản mới sáng nay lỗi không? Có cần quay lại bản cũ không?"
+
+**1. `deploy-history.log`** (dòng cuối):
+```text
+2026-12-16T05:33:38Z success 4f2c9a1b7d3e... api=sha256:... web=sha256:... by=minh
+```
+
+**2. Log Nginx** (`/api/v1/product`), đếm theo từng khoảng thời gian, kèm hai dòng mẫu (dòng `200` cuối cùng và dòng `500` đầu tiên):
+```text
+05:33:17–05:33:37   200 × 22
+05:33:38–05:34:38   200 × 64
+05:34:39–05:35:18   500 × 9
+05:35:19–05:35:55   200 × 38
+203.0.113.7 - - [16/Dec/2026:05:34:38 +0000] "GET /api/v1/product?pageSize=6 HTTP/1.1" 200 963 "-" ...
+203.0.113.7 - - [16/Dec/2026:05:34:39 +0000] "GET /api/v1/product?pageSize=6 HTTP/1.1" 500 163 "-" ...
+```
+
+**3. Log API** (bỏ dòng stack trace):
+```text
+2026-12-16T05:33:38Z info: Microsoft.Hosting.Lifetime[0] Application started. Press Ctrl+C to shut down.
+2026-12-16T05:34:39Z fail: Request[0] rid=d1311125... unhandled InvalidOperationException: 57P01: terminating connection due to administrator command
+2026-12-16T05:34:39Z info: Request[0] rid=d1311125... GET /api/v1/product -> 500 in 22 ms from 203.0.113.7 (http)
+2026-12-16T05:34:44Z fail: Request[0] rid=75cdc52b... unhandled InvalidOperationException: Name or service not known
+2026-12-16T05:34:44Z info: Request[0] rid=75cdc52b... GET /api/v1/product -> 500 in 4012 ms from 203.0.113.7 (http)
+   (6 cặp dòng giống hệt, mỗi 5 giây, đều "Name or service not known", đều khoảng 4000 ms)
+2026-12-16T05:35:18Z info: Request[0] rid=d2b4c212... GET /api/v1/product -> 500 in 3973 ms from 203.0.113.7 (http)
+```
+
+**4. Log `db`:**
+```text
+2026-12-16 05:34:38.907 UTC [1] LOG:  received fast shutdown request
+2026-12-16 05:34:38.908 UTC [226] FATAL:  terminating connection due to administrator command
+2026-12-16 05:34:38.918 UTC [1] LOG:  database system is shut down
+2026-12-16 05:35:19.514 UTC [1] LOG:  starting PostgreSQL 17.12 ...
+2026-12-16 05:35:19.530 UTC [1] LOG:  database system is ready to accept connections
+```
+
+Viết ra giấy, **trước** khi mở đáp án:
+1. Dòng thời gian theo giờ UTC và giờ Việt Nam: release, lỗi đầu tiên, lỗi cuối cùng, lúc hết lỗi, và DB làm gì ở từng mốc.
+2. Giả thuyết "bản mới gây lỗi": bằng chứng ủng hộ, bằng chứng phản bác.
+3. Quyết định: rollback hay không, và điều kiện nào sẽ làm bạn đổi quyết định.
+4. Còn thiếu dữ liệu gì? Lệnh nào để lấy?
+5. Trả lời chủ shop: 2–3 câu, đúng sự thật, không đoán.
+
+> [!todo]- Thang điểm "không kết luận vội" (mỗi dòng 0, 1 hoặc 2 điểm)
+> | Tiêu chí | 2 điểm khi |
+> |---|---|
+> | Dòng thời gian | Đủ 6 mốc, đúng thứ tự, đổi đúng giờ (UTC + 7) |
+> | Phản bác giả thuyết release | Có ít nhất hai bằng chứng **từ log**, không chỉ "em nghĩ" |
+> | Đọc đúng log DB | Nói được dòng `received fast shutdown request` nghĩa là gì |
+> | Quyết định | Không rollback, **và** nêu điều kiện sẽ đổi ý |
+> | Dữ liệu còn thiếu | Nêu đúng câu hỏi còn mở và ít nhất một lệnh để trả lời |
+> | Lời nhắn chủ shop | Có giờ, có trạng thái hiện tại, không khẳng định điều chưa biết |
+>
+> **Đạt:** từ 9/12, và hai dòng "Phản bác" và "Quyết định" không có dòng nào 0 điểm. Kết luận đúng mà không có bằng chứng vẫn tính 0 ở dòng đó.
+
+> [!success]- Đáp án tham khảo
+> **1. Dòng thời gian.**
+>
+> | UTC | Giờ VN | Sự kiện |
+> |---|---|---|
+> | 05:33:38 | 12:33:38 | Bản `4f2c9a1b7d3e` lên, API khởi động |
+> | 05:33:38–05:34:38 | | Bản mới trả `200` đều trong 60 giây |
+> | 05:34:38 | 12:34:38 | DB nhận lệnh dừng (`fast shutdown request`) và tắt |
+> | 05:34:39 | 12:34:39 | Lỗi đầu tiên: kết nối đang mở bị DB cắt (`57P01`) |
+> | 05:34:44–05:35:18 | | Mỗi request chờ khoảng 4 giây rồi `500`: tên `db` không còn phân giải được |
+> | 05:35:19 | 12:35:19 | DB khởi động lại, sẵn sàng; request kế tiếp `200` |
+>
+> **2. Phản bác release.** (a) Bản mới chạy đúng 60 giây trước lỗi đầu tiên. (b) Khoảng lỗi trùng khít khoảng DB tắt, tính đến từng giây. (c) Lỗi tự hết khi DB lên, không ai đổi app. (d) Exception là lỗi kết nối DB (`57P01`, `Name or service not known`), không phải lỗi trong code nghiệp vụ. Ủng hộ duy nhất là "xảy ra sau release": thứ tự thời gian, không phải bằng chứng.
+>
+> **3. Đọc log DB.** `received fast shutdown request` là PostgreSQL nhận **tín hiệu dừng** từ bên ngoài, gửi bởi `docker stop`, `docker compose stop/restart` hoặc khi máy tắt. Nếu tiến trình bị kill bằng `SIGKILL` (ví dụ hết RAM), PostgreSQL không kịp ghi dòng nào: tín hiệu đó không bắt được **[Chính thức]** ([signal(7)](https://man7.org/linux/man-pages/man7/signal.7.html)). Nghĩa là: có người hoặc có chương trình đã ra lệnh dừng DB.
+>
+> **4. Quyết định.** Không rollback: bản cũ dùng đúng DB đó, rollback không sửa được gì mà thêm một lần thay container. Sẽ đổi ý nếu lỗi **quay lại** khi DB đang chạy bình thường, hoặc log có exception từ code mới.
+>
+> **5. Dữ liệu còn thiếu.** Ai, cái gì đã dừng DB? Không có mục nào trong `deploy-history.log`, và `restart: unless-stopped` không tự bật lại một container đã bị **dừng bằng lệnh**, nên rất có thể có người gõ cả lệnh dừng lẫn lệnh bật. Lệnh để tìm:
+> ```bash
+> # VPS
+> docker events --since 2026-12-16T05:30:00Z --until 2026-12-16T05:40:00Z --filter container=ondo-shop-db-1   # kill/stop/die rồi start: ai đó stop + start
+> sudo grep -E 'Accepted|session opened' /var/log/auth.log | tail       # ai đăng nhập lúc đó
+> sudo journalctl --since "2026-12-16 05:30" --until "2026-12-16 05:40"  # giờ của VPS (thường là UTC): cập nhật hệ thống, Docker khởi động lại?
+> ```
+> [Đã chạy] trên lab, `docker events` cho thấy `db` có `kill`, `stop`, `die` lúc 05:34:38–39 và `start` lúc 05:35:19, còn `api` không có sự kiện nào trong khoảng đó. Đó chính là một lệnh `docker compose stop db` rồi `start db` gõ tay. Docker chỉ giữ sự kiện gần đây trong bộ nhớ (mất khi Docker khởi động lại), nên chạy `docker events` **sớm**, trước khi làm gì khác.
+>
+> **6. Lời nhắn mẫu.** "Từ 12:34 đến 12:35 trưa nay (khoảng 40 giây), database của shop bị dừng rồi chạy lại, nên trang sản phẩm báo lỗi trong lúc đó. Từ 12:35 mọi thứ đã bình thường. Lỗi không đến từ bản cập nhật sáng nay nên em không quay lại bản cũ; em đang tìm vì sao database bị dừng và sẽ báo lại trước 15:00."
+>
+> Báo cáo 5 dòng (Phần 5), mục "kiểm tra tự động cho lần sau": ví dụ ghi mọi lệnh dừng dịch vụ trên production vào sổ vận hành, hoặc chỉ cho phép dừng DB qua một script có hỏi xác nhận và ghi log.
+
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Có cảnh báo tự động khi API không phục vụ được.
 > - [ ] Tìm ra lỗi diễn tập bằng chẩn đoán theo tầng, không đoán mò.
 > - [ ] Có cảnh báo ổ đầy (`ondo-disk-check`) và đã thấy email thử với `DISK_LIMIT=1`.
 > - [ ] `systemctl status unattended-upgrades` là `active`; tab Pull requests đã có ít nhất một PR của Dependabot.
 > - [ ] Tìm được một request trong cả log Nginx lẫn log API bằng request id.
+> - [ ] Bài tập 5 đạt từ 9/12 theo thang điểm: dựng được dòng thời gian, và không rollback chỉ vì "vừa deploy".
 
 ## Liên quan
 - Bài trước: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]] · Tiếp theo: [[Bài 16 - Khi một VPS không còn đủ]]

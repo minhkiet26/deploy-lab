@@ -149,6 +149,9 @@ details[open] > summary.callout-title::after { content: "Thu gọn"; }
 .callout-body > :first-child { margin-top: 10px; }
 .callout-body > :last-child { margin-bottom: 12px; }
 .callout .callout { margin: 12px 0; }
+.img-wrap { display: block; margin: 16px 0; }
+.img-wrap img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.img-cap { display: block; margin-top: 6px; font-size: .88em; color: var(--muted, inherit); line-height: 1.5; }
 .c-abstract, .c-info, .c-todo { --c: var(--accent); --cs: var(--accent-soft); }
 .c-tip, .c-success { --c: var(--ok); --cs: var(--ok-soft); }
 .c-warning { --c: var(--warn); --cs: var(--warn-soft); }

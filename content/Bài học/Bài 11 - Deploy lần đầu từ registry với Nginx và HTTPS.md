@@ -450,6 +450,36 @@ docker compose logs api --tail 5 | grep rid=
 
 Thấy `from <IP nhà bạn> (https)`: `KnownProxy` đúng. Thấy `from 172.30.70.1 (http)`: biến chưa vào được container, xem lại hộp "Một biến trong `.env` vào được container bằng cách nào?".
 
+### Một chỗ hỏng mà không biết chặng nào: so hai lần gọi
+
+Gọi **cùng một đường dẫn** hai lần: một lần thẳng vào API trong VPS (bỏ qua DNS, TLS, Nginx), một lần qua tên miền như khách. Chỗ hai kết quả bắt đầu khác nhau là chặng hỏng.
+
+```bash
+# VPS · deploy
+curl -s -D - -o /dev/null "http://127.0.0.1:8080/api/v1/product?pageSize=1" | grep -iE '^HTTP|content-type|x-app-version|x-request-id'
+```
+```powershell
+# Máy cá nhân · PowerShell
+curl.exe -s -D - -o NUL "https://shop.example.com/api/v1/product?pageSize=1" | Select-String -Pattern '^HTTP|content-type|x-app-version|x-request-id'
+```
+
+`-D - -o ...` gửi `GET` thật, chỉ in phần header. **Đừng** dùng `curl -I` cho API: `-I` gửi `HEAD`, mà endpoint chỉ khai báo `GET` thì trả `405 Method Not Allowed` [Đã chạy], dễ tưởng nhầm là lỗi.
+
+| Thẳng vào API | Qua tên miền | Chặng hỏng |
+|---|---|---|
+| `200`, `application/json` | `200`, `application/json`, có `X-App-Version` | Không phải server. Xem trình duyệt: cookie ([[Bài 5 - DNS, HTTPS và reverse proxy#Phần 6. Vì sao đăng nhập chỉ chạy sau khi có HTTPS\|Bài 5]]), cache, frontend gọi sai địa chỉ |
+| `200`, `application/json` | `200`, **`text/html`**, **không** có `X-App-Version` | Nginx đưa `/api` vào `web`, và `web` trả `index.html` (SPA fallback). Thiếu hoặc sai `location /api/`, hoặc Nginx đang dùng một file cấu hình khác: `sudo nginx -T \| grep -nE 'server_name\|location'` |
+| `200` | `404` **có** `X-App-Version` | API nhận nhưng sai đường dẫn: `proxy_pass` có `/` ở cuối (Quiz 3) |
+| `200` | `404` hoặc trang lạ, **không** có `X-App-Version` | Nginx tự trả lời: một `server` khác nhận request (`server_name` sai) |
+| `200` | `502` | Nginx không tới được API: sai cổng trong `upstream` hoặc `proxy_pass` |
+| `200` | Lỗi TLS, không kết nối được | DNS, chứng chỉ, firewall: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố#Phần 2. Chẩn đoán theo tầng\|Bài 15 Phần 2]] |
+| `500` hoặc `503` | Cùng mã | Lỗi trong API hoặc DB: tìm `rid` trong log API |
+| Không trả lời | `502` | Container `api` không chạy: `docker compose ps -a` |
+
+[Đã chạy 16/12/2026] trên bản sao lab: gọi thẳng API ra `200`, `application/json; charset=utf-8`, có `X-App-Version`. Gửi cùng đường dẫn vào container `web` (giống thiếu `location /api/`) ra `200`, `Content-Type: text/html`, thân bắt đầu bằng `<!doctype html>`, **không** có `X-App-Version`. Đường `/api/v1/khongco` qua Nginx ra `404` **có** `X-App-Version`: API đã trả lời.
+
+Thêm một dấu hiệu: `X-Request-ID` dạng `0HNQR711V7I3Q:00000001` là mã ASP.NET tự đặt, nghĩa là request **không** đi qua Nginx. Dạng 32 ký tự hex (`cee7986a...`) là mã của Nginx.
+
 ## Tóm tắt nhớ nhanh
 
 - VPS không có source: chỉ `compose.yaml`, `init-db.sh` (`scp` một lần), `.env` (tạo trên VPS) và image kéo từ GHCR theo digest.
@@ -555,6 +585,7 @@ Mở `ondo-shop-mau/deploy/lab-proxy.conf` (Nginx của service `proxy` ở Lab 
 > - [ ] Giải thích đường đi của một biến từ `.env` vào app.
 > - [ ] Giải thích được `proxy_pass` có và không có URI.
 > - [ ] Biết điều kiện trước khi chạy Certbot, và sau Certbot thì lưu bản cấu hình nào.
+> - [ ] Khi API qua tên miền lỗi, dùng "so hai lần gọi" để chỉ ra chặng hỏng, và nhận ra `/api` trả `text/html` là dấu hiệu Nginx đưa nhầm vào `web`.
 
 ## Liên quan
 - Bài trước: [[Bài 10 - CI với GitHub Actions và GHCR]] · Thực hành: [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR]] · Tiếp theo: [[Bài 12 - CD tự động qua SSH]]

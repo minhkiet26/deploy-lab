@@ -126,6 +126,18 @@ Ba service đầu có `profiles: [tools]` nên `docker compose up -d` **không**
 - **Không** `try/catch` nuốt lỗi rồi trả mã 0: pipeline sẽ tưởng migration thành công.
 - Thứ tự luôn là: **DB sẵn sàng → migrate (mã 0) → API mới**. Migration lỗi → dừng, không thay API. Script deploy ở [[Bài 12 - CD tự động qua SSH|Bài 12]] làm đúng thứ tự này.
 
+> [!question]- "Migration lỗi giữa chừng thì database còn nguyên không?"
+> **Thường là còn, ở mức từng migration.** Hai sự thật cộng lại:
+> 1. PostgreSQL cho lệnh đổi schema (`CREATE`, `ALTER`, `DROP`) nằm **trong transaction**: lỗi thì mọi lệnh trước đó trong cùng transaction được hoàn tác. [Đã chạy 16/12/2026] trên `postgres:17`: `BEGIN` → `ADD COLUMN "Sku"` → `CREATE INDEX` trên cột không có (lỗi) → `ROLLBACK`; bảng vẫn chỉ có `Id`, `Name`, không có `Sku`.
+> 2. EF Core 10 bọc **mỗi migration** trong một transaction riêng, và chỉ ghi dòng vào `__EFMigrationsHistory` khi migration đó xong **[Chính thức]** ([EF Core 9 breaking changes](https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-9.0/breaking-changes), mục "All pending migrations are applied in a single transaction"). [Đã chạy] với lỗi khóa: migration lỗi không có dòng trong lịch sử, lần sau chạy lại từ đầu ([[Migration an toàn trên bảng lớn#1. Vì sao bảng lớn khác|Migration an toàn]]).
+>
+> Ba trường hợp **không** còn nguyên:
+> - **Nhiều migration chờ cùng lúc**: migration 1 xong (đã commit), migration 2 lỗi. Database ở **giữa** hai bản: có thay đổi của 1, không có của 2. Xem `SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1;` để biết dừng ở đâu.
+> - Migration có câu chạy **ngoài transaction** (`suppressTransaction: true`, `CREATE INDEX CONCURRENTLY`): không có gì để hoàn tác, có thể để lại index `INVALID`.
+> - Migration **sửa dữ liệu** rồi commit, và lỗi nằm ở code API mới chứ không ở migration: dữ liệu đã đổi thật. Đây là lúc cần bản backup ngay trước migration ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]).
+>
+> Vì vậy trước khi chạy lại một migration vừa lỗi: đọc log (`Applying migration '...'` cuối cùng là cái nào), xem lịch sử migration, rồi mới thử lại.
+
 ## Phần 4. Drift: build xanh chưa chắc schema khớp
 
 **Drift** (lệch) là khi bạn sửa class C# (thêm thuộc tính, đổi kiểu) nhưng **quên** tạo migration tương ứng. Code vẫn build xanh, nhưng database production sẽ không có cột mới, và API lỗi khi truy vấn. Ví dụ thật: khi đọc source Ondo-Shop, EF báo model đã lệch migration cuối vì một cột thừa `UserId1` trong `Orders`.
@@ -324,6 +336,52 @@ Bạn muốn tách `Price` (giá VND) thành hai cột `Price` và `Currency` (m
 
 > [!success]- Một lời giải
 > v2: thêm cột `Currency` cho phép null, mặc định `'VND'`, code mới ghi `Currency` và coi null là VND; v1 vẫn chạy vì không biết cột mới. v3: `UPDATE ... SET "Currency"='VND' WHERE "Currency" IS NULL`, rồi đặt NOT NULL; code bỏ nhánh "null là VND". Không có bước thu gọn vì không xóa cột nào. Điểm chính: **không** có release nào vừa thêm ràng buộc NOT NULL vừa đổi code cùng lúc.
+
+### Bài tập 4 (tự làm, có tiêu chí): Đổi tên cột khi vẫn có người ghi
+Chứng minh bằng SQL rằng kế hoạch đổi `Name` thành `Title` ở Phần 6 giữ đúng dữ liệu **trong lúc** bản cũ vẫn ghi. Không cần code C#: mỗi câu `INSERT`/`SELECT` đóng vai một bản API (v1 chỉ biết `Name`; v2 ghi cả hai, đọc `Title` hoặc dự phòng `Name`; v3 chỉ biết `Title`). Dùng database **tạm**, không đụng lab:
+
+```powershell
+# Máy cá nhân · PowerShell 7
+docker run -d --name doi-ten -e POSTGRES_PASSWORD=thu postgres:17
+docker exec -it doi-ten psql -U postgres          # gõ SQL của bạn ở đây; \q để thoát
+# Xong: docker rm -f doi-ten
+```
+
+Tự viết, theo đúng thứ tự thời gian:
+1. Bảng v1 `"Products"("Id" serial PRIMARY KEY, "Name" varchar(200) NOT NULL)` với 2 dòng.
+2. Migration v2.
+3. Một dòng do **v1** ghi sau migration v2 (v1 chưa bị thay).
+4. Một dòng do v2 ghi; câu đọc của v2.
+5. Rollback về v1 một lúc: câu đọc của v1, và một dòng v1 ghi.
+6. Migration v3; một dòng do v3 ghi; câu đọc của v3.
+
+**Đạt khi:** ở bước 4, 5, 6 mỗi bản đều đọc đủ **mọi** dòng đã có, không dòng nào trống tên; migration v3 không lỗi; cuối cùng `SELECT count(*) FROM "Products" WHERE "Title" IS NULL;` ra `0`. Thử bỏ bước "chép lần 2" ở v3 để thấy lỗi mà Phần 6 đã báo.
+
+> [!success]- Lời giải mẫu [Đã chạy 16/12/2026, `psql -v ON_ERROR_STOP=1`, mã thoát 0]
+> ```sql
+> -- 0. v1 đang chạy
+> CREATE TABLE "Products"("Id" serial PRIMARY KEY, "Name" varchar(200) NOT NULL);
+> INSERT INTO "Products"("Name") VALUES ('Ao thun'), ('Non la');
+> -- 1. Migration v2: mở rộng + chép lần 1
+> ALTER TABLE "Products" ADD COLUMN "Title" varchar(200) NULL;
+> UPDATE "Products" SET "Title" = "Name" WHERE "Title" IS NULL;
+> -- 2. Khoảng giữa: v1 vẫn chạy và ghi
+> INSERT INTO "Products"("Name") VALUES ('Binh giu nhiet (v1 ghi)');
+> -- 3. v2 thay v1: ghi cả hai, đọc dự phòng
+> INSERT INTO "Products"("Name","Title") VALUES ('Ba lo (v2 ghi)','Ba lo (v2 ghi)');
+> SELECT "Id", COALESCE("Title","Name") AS ten FROM "Products" ORDER BY "Id";
+> -- 4. Rollback v2 -> v1 một lúc
+> SELECT "Id", "Name" AS ten FROM "Products" ORDER BY "Id";
+> INSERT INTO "Products"("Name") VALUES ('Dep (v1 ghi sau rollback)');
+> -- 5. Migration v3: chép lần 2, siết Title, nới Name
+> UPDATE "Products" SET "Title" = "Name" WHERE "Title" IS NULL;
+> ALTER TABLE "Products" ALTER COLUMN "Title" SET NOT NULL;
+> ALTER TABLE "Products" ALTER COLUMN "Name" DROP NOT NULL;
+> INSERT INTO "Products"("Title") VALUES ('Ca phe (v3 ghi)');
+> SELECT "Id", "Title" AS ten FROM "Products" ORDER BY "Id";
+> SELECT count(*) AS con_thieu_title FROM "Products" WHERE "Title" IS NULL;
+> ```
+> Kết quả: v2 đọc 4 dòng đủ tên (dòng 3 do v1 ghi nhờ `COALESCE`); v1 sau rollback đọc 4 dòng đủ tên (v2 vẫn ghi `Name`); v3 đọc 6 dòng đủ tên, gồm cả dòng v1 ghi sau rollback; `con_thieu_title` = `0`. Câu "ai cập nhật những dòng đến muộn?" có lời đáp: **migration của release sau**, bằng `WHERE "Title" IS NULL`, nên chạy lại bao nhiêu lần cũng an toàn.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Với dự án của bạn: startup không còn `EnsureCreated` hay seed demo ở Production.

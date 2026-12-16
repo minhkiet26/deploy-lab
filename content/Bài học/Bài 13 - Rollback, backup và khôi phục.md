@@ -301,6 +301,36 @@ docker compose exec -T db dropdb -U postgres ondo_restore_test
 
 Đạt khi: `pg_restore exit 0` **không** có dòng cảnh báo nào, và số dòng, thời điểm mới nhất khớp với production tại lúc dump. **Bấm giờ** cả quá trình: đó là một phần RTO.
 
+**Đủ số dòng chưa chắc đúng dữ liệu.** Một lỗi đổi giá mọi sản phẩm vẫn giữ nguyên `count(*)`. So **nội dung** bằng một dấu vân tay (checksum) của cả bảng: nối mọi dòng thành chuỗi theo thứ tự khóa, rồi băm `md5`. Hai bảng giống nhau từng giá trị thì ra cùng một chuỗi.
+
+```bash
+# VPS · deploy, chạy cùng một câu trên hai database rồi so
+q='SELECT count(*), md5(string_agg(t::text, '"'|'"' ORDER BY "Id")) FROM "Products" t;'
+docker compose exec -T db psql -U postgres -d ondo_restore_test -tAc "$q"
+docker compose exec -T db psql -U postgres -d ondo_shop         -tAc "$q"
+```
+
+[Đã chạy 16/12/2026] trên lab: sau khi một lỗi nhân mọi giá lên 100 lần, hai bên đều `6` dòng nhưng `d3e7bb89...` khác `354e4eaf...`. Production còn ghi tiếp sau lúc dump thì checksum **phải** khác; khi đó so trên đúng tập dòng có trong backup (thêm `WHERE "Id" <= ...`) hoặc so từng cột như hộp dưới.
+
+> [!question]- "Mất dữ liệu lúc 10:00, có đơn mới lúc 10:05. Khôi phục bản 9:00 có mất đơn mới không?"
+> **Có, nếu restore đè cả database**: mọi thứ sau 9:00 biến mất, kể cả phần đúng. Khi lỗi chỉ hỏng **một phần** (một cột, một nhóm dòng), làm **khôi phục một phần**: restore bản backup vào database tạm, rồi chỉ chép lại phần hỏng theo khóa, không đụng dữ liệu mới.
+>
+> Ví dụ [Đã chạy 16/12/2026] trên lab (dự án mẫu không có bảng đơn hàng, nên dùng giá sản phẩm): 9:00 backup; 10:00 một lỗi nhân mọi giá lên 100; 10:05 admin thêm sản phẩm mới. Sau khi restore bản 9:00 vào `ondo_restore_test` như trên:
+> ```bash
+> # VPS · deploy. 1) Chép giá lúc 9:00 sang một bảng tạm trong production
+> docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'COPY (SELECT "Id","Price" FROM "Products") TO STDOUT' \
+>   | docker compose exec -T db psql -U postgres -d ondo_shop -c 'CREATE TABLE gia_backup("Id" int PRIMARY KEY, "Price" numeric(12,2));' -c 'COPY gia_backup FROM STDIN'
+> # 2) XEM khác biệt, chưa sửa gì
+> docker compose exec -T db psql -U postgres -d ondo_shop -c 'SELECT p."Id", p."Name", b."Price" AS gia_luc_backup, p."Price" AS gia_bay_gio FROM "Products" p JOIN gia_backup b USING ("Id") WHERE p."Price" <> b."Price" ORDER BY 1;'
+> # 3) Chỉ sau khi người có thẩm quyền đồng ý danh sách ở bước 2
+> docker compose exec -T db psql -U postgres -d ondo_shop -c 'BEGIN;' \
+>   -c 'UPDATE "Products" p SET "Price" = b."Price" FROM gia_backup b WHERE p."Id" = b."Id" AND p."Price" <> b."Price";' \
+>   -c 'COMMIT;' -c 'DROP TABLE gia_backup;'
+> ```
+> Kết quả: `COPY 6`; bước 2 liệt kê 6 dòng (`159000.00` thành `15900000.00`...); bước 3 `UPDATE 6`. Checksum của 6 sản phẩm cũ khớp lại bản 9:00, sản phẩm thêm lúc 10:05 vẫn còn nguyên giá `350000.00`.
+>
+> Bước 2 là bước quan trọng nhất: bảng khác biệt có thể chứa cả thay đổi **đúng** (admin sửa giá lúc 10:03). Máy không phân biệt được; con người quyết định dòng nào chép lại. Làm trước giờ cao điểm, có backup **ngay trước** bước 3.
+
 ### Khôi phục thật lên một VPS mới: đúng thứ tự
 
 Thứ tự quyết định thành bại. [Đã chạy] trên PostgreSQL 17:
@@ -324,6 +354,8 @@ Kết quả đã chạy: restore vào DB trống mã 0, không cảnh báo; `ond
 RPO 24 giờ nghĩa là có thể mất đơn hàng của cả một ngày. Nếu không chấp nhận được, cần backup dày hơn hoặc **WAL archiving / point-in-time recovery**, hoặc database dịch vụ quản lý ([[Bài 16 - Khi một VPS không còn đủ|Bài 16]]).
 
 RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựng VPS mới từ sổ vận hành, restore backup, trỏ DNS, đo thời gian.
+
+**Ai được quyết định mất dữ liệu?** Không phải người vận hành một mình. RPO là một **quyết định kinh doanh**: chủ shop (hoặc người chịu trách nhiệm sản phẩm) đồng ý "mất tối đa 24 giờ đơn hàng" **trước** khi có sự cố, và ghi vào [[Sổ vận hành mẫu|sổ vận hành]]. Khi sự cố xảy ra, người vận hành trình bày các lựa chọn bằng con số ("restore đè: mất 37 đơn sau 9:00; khôi phục một phần: không mất đơn, thêm 40 phút"), người có thẩm quyền chọn. Nếu RPO đã thống nhất là 24 giờ mà shop vẫn không chấp nhận mất 37 đơn, đó là tín hiệu phải đầu tư backup dày hơn.
 
 ## Tóm tắt nhớ nhanh
 
@@ -435,11 +467,22 @@ docker compose exec -T db dropdb -U postgres ondo_restore_test
 > [!success]- Kết quả [Đã chạy]
 > `pg_restore exit 0`, không cảnh báo; `count` bằng số sản phẩm của lab (6 nếu bạn đã seed và chưa thêm gì), `max` là giờ bạn chạy seed.
 
+### Bài tập 4 (tự làm, có tiêu chí): Sự cố giá sai, không được mất sản phẩm mới
+Trên lab (không phải VPS), dựng lại tình huống trong hộp "Mất dữ liệu lúc 10:00, có đơn mới lúc 10:05" rồi tự cứu, **không** nhìn lời giải trong hộp:
+1. Dump lab vào `/tmp/b0900.dump` (như Bài tập 3, chưa `dropdb`).
+2. Gây sự cố: `UPDATE "Products" SET "Price" = "Price" * 100;`
+3. Thêm một sản phẩm "sau sự cố" bằng `INSERT`, hoặc qua trang admin.
+4. Ghi giấy trước khi gõ: restore đè thì mất gì? Khôi phục một phần thì chép bảng nào, cột nào, theo khóa nào?
+5. Làm khôi phục một phần.
+
+**Đạt khi:** chạy câu checksum trên `ondo_restore_test` và trên `ondo_shop` (thêm `WHERE "Id" <= 6`, hoặc số sản phẩm có lúc dump) ra **cùng** chuỗi md5; sản phẩm thêm ở bước 3 vẫn còn; bạn đã **xem** danh sách khác biệt trước khi `UPDATE`. Dọn: `dropdb ondo_restore_test`, xóa `/tmp/b0900.dump` trong container.
+
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Lab 5 xong: backup tự động, có cảnh báo, đã restore một bản lấy từ ngoài VPS.
 > - [ ] Ghi RPO và RTO của Ondo-Shop bằng con số, kèm lý do.
 > - [ ] Kể đúng thứ tự khôi phục lên VPS mới và giải thích vì sao.
 > - [ ] Dùng được `ondo-rollback` và nói được khi nào nó **không** cứu được.
+> - [ ] Chứng minh một bản restore đúng **nội dung** (checksum), không chỉ đúng số dòng; làm được khôi phục một phần mà không mất dữ liệu mới.
 
 ## Liên quan
 - Bài trước: [[Bài 12 - CD tự động qua SSH]] · Thực hành: [[Lab 5 - Backup tự động và diễn tập khôi phục]] · Tiếp theo: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]

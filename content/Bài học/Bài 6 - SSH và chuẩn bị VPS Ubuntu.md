@@ -116,6 +116,25 @@ sudo systemctl reload ssh
 - OpenSSH dùng **giá trị đầu tiên** gặp được cho nhiều tùy chọn, nên file tên `00-...` được đọc trước các file cloud-init (thường `50-cloud-init.conf`). `sshd -T` in **cấu hình đang có hiệu lực**: đọc nó, đừng đoán **[Chính thức]** ([sshd_config man page](https://manpages.ubuntu.com/manpages/noble/man5/sshd_config.5.html)).
 - Chỉ `reload` khi `sshd -t` không báo lỗi. Mở **thêm** một phiên mới để thử trước khi đóng phiên cũ.
 
+> [!question]- "`sshd -t` không lỗi mà `sshd -T` vẫn in giá trị cũ?"
+> `sshd -t` chỉ kiểm **cú pháp**, không cho biết giá trị nào thắng. Tìm mọi chỗ đặt tùy chọn đó:
+> ```bash
+> sudo grep -rinE '^\s*passwordauthentication' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/
+> ```
+> Hai luật **[Chính thức]** ([sshd_config(5)](https://manpages.ubuntu.com/manpages/noble/man5/sshd_config.5.html)): với phần lớn tùy chọn, **giá trị đọc được đầu tiên thắng**; `Include` đọc các file **theo thứ tự tên**. Ubuntu đặt `Include /etc/ssh/sshd_config.d/*.conf` ở **đầu** `sshd_config`, nên file trong `sshd_config.d/` thắng dòng trong `sshd_config`, và `00-...` thắng `50-cloud-init.conf`. Thứ tự `grep` in ra **không** phải thứ tự sshd đọc: xem tên file.
+>
+> [Đã chạy] trên Ubuntu 24.04: file `99-ondo-shop.conf` ghi `PasswordAuthentication no`, `50-cloud-init.conf` ghi `yes` → `sshd -T` in `yes`; đổi tên thành `00-...` → `no`.
+
+> [!warning] Phiên mới không vào được: hoàn tác từ phiên đang mở
+> `reload` **không** cắt phiên đang mở [Đã chạy]. Vì vậy, khi phiên thử bị từ chối:
+> 1. **Không** đóng phiên cũ.
+> 2. Dời file vừa sửa ra chỗ khác: `sudo mv /etc/ssh/sshd_config.d/00-ondo-shop.conf /root/`.
+> 3. `sudo sshd -t && sudo systemctl reload ssh`.
+> 4. Thử lại ở phiên mới. Vào được thì đọc lại file (`sudo cat /root/00-ondo-shop.conf`), tìm dòng sai, đặt lại và lặp lại từ đầu.
+> 5. Lỡ đóng hết phiên: vào bằng console web của nhà cung cấp (Bài tập 2).
+>
+> Lỗi khó thấy nhất là cấu hình **đúng cú pháp** nhưng khóa bạn, ví dụ `AllowUsers` ghi sai tên: `sshd -t` không báo gì. Tập cả ba kiểu hỏng trên máy, không tốn VPS: [[Lab SSH trên máy - tự khóa rồi tự cứu]].
+
 ## Phần 4. Cập nhật và cài Docker Engine
 
 ```bash
@@ -343,6 +362,8 @@ Làm Phần 2 → 6 trên VPS mới. Sau mỗi phần, chạy kiểm tra tương
 ### Bài tập 2: Diễn tập khóa ngoài (an toàn)
 Trên VPS lab, mở console web của nhà cung cấp và đăng nhập được bằng tài khoản ban đầu. Ghi lại đường vào console vào sổ vận hành. Đây là đường lui khi SSH hỏng.
 
+Muốn tập **thật** việc tự khóa rồi tự cứu (sai tên file, `AllowUsers` sai, cấu hình lỗi làm sshd chết) mà không liều VPS: làm [[Lab SSH trên máy - tự khóa rồi tự cứu]] trước, khoảng 30 phút.
+
 ### Bài tập 3: Đăng nhập GHCR
 Làm Phần 7. Chạy `docker logout ghcr.io` rồi đăng nhập lại để chắc bạn nhớ quy trình. Ghi ngày hết hạn của token vào sổ vận hành.
 
@@ -353,6 +374,7 @@ Làm Phần 7. Chạy `docker logout ghcr.io` rồi đăng nhập lại để ch
 > - [ ] Docker và Nginx chạy, tự khởi động lại sau `sudo reboot`.
 > - [ ] Biết xem `/var/run/reboot-required` và khi nào khởi động lại.
 > - [ ] Biết đường vào console cứu hộ.
+> - [ ] Tìm được file nào đang thắng khi `sshd -T` khác điều bạn viết, và hoàn tác được từ phiên đang mở.
 
 ## Liên quan
 - Bài trước: [[Bài 5 - DNS, HTTPS và reverse proxy]] · Tiếp theo: [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]]

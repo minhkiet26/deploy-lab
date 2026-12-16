@@ -1,5 +1,5 @@
 // Biến ghi chú Obsidian trong content/ (+ extra/) thành website học tập tĩnh trong dist/.
-// Hỗ trợ: frontmatter, [[wikilink|alias#heading]], callout lồng nhau/thu gọn, mermaid, canvas,
+// Hỗ trợ: frontmatter, [[wikilink|alias#heading]], ảnh ![[anh.png|chú thích]], callout lồng nhau/thu gọn, mermaid, canvas,
 // quiz trắc nghiệm -> câu hỏi tương tác, callout question- -> thẻ ôn tập lặp lại ngắt quãng,
 // - [ ] -> checklist lưu tiến độ.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, cpSync, existsSync } from 'node:fs';
@@ -163,8 +163,28 @@ function wikilinkHtml(inner) {
   return `<a class="wl" data-p="${p.slug}" href="${href}">${esc(label)}</a>`;
 }
 
+// Ảnh: ![[ten-anh.png|chú thích]] kiểu Obsidian. File ảnh nằm ở bất kỳ đâu trong content/ (thường content/Ảnh/).
+const IMAGES = new Map(SOURCES.flatMap((s) => walk(s)).filter((f) => /\.(png|jpe?g|webp|svg)$/i.test(f)).map((f) => [basename(f).toLowerCase(), f]));
+const usedImages = new Set();
+function imageHtml(inner) {
+  const [file, cap] = inner.split('|').map((s) => s.trim());
+  const src = IMAGES.get(file.toLowerCase());
+  if (!src) return `<span class="wl-missing" title="Chưa có ảnh này">[ảnh thiếu: ${esc(file)}]</span>`;
+  usedImages.add(src);
+  const alt = cap || file;
+  return `<span class="img-wrap"><a href="assets/img/${encodeURIComponent(basename(src))}" target="_blank" rel="noopener"><img src="assets/img/${encodeURIComponent(basename(src))}" alt="${esc(alt)}" loading="lazy"></a>${cap ? `<span class="img-cap">${esc(cap)}</span>` : ''}</span>`;
+}
+
 marked.use({
   extensions: [{
+    name: 'embedImage', level: 'inline',
+    start: (src) => { const i = src.indexOf('![['); return i < 0 ? undefined : i; },
+    tokenizer(src) {
+      const m = /^!\[\[([^\]\n]+?\.(?:png|jpe?g|webp|svg)(?:\|[^\]\n]*)?)\]\]/i.exec(src);
+      if (m) return { type: 'embedImage', raw: m[0], inner: m[1] };
+    },
+    renderer: (t) => imageHtml(t.inner),
+  }, {
     name: 'wikilink', level: 'inline',
     start: (src) => { const i = src.indexOf('[['); return i < 0 ? undefined : i; },
     tokenizer(src) {
@@ -555,6 +575,10 @@ if (usedAudio.size) {
 for (const page of pages) {
   writeFileSync(join(OUT, `${page.slug}.html`), layout({ title: page.title, page, main: pageMain(page), toc: page.toc }));
 }
+if (usedImages.size) {
+  mkdirSync(join(OUT, 'assets/img'), { recursive: true });
+  for (const f of usedImages) cpSync(f, join(OUT, 'assets/img', basename(f)));
+}
 ctx = { page: { slug: 'index' }, ids: new Set(), toc: [], task: 0, quiz: 0, card: 0, inCallout: 1, quizzes: [] };
 writeFileSync(join(OUT, 'index.html'), layout({ title: 'Trang chủ', page: null, main: homeMain(), bodyClass: 'home' }));
 
@@ -566,6 +590,6 @@ writeFileSync(join(OUT, 'assets/quiz-bank.js'), `window.DL_QUIZ=${JSON.stringify
 writeFileSync(join(OUT, 'assets/search-index.js'), `window.DL_SEARCH=${JSON.stringify(searchIndex)};`);
 
 const missing = new Set();
-for (const p of pages) for (const m of withoutCode(p.body).matchAll(/\[\[([^\]|#\\]+)/g)) if (m[1].trim() && !resolve(m[1]) && !HOME_ALIASES.test(m[1].trim())) missing.add(m[1]);
+for (const p of pages) for (const m of withoutCode(p.body).matchAll(/\[\[([^\]|#\\]+)/g)) if (m[1].trim() && !resolve(m[1]) && !HOME_ALIASES.test(m[1].trim()) && !IMAGES.has(m[1].trim().toLowerCase())) missing.add(m[1]);
 console.log(`Đã build ${pages.length} trang, ${quizBank.length} câu quiz, ${searchIndex.length} mục tìm kiếm -> dist/`);
 if (missing.size) console.log('Liên kết chưa có trang:', [...missing].join(', '));

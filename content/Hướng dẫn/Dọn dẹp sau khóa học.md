@@ -29,6 +29,7 @@ loai: hướng dẫn
 | 10 | Groq | Xóa API key | |
 | 11 | Máy cá nhân | Xóa khóa SSH của CI nếu còn; dòng VPS cũ trong `~/.ssh/known_hosts` (`ssh-keygen -R IP`) | |
 | 12 | Máy cá nhân · PowerShell, thư mục `ondo-shop-mau` | `docker compose down -v` rồi `docker image prune -a` để lấy lại ổ đĩa | `docker system df` |
+| 12b | Máy cá nhân · PowerShell (nếu đã làm [[Lab SSH trên máy - tự khóa rồi tự cứu\|lab SSH]]) | `docker rm -f ssh-lab`, `docker image rm ondo-ssh-lab`, xóa `~/.ssh/ondo_ssh_lab*` và `~/.ssh/known_hosts_ssh_lab` | `docker ps -a` không còn `ssh-lab` |
 | 13 | Tên miền trả phí | Tắt tự gia hạn nếu không dùng nữa | |
 
 **Giữ lại**: khóa SSH cá nhân, age private key (nếu còn giữ backup), repo GitHub (để tham khảo sau này).
