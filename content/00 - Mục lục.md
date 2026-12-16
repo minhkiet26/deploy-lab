@@ -69,6 +69,7 @@ Mỗi bài trả lời 3 câu hỏi:
 - [[Sổ vận hành mẫu]]: việc định kỳ và các bước khi có sự cố, chép về điền cho website của bạn.
 - [[Dựng lại VPS từ đầu]]: thứ tự đúng khi mất VPS, kể cả khôi phục database.
 - [[Xoay vòng bí mật và nâng cấp]]: đổi mật khẩu, khóa, token và nâng phiên bản mà không làm sập dịch vụ.
+- [[Thêm môi trường staging]]: VPS staging riêng, hai environment GitHub, cùng một digest đi qua staging rồi production.
 - [[Migration an toàn trên bảng lớn]]: thêm cột, đặt NOT NULL, tạo index, lấp dữ liệu trên bảng hàng triệu dòng mà không khóa shop.
 - [[Dọn dẹp sau khóa học]]: tắt mọi thứ để khỏi bị tính tiền.
 - [[02 - Ôn tập]]: câu hỏi trộn nhiều bài, làm lại sau 1, 3 và 7 ngày.

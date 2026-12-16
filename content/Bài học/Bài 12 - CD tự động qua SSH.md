@@ -356,7 +356,7 @@ Những điều bắt buộc nếu làm staging **[Đề xuất]**:
 - **Không gửi email thật cho khách**: dùng hộp thư thử của dịch vụ gửi email, hoặc chỉ cho phép gửi tới địa chỉ của bạn.
 - Chặn công cụ tìm kiếm và người lạ: basic auth trên Nginx hoặc chỉ mở cho IP của bạn.
 
-Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều người cùng merge, hoặc khi một lần lỗi trên production đắt hơn tiền một VPS. Với Ondo-Shop lúc mới lên, **chưa cần**: rollback ở [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]] và backup ở [[Lab 5 - Backup tự động và diễn tập khôi phục|Lab 5]] là lưới an toàn đủ dùng.
+Khi nào đáng làm: khi migration bắt đầu phức tạp, khi có nhiều người cùng merge, hoặc khi một lần lỗi trên production đắt hơn tiền một VPS. Với Ondo-Shop lúc mới lên, **chưa cần**: rollback ở [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]] và backup ở [[Lab 5 - Backup tự động và diễn tập khôi phục|Lab 5]] là lưới an toàn đủ dùng. Khi cần làm thật: [[Thêm môi trường staging]] (VPS riêng, hai environment, một digest đi qua cả hai).
 
 ## Tóm tắt nhớ nhanh
 

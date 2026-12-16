@@ -30,4 +30,4 @@ Khóa này **không** dựng staging: merge vào `main` → người duyệt b�
 [GitHub: Using environments for deployment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
 ## Liên quan
-- [[Continuous Delivery]] · [[GitHub Environment]] · [[Bài 12 - CD tự động qua SSH]] · [[Bài 9 - CI-CD là gì và vì sao cần]]
+- [[Continuous Delivery]] · [[GitHub Environment]] · [[Bài 12 - CD tự động qua SSH]] · [[Bài 9 - CI-CD là gì và vì sao cần]] · [[Thêm môi trường staging]]
