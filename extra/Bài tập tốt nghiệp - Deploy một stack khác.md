@@ -37,6 +37,8 @@ Các script ở `deploy/vps/` được viết cho **đúng một** ứng dụng 
 | Lịch sử deploy và rollback | `/opt/ondo-shop/run/deploy-history.log`, `ondo-rollback` đọc file đó | `ondo-rollback` của app2 đọc file nào? Gõ nhầm script thì chuyện gì xảy ra? |
 | Backup và timer | `ondo-backup` + `ondo-backup.timer`, `/var/backups/ondo-shop`, `/etc/ondo-backup/backup.env`, một check trên Healthchecks | Backup app2 ở đâu, chạy giờ nào (đừng trùng giờ với Ondo-Shop), báo vào check nào? |
 | Nginx và chứng chỉ | `/etc/nginx/sites-available/ondo-shop`, `server_name shop.…` | Một file site mới. Chứng chỉ cho `app2.TEN_MIEN` lấy thế nào? |
+| Tên dùng chung cho **cả máy** trong Nginx | `nginx-ondo-shop.conf` khai `log_format ondo`, `upstream ondo_api`, `upstream ondo_web` **ngoài** khối `server`: mọi file site được nạp chung một khối `http` | Chép file này làm site cho app2 mà giữ nguyên các tên đó thì `nginx -t` nói gì? App2 cần tên riêng nào? |
+| Đăng nhập GHCR trên VPS | User `deploy` đã `docker login ghcr.io` bằng token chỉ đọc của Ondo-Shop (Lab 3) | Image app2 nằm ở tài khoản khác hoặc cần token khác: `docker login ghcr.io` lần nữa thì thông tin đăng nhập cũ đi đâu? Lần deploy Ondo-Shop sau còn kéo được image không? Kiểm thế nào trước khi để CI tự deploy? |
 | RAM | Ondo-Shop, và Ollama nếu đã bật AI ở Lab 6 (`OLLAMA_MEM_LIMIT`) | Chạy `free -h` **trước** khi thêm app2. Còn đủ cho app2 và database của nó không ([[Bài 16 - Khi một VPS không còn đủ\|Bài 16]])? |
 
 ## Tiêu chí hoàn thành
