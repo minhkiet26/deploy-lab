@@ -340,6 +340,12 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Request-ID $request_id;
 
+    # Trả mã request về trình duyệt ở MỌI phản hồi, kể cả 502/504 do chính Nginx sinh ra khi API
+    # không trả lời: khách đọc được mã trong DevTools để báo lỗi (Bài 15). "always" = cả mã lỗi.
+    # proxy_hide_header bỏ bản API gửi về (cùng giá trị) để trình duyệt không thấy hai header.
+    proxy_hide_header X-Request-ID;
+    add_header X-Request-ID $request_id always;
+
     # Chat AI dạng stream (SSE): tắt buffering để khách thấy từng phần ngay
     location /api/v1/ai/ask-stream {
         proxy_pass http://ondo_api;
@@ -381,6 +387,7 @@ server {
 | `upstream ondo_api { server 127.0.0.1:8080; keepalive 16; }` | Đặt tên cho "nơi chuyển tới". `keepalive` giữ sẵn tối đa 16 kết nối rảnh tới API để dùng lại, đỡ phải mở kết nối mới cho mỗi request |
 | `proxy_http_version 1.1` + `Connection ""` | Hai dòng **bắt buộc đi cùng** `keepalive`: kết nối tới API dùng HTTP/1.1 và không gửi `Connection: close` (mặc định Nginx gửi `close` thì kết nối bị đóng ngay, keepalive vô dụng) **[Chính thức]** ([upstream keepalive](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive)) |
 | `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` | Cho API biết tên miền khách gõ, IP thật, và khách vào bằng `https` ([[Forwarded headers]]) |
+| `proxy_set_header X-Request-ID` + `add_header X-Request-ID ... always` | Dòng đầu **gửi** mã request vào API (API ghi vào log của nó). Dòng sau **trả** mã đó về trình duyệt ở mọi phản hồi; thiếu `always` thì Nginx chỉ thêm header cho mã 2xx/3xx, đúng những lúc lỗi khách lại không có mã **[Chính thức]** ([add_header](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header)). [Đã chạy] trên `nginx:1.30` với API không chạy: `502 Bad Gateway` kèm `X-Request-ID: c27fad62...`, và log Nginx có cùng `rid=c27fad62...`. Lưu ý: khối `location` nào tự có `add_header` thì không thừa hưởng dòng này nữa, giống `proxy_set_header` |
 | `location /api/v1/ai/ask-stream` | Chat AI trả từng phần (SSE): tắt gom dữ liệu (`proxy_buffering off`) và cho chờ 300 giây |
 | `location /api/`, `/health/` | Chuyển vào API, **giữ nguyên** đường dẫn vì `proxy_pass` không có phần đường dẫn phía sau **[Chính thức]** ([proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)). `/health/` công khai chỉ trả `{"status":"ready"}`, không lộ chi tiết, nên dịch vụ giám sát bên ngoài gọi được ([[Lab 6 - Bật chat AI trên VPS\|Lab 6]]) |
 | `location /` | Mọi thứ khác vào container `web`. SPA fallback và cache nằm trong `web.conf` của image `web` ([[Bài 10 - CI với GitHub Actions và GHCR#Phần 2. Frontend cũng thành một image\|Bài 10]]) |

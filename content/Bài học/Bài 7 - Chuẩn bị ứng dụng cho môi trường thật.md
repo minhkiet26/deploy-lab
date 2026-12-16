@@ -142,7 +142,8 @@ if (!string.IsNullOrWhiteSpace(knownProxy))
 }
 // ...
 app.UseForwardedHeaders();   // TRƯỚC mọi middleware đọc IP hay scheme
-app.Use(/* ghi log rid=... from IP (scheme) */);
+app.Use(/* ghi log rid=... from IP (scheme), trong finally: request lỗi cũng có dòng log */);
+app.UseExceptionHandler(/* lỗi không ai bắt → JSON 500 có requestId (Phần 6) */);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();        // sau Authentication để biết người gọi là ai
@@ -193,6 +194,22 @@ app.MapGet("/health/ready", async (AppDbContext db, ILogger<Program> log, Cancel
 - Bảng trống vẫn ready: đang kiểm tra **schema và quyền**, không phải có dữ liệu.
 - Bên ngoài chỉ thấy `503 {"status":"not ready"}`. Nguyên nhân nằm trong **log**: `docker compose logs api` có dòng `Readiness failed: ...`. Ví dụ [Đã chạy] ở Lab 1: `28P01: password authentication failed for user "ondo_app"`; khi `db` dừng: `Name or service not known`.
 - Kiểm tra cuối cùng luôn là một request nghiệp vụ: `GET /api/v1/product` trả `"success":true`.
+
+**`live` xanh thì có ai được báo khi khách không xem được hàng không?** **Không.** `live` chỉ nói tiến trình còn trả lời; dùng nó để quyết định có khởi động lại container hay không. Không có gì trong bài này **gửi** cảnh báo cho bạn. Muốn biết khách gặp lỗi, phải có một dịch vụ **bên ngoài** gọi một request nghiệp vụ (`/api/v1/product`) vài phút một lần và email cho bạn khi lỗi: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố#Hai loại giám sát, hai dịch vụ|Bài 15]].
+
+### Cùng một lỗi database, vì sao khách nhận `500` còn `ready` nhận `503`?
+
+Khi `db` dừng, ba đường trả ba mã khác nhau. [Đã chạy 16/12/2026] trên lab:
+
+| Gọi | Mã | Thân phản hồi | Vì sao |
+|---|---|---|---|
+| `/health/live` | `200` | `{"status":"live"}` | Không đụng database |
+| `/health/ready` | `503` | `{"status":"not ready"}` | Code **tự bắt** lỗi (`try/catch` ở trên) và **chọn** trả 503: "tôi đang sống nhưng chưa phục vụ được" |
+| `/api/v1/product` | `500` | `{"success":false,"message":"Máy chủ gặp lỗi. Khi báo lỗi, hãy gửi kèm mã requestId này.","requestId":"bf62cc70..."}` | Code đọc sản phẩm **không** bắt lỗi; exception bay lên tới `UseExceptionHandler`, nơi mọi lỗi không ai bắt thành `500` |
+
+`503` nghĩa là "tạm thời không phục vụ", và là **lựa chọn** của người viết code ở chỗ đó. `500` là mặc định cho "có lỗi mà không ai xử lý". Ở endpoint nghiệp vụ, người ta thường để lỗi bay lên một chỗ xử lý chung thay vì `try/catch` khắp nơi, nên khách thấy `500`. Cả hai đều có cùng nguyên nhân trong log: `Readiness failed: Name or service not known` và `rid=bf62cc70... unhandled InvalidOperationException: Name or service not known`.
+
+**Mã `requestId`** trong phản hồi lỗi chính là mã trong header `X-Request-ID` và trong dòng log `rid=bf62cc70... GET /api/v1/product -> 500`. Khách gửi mã đó, bạn tìm đúng một dòng log. Trước khi có `UseExceptionHandler`, lỗi này trả `500` **rỗng**, không header, không dòng `rid=` nào: không lần ra được.
 
 > [!question]- Thử đoán: `db` healthy, `/health/live` 200, `/health/ready` 503
 > Log API có dòng `Readiness failed: 42P01: relation "Products" does not exist`. Bước kiểm tra tiếp theo là gì, trước khi đụng DNS, CORS hay Nginx?
@@ -352,19 +369,37 @@ docker compose logs api --tail 2
 > - Lần 2 có `rid` dạng 32 ký tự hex: do Nginx tạo (`$request_id`); lần 1 không qua Nginx nên API tự tạo. Đây là cách nối log Nginx với log API ở [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]].
 > - Cả hai đều `(http)` vì lab không có HTTPS. Trên VPS, dòng qua Nginx sẽ là `(https)` và IP thật của khách.
 
-### Bài tập 4: Live và ready khi database dừng
+### Bài tập 4: Ba endpoint khi database dừng, và lần từ mã lỗi về log
+**Đoán trước** mã của từng dòng, ghi ra giấy, rồi chạy:
+
 ```powershell
+# Máy cá nhân · PowerShell 7, thư mục ondo-shop-mau, lab đang chạy
 docker compose stop db
-curl.exe -s -w " %{http_code}`n" http://127.0.0.1:8080/health/ready
 curl.exe -s -w " %{http_code}`n" http://127.0.0.1:8080/health/live
-docker compose logs api --tail 3
+curl.exe -s -w " %{http_code}`n" http://127.0.0.1:8080/health/ready
+curl.exe -s -i http://localhost:8000/api/v1/product          # qua proxy, đúng đường khách đi
+```
+
+Chép mã `requestId` trong phản hồi cuối, rồi tìm nó trong log, như khi khách gửi mã cho bạn:
+
+```powershell
+docker compose logs api --since 5m | Select-String 'MA_VUA_CHEP'
+docker compose logs api --since 5m | Select-String 'Readiness failed'
 docker compose start db
 docker compose up -d --wait db
 curl.exe -s http://127.0.0.1:8080/health/ready
 ```
 
-> [!success]- Kết quả [Đã chạy]
-> Khi `db` dừng: `{"status":"not ready"} 503` và live `{"status":"live"} 200`; log có dòng `Readiness failed: Name or service not known`: container `db` dừng thì tên `db` cũng biến khỏi DNS nội bộ của Docker, nên API không tra ra được địa chỉ. Bật lại: `{"status":"ready"}`. Bên ngoài không bao giờ thấy chi tiết lỗi.
+> [!success]- Kết quả [Đã chạy 16/12/2026]
+> | Gọi | Kết quả |
+> |---|---|
+> | live | `{"status":"live"} 200` |
+> | ready | `{"status":"not ready"} 503` |
+> | sản phẩm | `HTTP/1.1 500`, header `X-Request-ID: 1b051571...`, thân `{"success":false,"message":"Máy chủ gặp lỗi...","requestId":"1b051571..."}` (chờ khoảng 4 giây) |
+>
+> Tìm theo mã ra ba dòng: `rid=1b051571... unhandled InvalidOperationException: Name or service not known`, một dòng `ExceptionHandlerMiddleware ... An unhandled exception` kèm stack trace dài, và `rid=1b051571... GET /api/v1/product -> 500 in 4029 ms`. `Readiness failed:` cho `Name or service not known` (container `db` dừng thì tên `db` biến khỏi DNS nội bộ của Docker), hoặc ở lần gọi đầu tiên ngay sau khi dừng là `57P01: terminating connection due to administrator command` (kết nối cũ bị PostgreSQL đóng khi tắt). Bật lại: `{"status":"ready"}`.
+>
+> Ba mã khác nhau cho cùng một nguyên nhân: xem "Cùng một lỗi database, vì sao khách nhận `500` còn `ready` nhận `503`?" ở Phần 6. Bài học vận hành: theo dõi **request nghiệp vụ** (`/api/v1/product`), không chỉ `live` ([[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]).
 
 ### Bài tập 5: Bundle không còn `localhost`
 ```powershell
@@ -378,7 +413,7 @@ docker run --rm --entrypoint sh ondo-shop-web:lab -c "grep -c localhost /usr/sha
 > - [ ] Lập được bảng hợp đồng chạy có bằng chứng cho một dự án.
 > - [ ] Bundle frontend không còn `localhost`.
 > - [ ] Giải thích được vì sao Bài tập 3 không ra `1.2.3.4`, và `KnownProxy` trên VPS là IP nào.
-> - [ ] `/health/ready` trả 503 khi DB dừng và bạn tìm được lý do trong log.
+> - [ ] Khi DB dừng, đoán đúng mã của live, ready và `/api/v1/product`, giải thích được vì sao khác nhau, và từ `requestId` tìm ra đúng dòng log.
 > - [ ] Tên mọi biến môi trường khớp khóa code đọc.
 
 ## Liên quan

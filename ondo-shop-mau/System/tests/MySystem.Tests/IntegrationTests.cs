@@ -12,6 +12,7 @@ namespace MySystem.Tests;
 /// Cần biến TEST_DB_CONNECTION (CI đặt sẵn; trên máy bạn có thể bỏ qua → test được đánh dấu Skipped, không phải Passed).
 /// Ví dụ: Host=localhost;Port=5432;Database=ondo_test;Username=postgres;Password=postgres
 /// </summary>
+[Collection("api")]   // không chạy song song với ErrorResponseTests: cả hai đặt biến môi trường
 public class IntegrationTests : IAsyncLifetime
 {
     static readonly string? Conn = Environment.GetEnvironmentVariable("TEST_DB_CONNECTION");

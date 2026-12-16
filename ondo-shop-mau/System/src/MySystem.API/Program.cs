@@ -133,12 +133,46 @@ app.Use(async (ctx, next) =>
 
     var log = ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Request");
     var sw = Stopwatch.StartNew();
-    await next();
-    var level = ctx.Request.Path.StartsWithSegments("/health") ? LogLevel.Debug : LogLevel.Information;
-    log.Log(level, "rid={RequestId} {Method} {Path} -> {Status} in {Ms} ms from {Ip} ({Scheme})",
-        ctx.TraceIdentifier, ctx.Request.Method, ctx.Request.Path, ctx.Response.StatusCode, sw.ElapsedMilliseconds,
-        ctx.Connection.RemoteIpAddress, ctx.Request.Scheme);
+    var crashed = false;
+    try
+    {
+        await next();
+    }
+    catch
+    {
+        crashed = true;   // lỗi lọt qua cả exception handler bên dưới (hiếm): vẫn phải có dòng log
+        throw;
+    }
+    finally
+    {
+        // finally: request lỗi cũng có đúng một dòng "rid=... -> 500", để tìm được bằng mã khách gửi.
+        var status = crashed && !ctx.Response.HasStarted ? StatusCodes.Status500InternalServerError : ctx.Response.StatusCode;
+        var level = ctx.Request.Path.StartsWithSegments("/health") && status < 500 ? LogLevel.Debug : LogLevel.Information;
+        log.Log(level, "rid={RequestId} {Method} {Path} -> {Status} in {Ms} ms from {Ip} ({Scheme})",
+            ctx.TraceIdentifier, ctx.Request.Method, ctx.Request.Path, status, sw.ElapsedMilliseconds,
+            ctx.Connection.RemoteIpAddress, ctx.Request.Scheme);
+    }
 });
+
+// Lỗi không ai bắt (ví dụ mất database giữa lúc đọc sản phẩm): trả JSON 500 có mã request,
+// thay vì một trang 500 rỗng. Chi tiết lỗi chỉ nằm trong log; khách chỉ thấy mã để báo lại.
+app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
+{
+    var error = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+    ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Request")
+        .LogError("rid={RequestId} unhandled {Type}: {Error}", ctx.TraceIdentifier,
+            error?.GetType().Name, error?.GetBaseException().Message);
+    // Exception handler xóa header cũ trước khi gọi tới đây, nên gắn lại.
+    ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    ctx.Response.Headers["X-Request-ID"] = ctx.TraceIdentifier;
+    ctx.Response.Headers["X-App-Version"] = release;
+    await ctx.Response.WriteAsJsonAsync(new
+    {
+        success = false,
+        message = "Máy chủ gặp lỗi. Khi báo lỗi, hãy gửi kèm mã requestId này.",
+        requestId = ctx.TraceIdentifier,
+    });
+}));
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -125,7 +125,7 @@ docker compose logs api --tail 5
 > - `ps`: `db` healthy; `api`, `web`, `proxy` đều `Up`.
 > - `live`: `{"status":"live"}`. `ready`: `{"status":"ready"}`.
 > - Danh sách sản phẩm: `{"success":true,"data":{"items":[...],"page":1,"pageSize":2,"total":6}}`.
-> - Log API mỗi request một dòng, dạng `rid=... GET /health/ready -> 200 in 3 ms from 172.30.71.1 (http)`.
+> - Log API mỗi request một dòng, dạng `rid=... GET /api/v1/product -> 200 in 3 ms from 172.30.71.1 (http)`. Request `/health/...` **thành công** thì không ghi (mức Debug, để log không ngập vì kiểm tra định kỳ); `/health/...` lỗi (`503`) thì vẫn ghi.
 
 Mở **http://localhost:8000** trong trình duyệt. Bấm **Đăng nhập**, dùng `ADMIN_EMAIL` và mật khẩu bạn đã đặt. Thêm một sản phẩm. Ảnh phải là link `https://...` (ví dụ ảnh bất kỳ trên Internet) hoặc để trống.
 

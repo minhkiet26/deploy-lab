@@ -69,6 +69,22 @@ docker compose logs api | grep a37bb5d0
 
 So `rt=` của Nginx với `in N ms` của API: chênh lớn nghĩa là thời gian mất **giữa** Nginx và API (mạng, API quá tải hàng đợi), không phải trong code. Đây là cách đo từng chặng ở [[Bài 4 - Từ Render đến VPS|Bài 4 Bài tập 4]].
 
+**Request lỗi cũng có mã.** Đây chính là những request bạn cần tra nhất. Dự án mẫu lo cả hai phía. [Đã chạy 16/12/2026]:
+
+| Tình huống | Khách nhận | Bạn tìm thấy |
+|---|---|---|
+| API lỗi không ai bắt (ví dụ mất database giữa chừng) | `500`, header `X-Request-ID: 1b051571...`, thân `{"success":false,...,"requestId":"1b051571..."}` | Log API: `rid=1b051571... unhandled ...` và `rid=1b051571... GET /api/v1/product -> 500` |
+| API không trả lời, Nginx tự trả `502` | `502 Bad Gateway`, header `X-Request-ID: c27fad62...` (Nginx tự thêm nhờ `add_header ... always`, [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS#Phần 4. Cấu hình Nginx trên host\|Bài 11]]) | Log Nginx: `"GET /api/v1/product HTTP/1.1" 502 ... rid=c27fad62...`; log API **không** có gì (request không tới được API), kèm `connect() failed` trong `/var/log/nginx/error.log` |
+
+Mã có trong log Nginx mà không có trong log API: request **không tới** API, hướng điều tra là Nginx → API (container chết, cổng sai), không phải code.
+
+> [!question]- "Trang chủ vẫn 200, khách báo lỗi. Hỏi khách những gì?"
+> Bốn câu, theo thứ tự hữu ích:
+> 1. **Lúc mấy giờ**, càng sát càng tốt, và ở **múi giờ** nào. Log ghi giờ UTC (`2026-12-16T05:24:14Z`); 12 giờ 24 trưa ở Việt Nam là `05:24Z`.
+> 2. **Đang làm gì**: bấm nút nào, trên trang nào (đường dẫn trên thanh địa chỉ).
+> 3. **Thấy gì**: câu báo lỗi nguyên văn, hoặc ảnh chụp màn hình.
+> 4. **Mã request** nếu khách làm được: DevTools (F12) → Network → bấm vào request đỏ → Headers → `X-Request-ID`. Phần lớn khách không làm được bước này; khi đó giờ + đường dẫn ở câu 1–2 là đủ để lọc log: `docker compose logs api --since 2026-12-16T05:20:00Z --until 2026-12-16T05:30:00Z | grep -E ' -> 5'`.
+
 ## Phần 2. Chẩn đoán theo tầng
 
 Khi "website không vào được", đi **từ ngoài vào**, mỗi bước một bằng chứng. Ba bước đầu chạy ở **máy cá nhân · PowerShell**, từ bước 4 chạy **trên VPS**:
