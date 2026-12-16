@@ -231,9 +231,12 @@ Container tạm, không đụng volume nào của lab:
 
 ```powershell
 # Máy cá nhân · PowerShell
+docker rm -f -v mig-thu 2>$null        # xóa container thử còn sót từ lần trước (nếu có)
 docker run -d --name mig-thu -e POSTGRES_PASSWORD=thu postgres:17
-# Chờ server THẬT (nghe TCP), không chờ server tạm lúc khởi tạo (chỉ nghe socket)
-do { Start-Sleep 1; docker exec mig-thu pg_isready -h 127.0.0.1 -U postgres *> $null } until ($LASTEXITCODE -eq 0)
+# Chờ server THẬT (nghe TCP), không chờ server tạm lúc khởi tạo (chỉ nghe socket). Tối đa 30 giây.
+$ok = $false
+for ($i = 0; $i -lt 30; $i++) { Start-Sleep 1; docker exec mig-thu pg_isready -h 127.0.0.1 -U postgres *> $null; if ($LASTEXITCODE -eq 0) { $ok = $true; break } }
+if (-not $ok) { throw "PostgreSQL chưa sẵn sàng sau 30 giây. Xem: docker logs mig-thu" }
 @'
 CREATE TABLE orders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int NOT NULL);
 INSERT INTO orders (customer_id) SELECT (random()*50000)::int FROM generate_series(1,2000000);
