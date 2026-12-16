@@ -34,7 +34,19 @@ Làm lại đúng chuỗi bạn đã làm cho production, trên một VPS mới:
 1. Thuê VPS Ubuntu 24.04 x86_64. **Gói nhỏ là đủ**: staging không có khách thật, và giữ AI tắt như mặc định trong `.env.example` (`COMPOSE_PROFILES=` để trống, `AI_ENABLED=false`) thì không cần RAM cho Ollama. Muốn thử [[Lab 6 - Bật chat AI trên VPS|Lab 6]] trên staging thì cần gói lớn hơn. Nhiều nhà cung cấp tính theo giờ: không dùng nữa thì **xóa VPS** (xem hộp ở cuối Phần 5 trước khi xóa).
 2. [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]]: user `deploy`, SSH bằng khóa, UFW, Docker.
 3. DNS: thêm bản ghi `A` cho `staging.shop.TEN_MIEN` trỏ về IP VPS staging ([[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]).
-4. [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR|Lab 3]]: Nginx, Certbot, `/opt/ondo-shop/run`, `.env` **mới**, migrate → seed → admin. Trong `/etc/nginx/sites-available/ondo-shop` đổi `server_name` thành `staging.shop.TEN_MIEN`.
+4. [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR|Lab 3]]: Nginx, Certbot, `/opt/ondo-shop/run`, `.env` **mới**, migrate → admin. Trong `/etc/nginx/sites-available/ondo-shop` đổi `server_name` thành `staging.shop.TEN_MIEN`. Thêm một bước mà production **không** làm: nạp 6 sản phẩm demo để có dữ liệu thử (xem hộp dưới).
+
+> [!info] Dữ liệu thử trên staging: `run --rm api --seed-demo`
+> `compose.yaml` bản VPS không có service `seed` (production không có sản phẩm demo, [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]). Nhưng service `api` không khai `command`, nên tham số ở cuối `docker compose run` được nối vào lệnh khởi động của image (`dotnet MySystem.API.dll`). Gọi `api` với cờ `--seed-demo` là đúng việc service `seed` bản lab làm: cùng image, cùng tài khoản `ondo_app`.
+>
+> ```bash
+> # VPS staging · Bash (deploy), thư mục /opt/ondo-shop/run. KHÔNG chạy trên production.
+> docker compose run --rm api --seed-demo; echo "exit $?"
+> ```
+>
+> **[Đã chạy]** trên máy với đúng `deploy/vps/compose.yaml` (project tạm, image `api` của lab thay cho digest, volume mới): sau `migrate`, lệnh in `Demo products added.`, thoát `0`, bảng `Products` có 6 dòng. Chạy lại lần hai: `Products table is not empty. Demo seed skipped.`, vẫn thoát `0`. Không sửa dòng nào trong `compose.yaml`.
+>
+> `docker compose run` không tạo các cổng khai trong service (trừ khi thêm `--service-ports`), nên không tranh cổng 8080 với container `api` đang chạy **[Chính thức]** ([docker compose run](https://docs.docker.com/reference/cli/docker/compose/run/)).
 5. [[Bài 12 - CD tự động qua SSH|Bài 12]] Phần 1–2: wrapper, sudoers, `ondo-deploy-release`, `ondo-rollback`. Dùng **khóa CI mới** (Phần 3 dưới đây).
 6. Chặn người lạ và công cụ tìm kiếm bằng basic auth của Nginx **[Chính thức]** ([ngx_http_auth_basic_module](https://nginx.org/en/docs/http/ngx_http_auth_basic_module.html)):
 
@@ -64,7 +76,7 @@ Basic auth chỉ chặn đường vào qua Nginx. Script deploy trên VPS kiểm
 | **Khóa SSH của CI**: cặp mới, ví dụ `ondo-ci-staging`. Trên VPS staging, dòng trong `~deploy/.ssh/authorized_keys` có tiền tố `restrict,command="/usr/local/sbin/ondo-deploy-wrapper"` như production | Khóa này chỉ mở được đúng wrapper của VPS staging. Lộ nó không chạm được production |
 | **Token GHCR chỉ đọc** (`read:packages`) riêng cho VPS staging, đăng nhập bằng `docker login ghcr.io` trên VPS staging | Lộ VPS staging thì Revoke token đó, VPS production không bị gì |
 | Database và volume `dpkeys` | Tự khác vì là máy khác. **Không bao giờ** trỏ staging vào DB production |
-| Backup | Staging chứa dữ liệu thử (seed), **không cần** timer backup. Nếu vẫn bật: bucket và khóa `age` riêng |
+| Backup | Staging chứa dữ liệu thử (`--seed-demo` và những gì bạn tự thêm), **không cần** timer backup. Nếu vẫn bật: bucket và khóa `age` riêng |
 
 | Phải **giống** | Vì sao |
 |---|---|
@@ -200,7 +212,7 @@ Kết quả mong đợi: chỉ còn cảnh báo `SC2034 ... i appears unused` �
 Merge một PR nhỏ. Trên trang lượt chạy:
 
 1. `deploy-staging` chạy **tự động** ngay sau `publish`, xanh. `deploy-production` hiện **Waiting** chờ duyệt.
-2. Trên **cả hai** VPS, hai dòng này phải **giống hệt nhau**:
+2. Ngay sau khi duyệt production (bước 3), trên **cả hai** VPS, hai dòng này phải **giống hệt nhau**:
 
 ```bash
 # VPS staging · Bash (deploy), rồi VPS production · Bash (deploy)
@@ -208,12 +220,17 @@ grep -E '^(API|WEB)_IMAGE=' /opt/ondo-shop/run/.env
 ```
 
 3. Duyệt production. `sudo ondo-rollback` (không tham số) trên hai VPS có dòng mới nhất cùng SHA và cùng hai digest.
-4. **Diễn tập staging hỏng:** sửa secret `SMOKE_AUTH` của environment `staging` thành mật khẩu sai → Actions → ci → **Run workflow** trên `main`. Mong đợi: `deploy-staging` đỏ ở bước smoke test, `deploy-production` **skipped**, VPS production không đổi (`grep` ở bước 2 vẫn ra digest cũ). Sửa lại `SMOKE_AUTH` cho đúng.
+4. **Diễn tập staging hỏng** (làm **sau** khi đã ghi bằng chứng ở bước 2–3): sửa secret `SMOKE_AUTH` của environment `staging` thành mật khẩu sai → Actions → ci → **Run workflow** trên `main`. Mong đợi: `deploy-staging` đỏ ở bước smoke test, `deploy-production` **skipped**, VPS production không đổi (`grep` ở bước 2 trên production vẫn ra digest cũ).
+
+> [!info] Sau diễn tập, hai VPS **không** còn cùng digest: bình thường
+> Lượt Run workflow build lại nên ra digest mới (hộp "Lượt 2 deploy lại…" ở [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]] Mốc 5). Bước SSH tới wrapper **thành công**: VPS staging đã chạy digest mới, `deploy-history.log` của staging thêm một dòng. Chỉ bước smoke test đỏ. App staging thật ra vẫn khỏe (`curl -fsS http://127.0.0.1:8080/health/ready` trên VPS staging trả `ready`), chỉ là phép kiểm từ ngoài bị Nginx từ chối vì sai mật khẩu basic auth (`401`).
+>
+> Vì vậy `grep` ở bước 2 giờ ra hai kết quả khác nhau: staging mới hơn production. Đây chính là điều staging bảo vệ: bản chưa qua kiểm tra không lên production. Để hai bên khớp lại: sửa `SMOKE_AUTH` cho đúng → merge một thay đổi nhỏ (hoặc Run workflow lần nữa) → duyệt production → lặp lại bước 2.
 
 > [!todo] Tiêu chí hoàn thành
 > - [ ] `actionlint` không báo `[expression]` hay `[job-needs]`.
 > - [ ] Một lần merge: staging tự deploy, production chờ duyệt.
-> - [ ] `API_IMAGE`, `WEB_IMAGE` trên hai VPS trùng nhau từng ký tự.
+> - [ ] Sau một lần merge và duyệt, `API_IMAGE`, `WEB_IMAGE` trên hai VPS trùng nhau từng ký tự (đo **trước** diễn tập ở bước 4, hoặc sau khi đã cho hai bên khớp lại).
 > - [ ] Staging hỏng thì production **skipped**, VPS production không đổi.
 > - [ ] Mở `https://staging.shop.TEN_MIEN` từ trình duyệt ẩn danh: bị hỏi mật khẩu.
 
