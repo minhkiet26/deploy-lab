@@ -12,7 +12,7 @@ status: chưa học
 > **Học sau:** [[Bài 14 - Đưa phần AI của Ondo-Shop lên production|Bài 14]] · **Cần:** VPS **4 GB** và pipeline từ [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]], backup từ [[Lab 5 - Backup tự động và diễn tập khôi phục|Lab 5]], tài khoản Groq (miễn phí, không bắt buộc) · **Thời gian:** 1 buổi
 
 > [!warning] Mức kiểm chứng
-> Trên lab đã chạy mọi hành vi được mô tả ([[Bài 14 - Đưa phần AI của Ondo-Shop lên production|Bài 14]]): reindex cần admin, 429 sau 10 câu/phút, Ollama dừng → 503 nhưng shop vẫn 200. Riêng Groq sai key: log `Groq answered 401. Falling back.`, khách nhận 5 sản phẩm kèm câu chung (`provider` = `none`). Các bước trên VPS thật làm theo đúng các lệnh đó.
+> Trên lab đã chạy mọi hành vi được mô tả ([[Bài 14 - Đưa phần AI của Ondo-Shop lên production|Bài 14]]): reindex cần admin, 429 sau 10 câu/phút, Ollama dừng → câu "tạm nghỉ" (`503` ở `POST /ask`, sự kiện `error` trong mã `200` ở `ask-stream`; hai lệnh `curl` ở Mốc 5 đã chạy 16/12/2026) nhưng shop vẫn 200. Riêng Groq sai key: log `Groq answered 401. Falling back.`, khách nhận 5 sản phẩm kèm câu chung (`provider` = `none`). Các bước trên VPS thật làm theo đúng các lệnh đó.
 
 ## Mốc 0: Đo trước khi thêm
 
@@ -74,13 +74,22 @@ Làm lần lượt, khôi phục sau mỗi lần:
 | Thử | Cách gây lỗi | Khách thấy | Trả lại |
 |---|---|---|---|
 | A. Groq lỗi | Trong `.env`, sửa `GROQ_API_KEY` một ký tự; `docker compose up -d --no-deps api` | Vẫn thấy 5 sản phẩm, câu trả lời là câu chung "Đây là các sản phẩm gần với câu hỏi của bạn nhất."; log có `Groq answered 401. Falling back.` | Sửa key, `up -d --no-deps api` |
-| B. Ollama dừng | `docker compose stop ollama` | Thông báo "Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường."; trang sản phẩm vẫn chạy; `/health/ready` vẫn `ready` | `docker compose start ollama` |
+| B. Ollama dừng | `docker compose stop ollama` | Thông báo "Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường."; trang sản phẩm vẫn chạy; `/health/ready` vẫn `ready`. DevTools: request `ask-stream` mã **`200`**, tab EventStream có sự kiện `error`. Log: `AI stream failed` | `docker compose start ollama` |
 | C. Spam | Hỏi liên tục 11 câu trong một phút từ máy bạn | Từ khoảng câu 10–11 nhận `429` | Chờ 1 phút |
 
 Ở thử C, cùng lúc dùng **điện thoại tắt Wi-Fi, bật 4G** (một IP khác hẳn) mở shop và hỏi một câu: điện thoại vẫn được trả lời. Nếu điện thoại cũng bị `429`, API đang thấy mọi khách chung một IP: kiểm tra `KNOWN_PROXY` ([[Forwarded headers]]).
 
 > [!question]- Dạng thường và dạng stream khác nhau gì khi lỗi?
 > Ô tìm kiếm trên trang dùng **stream** (`ask-stream`): sản phẩm hiện ngay, câu trả lời đến sau; lỗi thì nhận một sự kiện `error` với cùng câu "đang tạm nghỉ". Dạng thường (`POST /api/v1/ai/ask`) trả một lần: lỗi Ollama thành mã `503` kèm câu đó. Ở thử A, cả hai đều **không** lỗi: Groq hỏng chỉ làm mất câu viết sẵn, sản phẩm vẫn có.
+>
+> Ở thử B, tự đặt hai phản hồi cạnh nhau (trong lúc Ollama đang dừng):
+> ```bash
+> # VPS · deploy, /opt/ondo-shop/run
+> curl -s -i -X POST -H 'Content-Type: application/json' -d '{"question":"ca phe phin"}' http://127.0.0.1:8080/api/v1/ai/ask | head -n 1
+> curl -s -i -G --data-urlencode 'q=ca phe phin' http://127.0.0.1:8080/api/v1/ai/ask-stream | grep -E '^HTTP/|^event:'
+> docker compose logs api --since 5m | grep -E 'AI (ask|stream) failed' | cut -c1-120
+> ```
+> Mong đợi: dòng đầu `HTTP/1.1 503`; lệnh thứ hai in `HTTP/1.1 200 OK` rồi `event: error`; log có cả `AI ask failed` lẫn `AI stream failed`. Đếm lỗi AI theo **log**, không theo mã 5xx: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production#Phần 5. Khi nhà cung cấp AI lỗi|Bài 14 Phần 5]].
 
 > [!success]- Xong khi
 > Cả ba lần, phần xem hàng và đăng nhập của shop **không** bị ảnh hưởng.

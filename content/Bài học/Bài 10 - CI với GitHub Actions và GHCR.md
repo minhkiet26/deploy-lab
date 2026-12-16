@@ -402,10 +402,10 @@ Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `e
 > - A. Có, giống như PR từ nhánh trong repo
 > - B. Có, nhưng chỉ đẩy image `web` lên
 > - C. Có, nếu mọi job kiểm tra đều xanh
-> - D. Không, `publish` chỉ chạy khi push lên `main`
+> - D. Không, `publish` bỏ qua mọi lượt chạy của PR
 >
 > > [!success]- Đáp án: D
-> > Điều kiện `if` chỉ cho phép sau merge. Ngoài ra PR từ fork cũng không có quyền ghi package.
+> > Điều kiện `if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'` loại **mọi** lượt `pull_request`, dù PR từ fork hay từ nhánh trong repo. Ngược lại, mọi lượt chạy **trên `main`** đều publish khi các job trước xanh: lượt push sau merge, lượt **theo lịch** đầu tháng (`schedule`, [[Bài 15 - Quan sát, bảo mật và xử lý sự cố#Build lại hằng tháng: vì sao và chuyện gì xảy ra|Bài 15]]) và lượt **chạy tay** (`workflow_dispatch`). Ngoài ra PR từ fork cũng không có quyền ghi package.
 
 > [!question] 5. Job `backend` đỏ ở bước `dotnet ef migrations has-pending-model-changes` với lỗi "Could not execute because the specified command or file was not found". Thiếu gì?
 > - A. Thiếu service `postgres` trong job

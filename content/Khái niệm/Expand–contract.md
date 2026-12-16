@@ -20,10 +20,10 @@ Ví dụ đổi cột `Price` thành `PriceVnd`:
 |---|---|---|
 | v2 (expand) | Thêm cột `PriceVnd` cho phép NULL | Ghi cả hai cột, đọc `PriceVnd` nếu có, không thì `Price` |
 | Backfill | `UPDATE ... SET "PriceVnd" = "Price" WHERE "PriceVnd" IS NULL` | Kiểm: `SELECT count(*) WHERE "PriceVnd" IS NULL` phải bằng 0 |
-| v3 | (giữ nguyên) | Chỉ đọc ghi `PriceVnd` |
+| v3 | Chạy **lại** backfill trên (bắt các dòng bản cũ ghi sau lần backfill đầu), có thể đặt `PriceVnd` NOT NULL; **bỏ** NOT NULL của `Price` nếu cột cũ có ràng buộc đó | Chỉ đọc ghi `PriceVnd` |
 | v4 (contract) | Xóa cột `Price` | Không còn bản nào đọc `Price` |
 
-Trong suốt v2–v3, rollback về bản trước vẫn an toàn vì cột cũ còn đó.
+Trong suốt v2–v3, rollback về bản trước vẫn an toàn vì cột cũ còn đó. Nhưng mỗi lần bản cũ chạy (trước khi bản mới thay nó, hay sau một lần rollback) là có thể có dòng mới chỉ có cột cũ: backfill phải chạy lại ngay trước khi siết ràng buộc. Ví dụ đã chạy, có lỗi thật khi bỏ bước này: [[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8 Phần 6]].
 
 ## Ví dụ Ondo-Shop
 Điều kiện được phép xóa cột cũ: không còn bản app nào đang chạy hoặc có thể rollback về mà đọc cột đó, và số dòng chưa backfill là 0.

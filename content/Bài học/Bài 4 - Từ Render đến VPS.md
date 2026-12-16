@@ -92,11 +92,20 @@ sequenceDiagram
     D-->>B: 203.0.113.10
     B->>N: HTTPS GET /api/v1/product
     N->>A: HTTP 127.0.0.1:8080, giữ nguyên /api/v1/product
-    A->>P: truy vấn qua AppDbContext (db:5432)
+    A->>P: giao thức PostgreSQL qua TCP db:5432 (AppDbContext)
     P-->>A: dữ liệu
     A-->>N: JSON 200
     N-->>B: phản hồi qua HTTPS
 ```
+
+Ba chặng dùng **ba giao thức khác nhau**. Trình duyệt → Nginx dùng **HTTPS**. Nginx → API dùng **HTTP** thường, chỉ đi trong máy. API → PostgreSQL dùng **giao thức riêng của PostgreSQL** chạy trên TCP cổng 5432, **không phải HTTP**: Npgsql (thư viện EF Core dùng) gửi câu SQL và nhận dữ liệu theo định dạng của PostgreSQL ([PostgreSQL: Frontend/Backend Protocol](https://www.postgresql.org/docs/17/protocol.html)) **[Chính thức]**. Vì vậy `curl` gọi được API nhưng không "gọi" được PostgreSQL; muốn hỏi DB thì dùng `psql`.
+
+> [!question]- "Nếu dời PostgreSQL sang một máy khác thì phải kiểm lại gì?"
+> Bài này giả định DB nằm **cùng máy** với API, nên chặng API → DB đi trong mạng Docker và không cần mã hóa. Dời DB đi (VPS thứ hai, hay DB dịch vụ quản lý ở [[Bài 16 - Khi một VPS không còn đủ|Bài 16]]) thì giả định đó mất. Kiểm lại trước khi mở kết nối:
+> - **Đường mạng:** hai máy nói chuyện qua **mạng riêng** của nhà cung cấp hoặc VPN, không mở 5432 ra Internet. Firewall máy DB chỉ cho IP của máy API.
+> - **Mã hóa và xác thực máy chủ:** bật TLS cho kết nối, và client phải **kiểm chứng chỉ** của DB, không chỉ "có mã hóa": libpq gọi là `sslmode=verify-full`, Npgsql là `SSL Mode=VerifyFull` ([PostgreSQL: SSL support](https://www.postgresql.org/docs/17/libpq-ssl.html), [Npgsql: security](https://www.npgsql.org/doc/security.html)) **[Chính thức]**.
+> - **Ai được vào:** `pg_hba.conf` của DB chỉ nhận role `ondo_app` từ IP máy API, kiểu `hostssl` ([pg_hba.conf](https://www.postgresql.org/docs/17/auth-pg-hba-conf.html)) **[Chính thức]**.
+> - **Độ trễ:** mỗi truy vấn giờ đi qua mạng (thường vài trăm micro giây tới vài mili giây, thay vì gần 0). Trang nào chạy hàng chục truy vấn nối tiếp sẽ chậm thấy rõ: đo lại như [[#Bài tập 4: Đọc số đo trước khi kết luận|Bài tập 4]].
 
 Luồng bạn đã quen (middleware → controller → service → `AppDbContext`) **giữ nguyên**. Deploy chỉ thêm các lớp **trước** middleware và quyết định tiến trình chạy ở đâu.
 
@@ -193,10 +202,10 @@ Lấy một dự án bạn từng deploy trên Render (hoặc Vercel, Railway, H
 Chưa từng deploy ở đâu: dùng bảng ở Phần 2, với mỗi dòng ghi một câu "trên VPS mình sẽ làm việc này bằng lệnh/file gì" sau khi đọc lướt bài tương ứng.
 
 ### Bài tập 2: Vẽ đường đi request
-Không nhìn bài, vẽ sơ đồ Phần 5 cho request **đăng nhập** (`POST /api/v1/auth/login`). Ghi cổng ở mỗi mũi tên và đánh dấu chặng nào có HTTPS, chặng nào HTTP nội bộ.
+Không nhìn bài, vẽ sơ đồ Phần 5 cho request **đăng nhập** (`POST /api/v1/auth/login`). Ghi cổng ở mỗi mũi tên và **giao thức** của từng chặng.
 
 > [!success]- Đối chiếu
-> Trình duyệt → Nginx: HTTPS 443. Nginx → API: HTTP `127.0.0.1:8080`. API → DB: TCP `db:5432` trong mạng Docker. Mật khẩu người dùng được bảo vệ trên đường Internet nhờ TLS; chặng nội bộ nằm trong một máy bạn kiểm soát.
+> Trình duyệt → Nginx: **HTTPS**, cổng 443. Nginx → API: **HTTP** thường, `127.0.0.1:8080`. API → DB: **giao thức PostgreSQL** qua TCP, `db:5432` trong mạng Docker (không phải HTTP). Mật khẩu người dùng được bảo vệ trên đường Internet nhờ TLS; hai chặng sau không mã hóa nhưng nằm trong một máy bạn kiểm soát. Đặt DB sang máy khác thì phải xem lại: hộp "Nếu dời PostgreSQL sang một máy khác" ở Phần 5.
 
 ### Bài tập 3: Chọn VPS
 So sánh 2 nhà cung cấp VPS theo các tiêu chí ở Phần 6. Ghi giá/tháng, tính theo giờ hay theo tháng, phí khi tắt máy, có console cứu hộ không, có MFA không, có firewall ở trang quản trị không. **Chưa cần mua**: theo [[Lộ trình - Từ laptop đến VPS có CI-CD#Lịch học gợi ý (5–7 giờ mỗi tuần, 12 tuần)|lịch học]], bạn thuê ở tuần 6.

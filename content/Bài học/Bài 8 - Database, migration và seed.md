@@ -197,9 +197,20 @@ Rollback image API **không** hoàn tác cột đã xóa hay dữ liệu đã đ
 | Release | Migration | Code | Rollback về bản trước có an toàn? |
 |---|---|---|---|
 | v1 (đang chạy) | | Đọc, ghi `Name` | |
-| v2: mở rộng | Thêm cột `Title` (cho phép null) + `UPDATE "Products" SET "Title" = "Name"` | Ghi **cả hai** cột, đọc `Title` | Có: v1 vẫn thấy `Name` đầy đủ |
-| v3: chuyển hẳn | Đặt `Title` NOT NULL | Chỉ dùng `Title` | Có, về v2 |
+| v2: mở rộng | Thêm cột `Title` (cho phép null) + `UPDATE "Products" SET "Title" = "Name"` | Ghi **cả hai** cột; đọc `Title`, **nếu null thì đọc `Name`** | Có: v1 vẫn thấy `Name` đầy đủ |
+| v3: chuyển hẳn | **Chép lại** `UPDATE ... SET "Title" = "Name" WHERE "Title" IS NULL`, rồi đặt `Title` NOT NULL, và **bỏ** NOT NULL của `Name` | Chỉ dùng `Title` | Có, về v2 |
 | v4: thu gọn | Xóa cột `Name` | Như v3 | Về v3 có; về v1 **không** (đã quá xa) |
+
+**Vì sao v2 phải đọc dự phòng, và v3 phải chép lại lần nữa?** Migration của v2 chạy **trước** khi container API v2 thay v1 ([[Bài 12 - CD tự động qua SSH|Bài 12]]: pha `migrate` trước pha `rollout`). Trong khoảng đó, và cả khi bạn rollback v2 về v1 vài giờ, **v1 vẫn ghi dòng mới chỉ có `Name`**; `Title` của các dòng đó là null. Một lần chép ở v2 không bắt được chúng. Ai cập nhật chúng? Chính migration của release **sau** (v3), trước khi đặt ràng buộc.
+
+Còn `Name`: ở dự án mẫu cột này NOT NULL (`nullable: false` trong migration `InitialCreate`). v3 không ghi `Name` nữa thì phải bỏ ràng buộc đó cùng lúc, nếu không mọi lần thêm sản phẩm đều lỗi.
+
+> [!success]- Kết quả [Đã chạy 16/12/2026] trên `postgres:17` tạm: làm đúng bảng cũ thì lỗi ở đâu
+> Sau migration v2, chèn một dòng như v1 (chỉ có `Name`). Rồi:
+> - v2 đọc `Title` không dự phòng: dòng đó ra **trống**.
+> - v3 theo bảng cũ (`SET NOT NULL` ngay): `ERROR: column "Title" of relation "Products" contains null values`.
+> - Chép lại `WHERE "Title" IS NULL` (`UPDATE 1`) rồi `SET NOT NULL`: thành công.
+> - v3 thêm sản phẩm chỉ có `Title` khi `Name` vẫn NOT NULL: `ERROR: null value in column "Name" ... violates not-null constraint`. Sau `ALTER COLUMN "Name" DROP NOT NULL`: thành công.
 
 Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm bạn luôn có ít nhất một bản trước để rollback ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]], [[Expand–contract]]).
 

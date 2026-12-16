@@ -11,6 +11,12 @@ nguon_kiem_tra: 2026-12-09
 > Đọc source để lập **hợp đồng chạy** của ứng dụng: nó cần dịch vụ nào, đọc cấu hình tên gì, nghe cổng nào, kiểm tra sẵn sàng bằng request nào. Nhận ra những chỗ "chạy được trên laptop nhưng không được đưa lên Internet": URL `localhost` trong frontend, CORS mở toang, cookie không `Secure`, Swagger luôn bật, chưa tin đúng proxy, chưa có health endpoint. Tự kiểm chứng từng điều trên lab của dự án mẫu.
 > **Thời gian:** khoảng 80 phút · **Cần:** [[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]], lab của [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy|Lab 1]] đang chạy (`docker compose ps` trong thư mục `ondo-shop-mau`)
 
+> [!warning]- Lab không chạy, hoặc bạn đã `down -v` ở cuối Lab 1?
+> Gõ `docker compose ps` trong `ondo-shop-mau`:
+> - Thấy `db`, `api`, `web`, `proxy` đều `Up`: lab sẵn sàng, đọc tiếp.
+> - Không thấy gì, nhưng `docker volume ls --filter name=ondo-lab` còn `ondo-lab_pgdata`: chỉ cần `docker compose up -d --wait db api web proxy`.
+> - Volume cũng không còn: chỉ `up` thôi sẽ có API nhưng **không** có bảng và admin (`/health/ready` trả `503`). Làm [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy#Dựng lại nhanh|Lab 1 "Dựng lại nhanh"]] (khoảng 1 phút, không build lại).
+
 > [!example] Khởi động: nhớ lại bài trước (2 phút, không mở lại bài cũ)
 > 1. Thứ tự an toàn để tắt đăng nhập SSH bằng mật khẩu là gì?
 > 2. Vì sao user `deploy` cần ở trong nhóm `docker`, và điều đó buộc bạn phải làm gì với khóa SSH của CI?

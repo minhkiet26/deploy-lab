@@ -65,7 +65,7 @@ Ba kết luận:
 
 1. **Dùng Groq vẫn phải có Ollama.** Groq không có model embedding nào **[Chính thức]** ([Groq models](https://console.groq.com/docs/models)), và code luôn gọi Ollama để tạo vector.
 2. **Vector lưu ở cột `real[]`** (mảng số thực thường của PostgreSQL), không cần extension pgvector, nên image `postgres:17` chuẩn là đủ. Cái giá: database không biết vector có bao nhiêu chiều, nên code tự kiểm (`Ai__EmbeddingDimensions`), và **không** có index vector: API đọc mọi vector rồi tự tính. Vài nghìn sản phẩm thì ổn; lớn hơn nhiều thì chuyển sang pgvector ([[Bài 16 - Khi một VPS không còn đủ|Bài 16]]). Ondo-Shop thật dùng cột `vector(768)` của pgvector.
-3. **AI lỗi thì shop vẫn chạy.** Mọi lỗi gọi Ollama/Groq thành `503` với câu "Trợ lý AI đang tạm nghỉ..." (Phần 5).
+3. **AI lỗi thì shop vẫn chạy.** Khách nhận câu "Trợ lý AI đang tạm nghỉ...", không phải trang lỗi. Câu đó đến bằng **hai cách** tùy đường gọi: mã `503` hoặc một sự kiện `error` trong mã `200` (Phần 5).
 
 > [!tip] Cách đọc source cho dự án AI bất kỳ
 > Tìm `AddHttpClient`, `BaseUrl`, `ApiKey`, tên model, và các đường `/api/embed`, `/chat/completions` trong code `.cs`. Lập bảng như trên **trước khi** chọn máy.
@@ -186,20 +186,40 @@ Mỗi câu hỏi tốn một lần tạo vector (RAM, CPU của VPS) và có th�
 | Sự cố | Dự án mẫu làm gì | Khách thấy gì |
 |---|---|---|
 | Groq trả 429, 5xx hoặc không tới được | Log `Groq answered ... Falling back.`, thử Ollama chat (nếu có), rồi "không ai" | Danh sách sản phẩm; câu trả lời chung chung thay vì câu viết sẵn |
-| Ollama dừng hoặc bị kill | Lỗi khi tạo vector → log `AI ask failed`, trả `503` | [Đã chạy] `{"success":false,"message":"Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường."}`; cùng lúc `/api/v1/product` vẫn `200`, `/health/ready` vẫn `ready` |
-| Ollama trả lời quá lâu | `HttpClient` "ollama" hết giờ sau 60 giây (`Ollama__TimeoutSeconds`) → `503` như trên | Thông báo tạm nghỉ sau khi chờ |
+| Ollama dừng hoặc bị kill | Lỗi khi tạo vector → trả câu "tạm nghỉ" (mã HTTP tùy đường, bảng dưới) | Câu "Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường."; cùng lúc `/api/v1/product` vẫn `200`, `/health/ready` vẫn `ready` |
+| Ollama trả lời quá lâu | `HttpClient` "ollama" hết giờ sau 60 giây (`Ollama__TimeoutSeconds`) → như dòng trên | Thông báo tạm nghỉ sau khi chờ |
 | Groq quá lâu | Hết giờ sau 30 giây → chuyển bước sau | Chờ lâu hơn rồi nhận danh sách |
 | Luồng stream im lặng quá lâu | Nginx cắt khi **giữa hai lần nhận dữ liệu** quá `proxy_read_timeout` (mặc định 60s; cấu hình mẫu đặt 300s cho `ask-stream`) **[Chính thức]** ([proxy_read_timeout](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_read_timeout)) | Câu trả lời đứt giữa chừng |
 
 **Stream** (`/api/v1/ai/ask-stream`) dùng [[SSE và WebSocket|SSE]]: server gửi nhiều "sự kiện" trên cùng một kết nối. [Đã chạy]: `event: products` (5 sản phẩm, gửi ngay khi tìm xong) → `event: answer` → `event: done`. Khách thấy sản phẩm trước, câu trả lời sau; đó là lý do Nginx phải tắt buffering cho đường này.
 
-Nguyên tắc: **AI lỗi không được kéo cả shop sập theo.** Readiness không gọi AI ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]]), Ollama bị giới hạn RAM riêng, mọi lỗi AI thành 503 có câu dễ hiểu.
+**Cùng một lỗi Ollama, hai đường trả lời khác nhau.** Ô trợ lý trên trang dùng đường stream (`frontend/src/main.ts` mở `EventSource` tới `ask-stream`). Với stream, server đã gửi mã `200` và header **ngay khi bắt đầu** để mở luồng; lỗi xảy ra sau đó chỉ còn cách báo bằng một **sự kiện** trong luồng. [Đã chạy 16/12/2026] trên lab, bật AI nhưng không có Ollama:
+
+| | `POST /api/v1/ai/ask` (gọi một lần) | `GET /api/v1/ai/ask-stream` (ô trợ lý trên trang) |
+|---|---|---|
+| Mã HTTP | `503 Service Unavailable` | **`200 OK`**, `Content-Type: text/event-stream` |
+| Thân phản hồi | `{"success":false,"message":"Trợ lý AI đang tạm nghỉ..."}` | `event: error` rồi `data: {"message":"Trợ lý AI đang tạm nghỉ..."}` |
+| Dòng log lỗi | `fail: ... AI ask failed ... Name or service not known (ollama:11434)` | `fail: ... AI stream failed ... Name or service not known (ollama:11434)` |
+| Dòng log request | `rid=... POST /api/v1/ai/ask -> 503 in 3978 ms` | `rid=... GET /api/v1/ai/ask-stream -> 200 in 4131 ms` |
+
+Hệ quả: trong DevTools → Network, request của ô trợ lý hiện **200** dù khách thấy "tạm nghỉ"; muốn thấy lỗi phải mở tab **EventStream** (Chrome) của request đó. Mọi thứ chỉ đếm mã 5xx (log Nginx, dịch vụ uptime) **không thấy** lỗi của đường stream.
+
+> [!tip] Theo dõi lỗi nằm trong luồng SSE
+> Đếm theo **dòng log lỗi của app**, không theo mã HTTP. Trên VPS:
+> ```bash
+> # VPS · deploy, /opt/ondo-shop/run: số câu hỏi lỗi và tổng số câu hỏi trong 1 giờ qua
+> docker compose logs api --since 1h | grep -cE 'AI (ask|stream) failed'
+> docker compose logs api --since 1h | grep -cE 'ai/ask(-stream)? -> '
+> ```
+> Tỷ lệ lỗi cao bất thường (ví dụ trên 20% trong một giờ có khách hỏi) nghĩa là Ollama hoặc mạng nội bộ có vấn đề, dù shop vẫn "xanh". Ở quy mô một VPS, ghi hai con số này vào [[Sổ vận hành mẫu|sổ vận hành]] mỗi lần kiểm tra là đủ; muốn được **báo** tự động thì cần gom log về một dịch vụ có cảnh báo theo từ khóa, ngoài phạm vi khóa này.
+
+Nguyên tắc: **AI lỗi không được kéo cả shop sập theo.** Readiness không gọi AI ([[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|Bài 7]]), Ollama bị giới hạn RAM riêng, và mọi lỗi AI đến tay khách thành một câu dễ hiểu: `503` ở đường gọi một lần, sự kiện `error` (mã `200`) ở đường stream.
 
 ## Phần 6. Đo trước khi tin
 
 ```bash
 # VPS · deploy, /opt/ondo-shop/run, sau vài câu hỏi
-docker compose logs api --since 10m | grep -E 'ai/ask|Groq|AI ask failed'   # thời gian từng câu, lỗi, fallback
+docker compose logs api --since 10m | grep -E 'ai/ask|Groq|AI (ask|stream) failed'   # thời gian từng câu, lỗi, fallback
 docker stats --no-stream                                                      # RAM của ollama, api, db
 free -h
 ```
@@ -221,7 +241,7 @@ Dòng log request có thời gian: `rid=... POST /api/v1/ai/ask -> 200 in 299 ms
 - [Groq rate limits](https://console.groq.com/docs/rate-limits): đọc phần header và mã 429.
 
 > [!tip] Chỗ nào chưa rõ?
-> - Tự kiểm tra: `curl http://127.0.0.1:8080/api/v1/ai/status` xem AI có bật và provider nào; `docker stats --no-stream` xem RAM của `ollama`; log API có dòng `Groq answered ...` hay `AI ask failed` cho biết lỗi nằm ở đâu. Tắt Ollama và xem shop vẫn trả 200.
+> - Tự kiểm tra: `curl http://127.0.0.1:8080/api/v1/ai/status` xem AI có bật và provider nào; `docker stats --no-stream` xem RAM của `ollama`; log API có dòng `Groq answered ...` hay `AI ask failed` / `AI stream failed` cho biết lỗi nằm ở đâu. Tắt Ollama và xem shop vẫn trả 200.
 > - Từ lạ: tra [[Từ điển cho người mới]] hoặc trang Khái niệm có link trong bài. Lệnh chạy ở máy nào, cổng hay bí mật nào: [[Bản đồ tra nhanh]].
 > - Kết quả khác bài: làm theo [[Trước khi bắt đầu#7. Khi bí thì làm gì|Khi bí thì làm gì]].
 
@@ -234,7 +254,7 @@ Dòng log request có thời gian: `rid=... POST /api/v1/ai/ask -> 200 in 299 ms
 > - D. Chỉ lỗi khi gọi `ReindexProducts`, chat vẫn chạy
 >
 > > [!success]- Đáp án: B
-> > Code luôn gọi Ollama `/api/embed` để biến câu hỏi thành vector, và Groq không có model embedding. Khách nhận 503 "Trợ lý AI đang tạm nghỉ".
+> > Code luôn gọi Ollama `/api/embed` để biến câu hỏi thành vector, và Groq không có model embedding. Khách nhận câu "Trợ lý AI đang tạm nghỉ" (ô trợ lý: sự kiện `error` trong mã `200`; đường `POST /ask`: mã `503`).
 
 > [!question] 2. Vì sao service `ollama` trong Compose **không** có `ports:`?
 > - A. Ollama chỉ chạy được khi không publish cổng nào
@@ -309,10 +329,10 @@ curl.exe -s http://localhost:8000/health/ready
 docker compose logs api --tail 5
 docker compose start ollama
 ```
-Rồi hỏi lại trên trang web khi Ollama đang dừng.
+Rồi hỏi lại trên trang web khi Ollama đang dừng, với DevTools mở ở tab **Network**: bấm vào request `ask-stream`, xem **mã** và tab **EventStream**. **Đoán trước:** mã là bao nhiêu?
 
 > [!success]- Kết quả [Đã chạy]
-> Trang web: "Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường." Shop `200`, ready `{"status":"ready"}`. Log: `AI ask failed` kèm `Name or service not known (ollama:11434)`.
+> Trang web: "Trợ lý AI đang tạm nghỉ. Bạn vẫn xem và mua hàng bình thường." Request `ask-stream` có mã **`200`**, tab EventStream có một sự kiện `error` mang câu đó. Shop `200`, ready `{"status":"ready"}`. Log: `AI stream failed` kèm `Name or service not known (ollama:11434)`, và dòng `rid=... GET /api/v1/ai/ask-stream -> 200`. Đường `POST /api/v1/ai/ask` (không có trên giao diện) mới trả `503` và log `AI ask failed`. Vì sao khác nhau: hộp "Cùng một lỗi Ollama, hai đường trả lời khác nhau" ở Phần 5.
 
 ### Bài tập 3: Ước lượng chi phí
 Với tuyến A, ước lượng số câu hỏi mỗi ngày và số token mỗi câu (5 sản phẩm + câu hỏi + tối đa 300 token trả lời). Đối chiếu với giới hạn trên console Groq: hạn mức đủ cho bao nhiêu khách?

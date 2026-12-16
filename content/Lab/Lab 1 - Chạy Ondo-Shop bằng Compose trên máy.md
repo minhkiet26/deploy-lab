@@ -183,14 +183,42 @@ docker compose exec db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM 
 > [!success]- Kết quả mong đợi [Đã chạy]
 > API vẫn `Up` và `/health/live` vẫn 200, nhưng `/health/ready` trả **503**, log có `28P01: password authentication failed for user "ondo_app"`. Mật khẩu trong database được đặt **một lần** lúc tạo volume; sửa `.env` không đổi được nó. Cách đổi đúng: [[Xoay vòng bí mật và nâng cấp]].
 
-Cuối cùng, **chỉ vì đây là dữ liệu lab**:
+Cuối cùng là `down -v`: lệnh xóa luôn volume. **Bài 7 và Lab 2 cần lab đang chạy**, nên chọn một trong hai:
+
+- **A. Thử xóa thật rồi dựng lại** (nên làm một lần, để tận mắt thấy dữ liệu mất): chạy hai lệnh dưới, rồi làm ngay khối "Dựng lại nhanh".
+- **B. Chỉ đọc**: không chạy `down -v`, đọc kết quả mong đợi bên dưới. Lab vẫn chạy, sang Mốc 7.
 
 ```powershell
+# Chỉ vì đây là dữ liệu lab bỏ được
 docker compose down -v
 docker volume ls --filter name=ondo-lab      # không còn gì
 ```
 
-Muốn chạy lại thì làm lại từ Mốc 2 (nhớ đặt lại `ADMIN_PASSWORD`).
+> [!success]- Kết quả mong đợi [Đã chạy]
+> `down -v` in `Volume ondo-lab_pgdata Removed` (và `ondo-lab_dpkeys`); `docker volume ls` không còn dòng nào. Image vẫn còn (`docker image ls ondo-shop-api`), nên dựng lại **không** cần build.
+
+### Dựng lại nhanh
+
+Dùng mỗi khi volume đã mất (sau `down -v`, sau khi xóa nhầm, hay khi một bài sau cần lab sạch). Image đã có từ Mốc 2 nên không build lại.
+
+1. Mở `.env`, đặt lại `ADMIN_PASSWORD` (ít nhất 16 ký tự). Volume mới là database mới: chưa có admin nào.
+2. Chạy:
+
+```powershell
+# Máy cá nhân · PowerShell 7, thư mục ondo-shop-mau
+docker compose up -d --wait db
+docker compose run --rm migrate && docker compose run --rm admin && docker compose run --rm seed && docker compose up -d --wait api web proxy
+curl.exe -s http://127.0.0.1:8080/health/ready
+```
+
+3. Xóa lại giá trị `ADMIN_PASSWORD` trong `.env`.
+
+`&&` (PowerShell 7) chỉ chạy lệnh sau khi lệnh trước thoát mã `0`: migrate lỗi thì admin, seed và API **không** chạy, đúng thứ tự an toàn của Mốc 3 mà không phải gõ `$LASTEXITCODE` từng lần.
+
+> [!success]- Kết quả mong đợi [Đã chạy 16/12/2026, trên một bản sao lab tên khác]
+> Lần lượt `Database migrations completed.`, `Admin admin@example.com created. ...`, `Demo products added.`, rồi các container `Healthy`; `ready` in `{"status":"ready"}`; `/api/v1/product` có `"total":6`. Trên trình duyệt phải **đăng nhập lại**: volume `dpkeys` (khóa cookie) cũng đã bị xóa.
+>
+> Quên bước 1 (`ADMIN_PASSWORD` trống): `Bootstrap admin refused: ... must have at least 16 characters.`, mã `2`, và chuỗi **dừng** ở đó: `seed` và `api` không chạy. Đặt mật khẩu rồi chạy lại cả dòng thứ hai (migrate chạy lại sẽ báo `No migrations were applied`, vô hại).
 
 ## Mốc 7: Ghi chép
 

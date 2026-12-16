@@ -44,7 +44,7 @@ git commit -am "Thử CI"; git push -u origin thu-ci
 Mở PR từ `thu-ci` vào `main`, xem tab **Checks**.
 
 > [!success]- Xong khi
-> PR có 3 check `backend`, `frontend`, `secrets` đều xanh. `publish` không chạy trên PR (chỉ chạy khi push vào `main`).
+> PR có 3 check `backend`, `frontend`, `secrets` đều xanh. `publish` không chạy trên PR; nó chỉ chạy trên `main` (sau merge, theo lịch đầu tháng, hoặc khi bạn bấm chạy tay).
 
 ## Mốc 3: Cổng chặn merge
 
@@ -104,7 +104,7 @@ curl.exe -s "http://localhost:8000/api/v1/product?pageSize=1"
 ```
 
 > [!info] Repo của bạn đã từng tạo bảng bằng `EnsureCreated`?
-> Migration sẽ cố tạo lại bảng đã có và lỗi `relation ... already exists` ([[Bài 8 - Database, migration và seed|Bài 8]] Quiz 1). Với dữ liệu lab, xóa hẳn và làm lại: `docker compose down -v`, rồi chạy lại thứ tự 1–6 của Lab 1 với `--no-build`.
+> Migration sẽ cố tạo lại bảng đã có và lỗi `relation ... already exists` ([[Bài 8 - Database, migration và seed|Bài 8]] Quiz 1). Với dữ liệu lab, xóa hẳn và làm lại: `docker compose down -v`, rồi làm [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy#Dựng lại nhanh|Lab 1 "Dựng lại nhanh"]]. Image `ondo-shop-api:lab` lúc này là image vừa kéo từ GHCR; Compose chỉ build khi image chưa có, nên khối đó chạy đúng image của CI.
 
 > [!success]- Kết quả mong đợi
 > Label `revision` khớp SHA commit đã merge. Migrate thoát `0`, API trả `"success":true`, `http://localhost:8000` hiện giao diện và đăng nhập admin được. `docker compose images` cho thấy `api`, `web` dùng đúng image vừa kéo. Bạn vừa chạy **đúng image** mà VPS sẽ chạy, không build gì trên máy. Muốn quay lại image tự build: `docker compose build`.

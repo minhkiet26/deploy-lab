@@ -117,7 +117,7 @@ status: chưa học
 > Embedding luôn gọi Ollama; Groq không có model embedding. Ollama không có xác thực nên chỉ mở trong mạng nội bộ. Ôn: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production|Bài 14]].
 
 > [!question]- 33. Tắt Ollama, phần nào của shop phải còn chạy, và kiểm tra bằng gì?
-> Xem hàng, đăng nhập, quản trị (Ondo-Shop thật: cả giỏ hàng, đặt hàng); `/api/v1/product` vẫn `200`, `/health/ready` vẫn `ready` vì readiness không gọi AI. Trợ lý AI chỉ báo "đang tạm nghỉ" (503). Ôn: [[Lab 6 - Bật chat AI trên VPS|Lab 6]].
+> Xem hàng, đăng nhập, quản trị (Ondo-Shop thật: cả giỏ hàng, đặt hàng); `/api/v1/product` vẫn `200`, `/health/ready` vẫn `ready` vì readiness không gọi AI. Trợ lý AI chỉ báo "đang tạm nghỉ": ô trợ lý (stream) nhận sự kiện `error` trong mã `200`, đường `POST /api/v1/ai/ask` nhận `503`. Ôn: [[Lab 6 - Bật chat AI trên VPS|Lab 6]].
 
 > [!question]- 34. Website không vào được. Kể 7 bước chẩn đoán theo tầng, và bước nào chạy ở máy bạn, bước nào trên VPS.
 > Máy bạn: DNS → TCP 443 → TLS → mã HTTP. VPS: `curl 127.0.0.1:8080/health/ready` → container/log → DB/ổ đĩa. Ôn: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]].

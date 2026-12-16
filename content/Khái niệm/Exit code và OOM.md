@@ -27,7 +27,7 @@ Kiểm tra: PowerShell `$LASTEXITCODE`; Bash `echo $?`; container đã thoát: `
 Trong một chuỗi lệnh, **luôn kiểm mã thoát trước khi chạy bước sau**. Migrate trả `1` mà vẫn bật API thì API sẽ lỗi khó hiểu hơn nhiều.
 
 ## Ví dụ Ondo-Shop
-Ollama giới hạn `mem_limit: 1g`. Tải model quá lớn → container bị giết, `OOMKilled=true`, mã 137. Shop vẫn chạy vì AI hỏng thì API trả 503 cho riêng phần AI.
+Ollama giới hạn `mem_limit: 1g`. Tải model quá lớn → container bị giết, `OOMKilled=true`, mã 137. Shop vẫn chạy vì AI hỏng thì API chỉ báo "tạm nghỉ" cho riêng phần AI (`503`, hoặc sự kiện `error` ở đường stream: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production#Phần 5. Khi nhà cung cấp AI lỗi|Bài 14 Phần 5]]).
 
 > [!warning] Hiểu sai hay gặp
 > PowerShell **không** tự dừng khi một lệnh ngoài (docker, dotnet) trả mã khác 0. Phải tự kiểm `$LASTEXITCODE` hoặc nối bằng `&&` (PowerShell 7).
