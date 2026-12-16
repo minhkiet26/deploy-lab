@@ -86,3 +86,13 @@ Kiểm tra: `node scripts/audio-check.mjs`, rồi `npm run build`.
 | 2 | "Ba tin nhắn", "Mật khẩu chỉ đọc lần đầu", chốt | tin nhắn số 2 là `APP_DB_PASSWORD`; tách rõ role `postgres` (POSTGRES_PASSWORD, chỉ `migrate` dùng) và `ondo_app` (APP_DB_PASSWORD, API dùng); sửa đúng: `ALTER ROLE ondo_app` → `.env` → `up -d --no-deps api` |
 | 9 | ví dụ `GetAll` | ghi rõ `ProductService.cs` là của Ondo-Shop thật |
 | 11 | "Kéo image, khởi động đúng thứ tự" | thêm `run --rm admin` và `nano .env` xóa `ADMIN_PASSWORD`; production không chạy seed |
+
+## Cập nhật 16/12/2026 (góp ý G1–G4 sau khi học xong): KHÔNG thu lại
+
+Bốn trang mới chỉ được trỏ từ phần chữ. Không video nào nói ngược với chúng, nên **không cần thu lại**. Khi nào thu lại các bài dưới đây vì lý do khác, có thể thêm một câu ở cảnh đã ghi:
+
+| Bài | Cảnh | Có thể thêm |
+|---|---|---|
+| 8 | "Ba vòng đời và expand–contract" | "Bảng hàng triệu dòng thì từng bước có thể khóa bảng: xem trang Migration an toàn trên bảng lớn" |
+| 12 | "Staging: có cần không" | "Khi cần làm thật: trang Thêm môi trường staging (VPS riêng, cùng một digest đi qua cả hai)" |
+| 16 | chốt "Bạn đã có gì" (câu "không đổi khi bạn chuyển lên nền tảng lớn hơn, kể cả Kubernetes") | "Bảng đối chiếu với AWS, Azure, GitLab CI, Kubernetes ở trang Mang khung này sang dự án của bạn; bài tập tốt nghiệp ở tuần 13+" |
