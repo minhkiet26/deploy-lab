@@ -63,6 +63,10 @@ Mỗi bài trả lời 3 câu hỏi:
 26. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
 27. [[Bài 16 - Khi một VPS không còn đủ]]
 
+### Sau 12 tuần (tùy chọn)
+- [[Mang khung này sang dự án của bạn]]: đọc trước khi làm bài tốt nghiệp hoặc vào một công ty.
+- [[Bài tập tốt nghiệp - Deploy một stack khác]]: một app khác trên cùng VPS, chỉ có đề và tiêu chí bằng chứng, không có lời giải.
+
 ### Tra cứu và vận hành
 - [[Bản đồ tra nhanh]]: lệnh chạy ở đâu, lệnh Compose, bí mật, cổng, file trên VPS, tài khoản.
 - [[Từ điển cho người mới]]: mỗi từ một câu bằng lời thường.

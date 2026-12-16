@@ -85,11 +85,12 @@ graph LR
 | 10 | Bài 13 | Lab 5 (cần qua một đêm) | Backup tự chạy, có cảnh báo, khôi phục được |
 | 11 | Bài 14 | Lab 6 | Trợ lý AI trên production; ba lần làm hỏng AI mà shop vẫn chạy |
 | 12 | Bài 15–16 | Diễn tập [[Dựng lại VPS từ đầu]] hoặc ít nhất một sự cố 502; ôn tập tổng | Ghi được RTO đo thật vào [[Sổ vận hành mẫu]] |
+| 13+ (tùy chọn) | [[Mang khung này sang dự án của bạn]] | [[Bài tập tốt nghiệp - Deploy một stack khác]]: một app khác (ví dụ Node + PostgreSQL) trên cùng VPS, không có lời giải | Có bằng chứng cho mọi tiêu chí A1–E4 của bài tập |
 
 Mỗi buổi: 20–30 phút đọc, 30–45 phút làm, 10 phút ghi "mình dự đoán gì, máy làm gì, vì sao khác". Kết quả khác bài thì **giữ log, đừng thay nhiều thứ cùng lúc**. Ôn tập: làm lại thẻ ôn tập trên trang chủ sau 1, 3 và 7 ngày.
 
 > [!tip] Chi phí VPS theo lịch này
-> Thuê từ tuần 6 tới tuần 12, khoảng 7 tuần, tức 2 tháng tiền VPS. Nhiều nhà cung cấp tính theo giờ: nghỉ dài thì backup, xóa VPS, khi học tiếp dựng lại theo [[Dựng lại VPS từ đầu]] (cũng là một lần diễn tập). Học xong: [[Dọn dẹp sau khóa học]].
+> Thuê từ tuần 6 tới tuần 12, khoảng 7 tuần, tức 2 tháng tiền VPS. Nhiều nhà cung cấp tính theo giờ: nghỉ dài thì backup, xóa VPS, khi học tiếp dựng lại theo [[Dựng lại VPS từ đầu]] (cũng là một lần diễn tập). Làm thêm Tuần 13+ thì giữ VPS tới khi xong bài tập tốt nghiệp. Học xong: [[Dọn dẹp sau khóa học]].
 
 > [!tip] Học nhanh hơn hoặc chậm hơn
 > Có nhiều thời gian (12–15 giờ/tuần): gộp từng cặp tuần, xong trong khoảng 6 tuần. Ít thời gian: giữ thứ tự, kéo dài mỗi tuần thành hai. Đừng đổi thứ tự các lab.

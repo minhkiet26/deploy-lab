@@ -107,6 +107,9 @@ Hỏi **trước** khi có quyền ghi vào bất cứ thứ gì. Ghi câu trả
 - **Giữ thói quen bằng chứng.** Sau mỗi bước, chỉ ra được bằng chứng như ở các lab: digest đang chạy khớp digest vừa build, `ready` trả `200`, lịch sử deploy có dòng mới.
 - **Ghi lại.** Thứ tự lệnh, chỗ bất ngờ, câu trả lời cho 18 câu hỏi trên. Lần sau bạn, hoặc người mới sau bạn, sẽ cần.
 
+> [!tip] Muốn tự kiểm mình đã chuyển được khung chưa?
+> Làm [[Bài tập tốt nghiệp - Deploy một stack khác]]: cùng khung, một ứng dụng không phải Ondo-Shop, không có lời giải.
+
 ## Liên quan
 - [[Bài 16 - Khi một VPS không còn đủ]] · [[Sổ vận hành mẫu]] · [[Bản đồ tra nhanh]]
 - [[Thêm môi trường staging]] · [[Migration an toàn trên bảng lớn]]
