@@ -25,9 +25,15 @@ Cách 2 nguy hiểm vì lệnh trông vô hại (thêm một cột cho phép nul
 
 | Bước | Kết quả |
 |---|---|
-| Phiên 1: `BEGIN; SELECT count(*) FROM orders;` rồi giữ transaction 12 giây | Giữ khóa `AccessShareLock` |
-| Phiên 2: `ALTER TABLE orders ADD COLUMN note text;` | Đứng chờ (`wait_event_type = Lock`) |
-| Phiên 3: `SELECT count(*) FROM orders WHERE id < 10;` (vốn tức thì) | **Cũng đứng chờ**, bị `statement_timeout` 3 giây cắt |
+| Phiên 1: `BEGIN; SELECT count(*) FROM orders;` và **chưa** `COMMIT` | Giữ khóa `AccessShareLock` |
+| Phiên 2: `ALTER TABLE orders ADD COLUMN note text;` | Đứng chờ (`wait_event_type = Lock`) tới khi phiên 1 `COMMIT` |
+| Phiên 3: `SET statement_timeout = '5s';` rồi `SELECT count(*) FROM orders WHERE id < 10;` (vốn tức thì) | **Cũng đứng chờ**, sau 5 giây bị cắt: `canceling statement due to statement timeout` |
+
+Phiên 3 đặt `statement_timeout` chỉ để phép thử tự dừng, không phải cách chữa. Hai biến này khác nhau:
+- `statement_timeout`: hủy lệnh nào kéo dài quá mức đặt, tính từ lúc lệnh tới server cho tới khi xong, nên gồm cả thời gian chờ khóa **[Chính thức]** ([statement_timeout](https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-STATEMENT-TIMEOUT)).
+- `lock_timeout`: chỉ hủy lệnh **chờ khóa** quá lâu (mục dưới).
+
+Không đặt `statement_timeout` thì phiên 3 cứ đứng chờ tới khi phiên 1 `COMMIT`, phiên 2 chạy xong, rồi mới trả kết quả. Kết quả đó cũng chứng minh đúng điều trên, chỉ không có dòng lỗi.
 
 ### `lock_timeout`: chịu thua sớm thay vì chặn shop
 
@@ -42,6 +48,8 @@ migrationBuilder.AddColumn<string>(name: "Note", table: "Orders", nullable: true
 ```
 
 **[Đã chạy]** với Npgsql EF Core 10.0.4. Một phiên khác giữ transaction đọc bảng `Orders`, `MigrateAsync()` báo `55P03: canceling statement due to lock timeout` sau khoảng 3 giây. Migration đó **không** được ghi vào `__EFMigrationsHistory`, nên lần chạy sau sẽ thử lại từ đầu.
+
+`SET LOCAL` chỉ có tác dụng **bên trong** transaction của migration. Migration chạy ngoài transaction (`CREATE INDEX CONCURRENTLY`, Phần 4) cần cách khác: xem hộp "`lock_timeout` cho `CREATE INDEX CONCURRENTLY`" ở Phần 4.
 
 ## 2. Thêm cột có giá trị mặc định
 
@@ -142,6 +150,19 @@ docker compose exec -T db psql -U postgres -d ondo_shop -c 'DROP INDEX CONCURREN
 
 Với EF: migration lỗi không được ghi vào lịch sử, nên lần deploy sau EF chạy lại nó. Index INVALID còn nằm đó thì lần chạy lại báo trùng tên. Vì vậy **dọn index INVALID trước rồi mới deploy lại**. Đừng "chữa" bằng `CREATE INDEX CONCURRENTLY IF NOT EXISTS`: lệnh đó thấy tên đã có thì bỏ qua, và bạn giữ luôn index hỏng.
 
+> [!info] `lock_timeout` cho `CREATE INDEX CONCURRENTLY`?
+> `CREATE INDEX CONCURRENTLY` cũng phải **chờ**: các transaction đang sửa bảng phải kết thúc trước thì nó mới xong. Nhưng khác `ALTER TABLE`, trong lúc nó chờ thì đọc, ghi bình thường **không bị chặn**. **[Đã chạy]**: một transaction giữ 12 giây sau khi `UPDATE` một dòng. `CREATE INDEX CONCURRENTLY` chờ (`wait_event = virtualxid`) khoảng 11 giây, trong lúc đó một `SELECT`, `UPDATE`, `INSERT` khác vẫn xong trong 1–2 ms. Vì vậy với lệnh này, `lock_timeout` là **tùy chọn**, không cần như với `ALTER TABLE`.
+>
+> Nếu vẫn muốn giới hạn thời gian chờ, **[Đã chạy]** với Npgsql EF Core 10.0.4 (transaction kia giữ 15 giây):
+>
+> | Cách viết trong migration | Kết quả |
+> |---|---|
+> | `Sql("SET LOCAL lock_timeout = '3s';", suppressTransaction: true)` rồi `CREATE INDEX CONCURRENTLY` | **Không tác dụng** (ngoài transaction): chờ đủ khoảng 13 giây rồi xong |
+> | `Sql("SET lock_timeout = '3s'; CREATE INDEX CONCURRENTLY …", suppressTransaction: true)` (hai câu một lệnh) | **Lỗi ngay**: `25001: CREATE INDEX CONCURRENTLY cannot be executed within a pipeline` |
+> | Ba lệnh `Sql(…, suppressTransaction: true)` riêng: `SET lock_timeout = '3s';` → `CREATE INDEX CONCURRENTLY …` → `RESET lock_timeout;` | Có tác dụng: `55P03 … lock timeout` sau 3,6 giây. **Nhưng để lại index `INVALID`**, lần chạy sau báo `42P07: relation … already exists` |
+>
+> Dùng cách thứ ba thì nhớ hai điều: có `RESET` ở cuối (`SET` không `LOCAL` giữ nguyên cho các lệnh sau trên cùng kết nối), và khi nó chịu thua thì **dọn index INVALID** như trên rồi mới deploy lại.
+
 ## 5. Lấp dữ liệu theo lô
 
 Đây là bước 2 "chuyển dữ liệu" của expand–contract ở [[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8]]. Với bảng `Products` vài dòng, một câu `UPDATE` trong migration là đủ. Với bảng lớn, một câu `UPDATE` khóa **mọi dòng nó sửa** tới khi xong.
@@ -150,7 +171,7 @@ Với EF: migration lỗi không được ghi vào lịch sử, nên lần deplo
 
 | Cách | Tổng thời gian | Trong lúc chạy, phiên khác `UPDATE ... WHERE id = 5` (`lock_timeout = '2s'`) |
 |---|---|---|
-| Một câu `UPDATE orders SET kenh3 = 'web';` | 9,3 giây | **Bị chặn**: `canceling statement due to lock timeout` |
+| Một câu `UPDATE orders SET kenh = 'web';` | 9,3 giây | **Bị chặn**: `canceling statement due to lock timeout` |
 | Theo lô 50 000 dòng (mẫu bên dưới), mỗi lô một transaction | 16,8 giây khi không nghỉ giữa các lô; chậm hơn khi có nghỉ (lần đo song song không bấm giờ) | Xong ngay: 1,2 ms (lần chạy có nghỉ 0,1 giây giữa các lô) |
 
 Mẫu theo lô. Hai điều kiện **bắt buộc**:
@@ -178,8 +199,14 @@ END $$;
 `COMMIT` trong khối `DO` được phép khi khối đó chạy ở cấp cao nhất **[Chính thức]** ([PL/pgSQL: Transaction Management](https://www.postgresql.org/docs/17/plpgsql-transactions.html)). **[Đã chạy]**: đặt cùng khối đó sau `BEGIN;` thì PostgreSQL báo `invalid transaction termination`.
 
 Hai hệ quả:
-- **Đừng đặt vòng lặp này trong migration EF.** Migration chạy trong transaction (Phần 4), nên `COMMIT` sẽ báo lỗi như trên. Lấp dữ liệu là **một bước riêng sau deploy**: chạy tay qua `psql` (như lệnh ở Bài 12 dùng `docker compose exec -T db psql`), hoặc một lệnh riêng của app giống `--seed`.
+- **Đừng đặt vòng lặp này trong migration EF**, kể cả khi làm được. Lấp dữ liệu là **một bước riêng sau deploy**: chạy tay qua `psql` (như lệnh ở Bài 12 dùng `docker compose exec -T db psql`), hoặc một lệnh riêng của app giống `--seed-demo`. Lý do ở hộp ngay dưới.
 - **Đi theo khoảng `id`, đừng chỉ `LIMIT`.** **[Đã chạy]** cách `WHERE id IN (SELECT id FROM orders WHERE kenh IS NULL LIMIT 50000)` cũng đúng, nhưng mỗi lô phải quét lại từ đầu bảng để tìm dòng còn null. Trên máy thử nó mất 30,6 giây (trong đó 4 giây là nghỉ giữa 40 lô), so với 16,8 giây theo khoảng `id` (không nghỉ).
+
+> [!question] Phần 4 có `suppressTransaction: true`. Sao không đặt vòng lặp vào migration?
+> **Về kỹ thuật thì chạy được.** **[Đã chạy]** với Npgsql EF Core 10.0.4: `migrationBuilder.Sql(khối DO có COMMIT, suppressTransaction: true)` lấp xong 1 triệu dòng, không lỗi. Nó không lỗi `invalid transaction termination` vì không có transaction nào bọc ngoài. Nhưng có ba lý do để không làm:
+> 1. **Sai thứ tự với expand–contract.** Script deploy chạy pha `migrate` **trước** pha `rollout` ([[Bài 12 - CD tự động qua SSH|Bài 12]] Phần 2). Lúc vòng lặp chạy, **app cũ** vẫn đang nhận khách và vẫn tạo dòng mới với cột mới bằng null. Vòng lặp xong, các dòng đó vẫn null. Hộp cảnh báo dưới đây giải thích thứ tự đúng.
+> 2. **Bị cắt sau 30 giây.** **[Đã chạy]**: một vòng lặp 35 giây trong migration bị EF hủy đúng ở giây thứ 30 (`CommandTimeout='30'`, lỗi `Timeout during reading attempt`). Migration không được ghi vào lịch sử, nên deploy sau lại chạy lại từ đầu. Bảng thật lấp mất nhiều phút, sẽ không bao giờ xong. Tăng thời gian chờ thì gặp lý do 3.
+> 3. **Giữ khóa deploy suốt thời gian lấp.** Pha `migrate` nằm trong `flock` của `ondo-deploy-release`. Lượt deploy sau bị từ chối (mã 75), còn `ondo-backup` đêm đó chờ khóa tối đa 15 phút (`flock -w 900`) rồi mới bỏ cuộc. Ngoài ra, production vẫn chạy bản cũ cho tới khi lấp xong.
 
 > [!warning] App mới phải tự ghi cột mới trước khi lấp
 > Thứ tự đúng theo expand–contract: release có migration thêm cột **và** code ghi cột đó cho dòng mới → deploy → **sau đó** chạy vòng lặp cho dòng cũ → kiểm `SELECT count(*) FROM orders WHERE kenh IS NULL;` bằng `0` → release sau mới đặt NOT NULL (Phần 3).
@@ -193,7 +220,7 @@ Hai hệ quả:
 | Thêm cột có mặc định volatile | Ghi lại cả bảng trong lúc khóa | Cột null → lấp theo lô → đặt mặc định → NOT NULL |
 | `SET NOT NULL` | Quét cả bảng trong lúc khóa | `CHECK ... NOT VALID` → `VALIDATE` → `SET NOT NULL` → bỏ CHECK |
 | Tạo index | Chặn mọi ghi trong lúc build | `CREATE INDEX CONCURRENTLY`, một mình một migration, `suppressTransaction: true` |
-| Sửa dữ liệu hàng loạt | Khóa mọi dòng tới khi xong | Theo lô, tự loại dòng đã làm, mỗi lô một transaction, ngoài migration |
+| Sửa dữ liệu hàng loạt | Khóa mọi dòng tới khi xong | Theo lô, tự loại dòng đã làm, mỗi lô một transaction, ngoài migration, **sau** khi app mới đã chạy |
 | Đổi tên hoặc xóa cột | App cũ lỗi ngay, rollback không cứu | Expand–contract ([[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8]]) |
 
 Trước khi deploy migration lên bảng lớn: **chạy thử trên một bản sao dữ liệu cỡ thật** (restore `pre-deploy-*.dump` vào một container riêng như diễn tập ở [[Bài 13 - Rollback, backup và khôi phục|Bài 13]]) và đo thời gian. Bảng nhỏ trên máy bạn không nói lên gì.
@@ -205,7 +232,8 @@ Container tạm, không đụng volume nào của lab:
 ```powershell
 # Máy cá nhân · PowerShell
 docker run -d --name mig-thu -e POSTGRES_PASSWORD=thu postgres:17
-Start-Sleep 5
+# Chờ server THẬT (nghe TCP), không chờ server tạm lúc khởi tạo (chỉ nghe socket)
+do { Start-Sleep 1; docker exec mig-thu pg_isready -h 127.0.0.1 -U postgres *> $null } until ($LASTEXITCODE -eq 0)
 @'
 CREATE TABLE orders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int NOT NULL);
 INSERT INTO orders (customer_id) SELECT (random()*50000)::int FROM generate_series(1,2000000);
@@ -218,16 +246,52 @@ SELECT pg_relation_filenode('orders');
 '@ | docker exec -i mig-thu psql -U postgres -X
 ```
 
-1. Dự đoán trước: số `filenode` đổi sau lệnh nào? Chạy để kiểm.
-2. Làm lại Phần 3 với `SET client_min_messages = debug1;` và tìm dòng `sufficient to prove`.
-3. Mở hai cửa sổ PowerShell, làm lại bảng ở Phần 1 (`docker exec -it mig-thu psql -U postgres`), rồi lặp lại với `SET lock_timeout = '3s';` ở phiên `ALTER`.
-4. Dọn: `docker rm -f -v mig-thu`.
+**Bước 1.** Trước khi chạy khối trên, dự đoán: số `filenode` đổi sau lệnh nào? Chạy để kiểm.
+
+**Bước 2.** NOT NULL theo cách an toàn. Bảng thử chưa có cột `ma_vung`. Dòng đầu thêm cột đó **cho phép null nhưng có mặc định hằng số**: theo Phần 2, mọi dòng cũ đều có giá trị `VN` mà không phải ghi lại bảng. Thiếu mặc định thì cột toàn null, `VALIDATE` sẽ báo lỗi.
+
+```powershell
+# Máy cá nhân · PowerShell
+@'
+ALTER TABLE orders ADD COLUMN ma_vung text DEFAULT 'VN';
+SELECT count(*) FILTER (WHERE ma_vung IS NULL) AS con_null FROM orders;
+SET client_min_messages = debug1;
+ALTER TABLE orders ADD CONSTRAINT ma_vung_not_null CHECK (ma_vung IS NOT NULL) NOT VALID;
+ALTER TABLE orders VALIDATE CONSTRAINT ma_vung_not_null;
+ALTER TABLE orders ALTER COLUMN ma_vung SET NOT NULL;
+ALTER TABLE orders DROP CONSTRAINT ma_vung_not_null;
+'@ | docker exec -i mig-thu psql -U postgres -X
+```
+
+Mong đợi: `con_null` bằng `0`; sau `VALIDATE` có `verifying table "orders"`; sau `SET NOT NULL` có `sufficient to prove`.
+
+**Bước 3.** Hàng chờ khóa. Mở **ba** cửa sổ PowerShell, mỗi cửa sổ gõ `docker exec -it mig-thu psql -U postgres`, rồi làm đúng thứ tự:
+
+| Thứ tự | Cửa sổ | Gõ | Mong đợi |
+|---|---|---|---|
+| 1 | 1 | `BEGIN;` rồi `SELECT count(*) FROM orders;` (chưa `COMMIT`) | Trả số dòng, transaction còn mở |
+| 2 | 2 | `ALTER TABLE orders ADD COLUMN note text;` | Đứng im |
+| 3 | 3 | `SET statement_timeout = '5s';` rồi `SELECT count(*) FROM orders WHERE id < 10;` | Đứng im, sau 5 giây: `canceling statement due to statement timeout` |
+| 4 | 1 | `COMMIT;` | Cửa sổ 2 xong ngay: `ALTER TABLE` |
+
+Lượt hai, có `lock_timeout`:
+
+| Thứ tự | Cửa sổ | Gõ | Mong đợi |
+|---|---|---|---|
+| 1 | 1 | `BEGIN;` rồi `SELECT count(*) FROM orders;` | Như trên |
+| 2 | 2 | `SET lock_timeout = '3s';` rồi `ALTER TABLE orders ADD COLUMN note2 text;` | Sau 3 giây: `canceling statement due to lock timeout` |
+| 3 | 3 | `RESET statement_timeout;` rồi **ngay sau bước 2** `SELECT count(*) FROM orders WHERE id < 10;` | Đứng chờ một chút, rồi trả `9` ngay khi cửa sổ 2 chịu thua |
+| 4 | 1 | `COMMIT;` | |
+
+**[Đã chạy]** cả ba bước đúng nguyên văn trên `postgres:17`, ba phiên chạy song song: bước 3 lượt một, cửa sổ 3 bị cắt ở 5,1 giây; lượt hai, cửa sổ 2 chịu thua ở 3,1 giây và cửa sổ 3 trả `9` ngay sau đó.
+
+**Bước 4.** Dọn: `docker rm -f -v mig-thu`.
 
 > [!todo] Tiêu chí hoàn thành
 > - [ ] Chỉ ra được lệnh nào ghi lại bảng bằng số `filenode`.
 > - [ ] Thấy được dòng `sufficient to prove` khi đặt NOT NULL theo cách an toàn.
 > - [ ] Tự gây được cảnh `SELECT` bị kẹt sau `ALTER TABLE`, rồi gỡ được bằng `lock_timeout`.
-> - [ ] Giải thích được vì sao vòng lặp theo lô không nằm trong migration EF.
+> - [ ] Giải thích được vì sao vòng lặp theo lô không nằm trong migration EF, dù `suppressTransaction` làm nó chạy được.
 
 ## Liên quan
 - [[Bài 8 - Database, migration và seed]] · [[Bài 12 - CD tự động qua SSH]] · [[Bài 13 - Rollback, backup và khôi phục]]
