@@ -101,7 +101,7 @@ Những thứ **gắn với một tiến trình** (hoặc một máy), ở dự 
 - Backup đã restore thử; RPO/RTO có con số.
 - Giám sát từ ngoài, quy trình chẩn đoán, sổ vận hành.
 
-Những thứ này **không đổi** khi chuyển lên nền tảng lớn hơn; chỉ có nơi chạy container thay đổi.
+Những thứ này **không đổi** khi chuyển lên nền tảng lớn hơn; chỉ có nơi chạy container thay đổi. Bảng đối chiếu từng thứ trên với AWS, Azure, GitLab CI, Kubernetes, và các câu nên hỏi khi vào một công ty: [[Mang khung này sang dự án của bạn]]. Thêm staging cho dự án của bạn: [[Thêm môi trường staging]].
 
 ## Tóm tắt nhớ nhanh
 
