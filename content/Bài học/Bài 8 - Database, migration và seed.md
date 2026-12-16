@@ -203,6 +203,9 @@ Rollback image API **không** hoàn tác cột đã xóa hay dữ liệu đã đ
 
 Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm bạn luôn có ít nhất một bản trước để rollback ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]], [[Expand–contract]]).
 
+> [!tip] Bảng có hàng triệu dòng?
+> `Products` chỉ vài dòng nên `UPDATE` một lần là đủ. Bảng lớn thì từng bước trên có thể khóa bảng: thêm cột có mặc định, đặt NOT NULL, tạo index, lấp dữ liệu. Cách làm an toàn (có số đo trên `postgres:17`) ở [[Migration an toàn trên bảng lớn]].
+
 ## Tóm tắt nhớ nhanh
 
 - `postgres` cho migration/backup; `ondo_app` cho API, quyền đọc ghi bảng.

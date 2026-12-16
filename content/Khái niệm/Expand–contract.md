@@ -35,4 +35,4 @@ Trong suốt v2–v3, rollback về bản trước vẫn an toàn vì cột cũ 
 [Martin Fowler: Parallel Change](https://martinfowler.com/bliki/ParallelChange.html)
 
 ## Liên quan
-- [[Migration]] · [[Rollback]] · [[Bài 13 - Rollback, backup và khôi phục]] · [[Bài 8 - Database, migration và seed]]
+- [[Migration]] · [[Rollback]] · [[Bài 13 - Rollback, backup và khôi phục]] · [[Bài 8 - Database, migration và seed]] · [[Migration an toàn trên bảng lớn]]
