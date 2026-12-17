@@ -85,6 +85,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line-2); border-bottom-wid
 .kind { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); margin-left: auto; white-space: nowrap; }
 .kind-lesson { background: var(--blue-soft); color: var(--blue); }
 .kind-lab { background: var(--warn-soft); color: var(--warn); }
+.kind-drill { background: var(--bad-soft); color: var(--bad); }
 .kind-project { background: var(--violet-soft); color: var(--violet); }
 .kind-guide { background: var(--violet-soft); color: var(--violet); }
 .kind-concept { background: var(--accent-soft); color: var(--accent); }

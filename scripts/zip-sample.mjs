@@ -5,7 +5,8 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { deflateRawSync, crc32 } from 'node:zlib';
 
-const SKIP_DIR = new Set(['bin', 'obj', 'node_modules', 'dist', '.vs', '.idea']);
+// su-co: thư mục làm việc của drills/drill.ps1 (có .env ngẫu nhiên và đáp án ca đang diễn tập)
+const SKIP_DIR = new Set(['bin', 'obj', 'node_modules', 'dist', '.vs', '.idea', 'su-co']);
 const SKIP_FILE = (name) => name === '.env' || (name.startsWith('.env.') && name !== '.env.example') || /\.(dump|age|user)$/.test(name);
 const BINARY = /\.(png|jpe?g|gif|ico|webp|zip|gz)$/i;
 

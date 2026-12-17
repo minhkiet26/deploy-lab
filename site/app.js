@@ -46,7 +46,7 @@
   });
 
   // ---------- tiến độ bài ----------
-  const TRACKED = ['lesson', 'lab', 'project', 'roadmap'];
+  const TRACKED = ['lesson', 'lab', 'project', 'roadmap', 'drill'];
   if (TRACKED.includes(KIND)) {
     if (!S.status[PAGE]) S.status[PAGE] = 'doing';
     S.last = PAGE;

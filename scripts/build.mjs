@@ -36,11 +36,11 @@ function walk(dir) {
 
 const KIND = {
   'bài học': 'lesson', lab: 'lab', 'khái niệm': 'concept', 'ôn tập': 'review',
-  'mục lục': 'index', 'lộ trình': 'roadmap', 'dự án': 'project', 'hướng dẫn': 'guide',
+  'mục lục': 'index', 'lộ trình': 'roadmap', 'dự án': 'project', 'hướng dẫn': 'guide', 'diễn tập': 'drill',
 };
 const KIND_LABEL = {
   lesson: 'Bài học', lab: 'Lab thực hành', concept: 'Khái niệm', review: 'Ôn tập', index: 'Mục lục',
-  roadmap: 'Lộ trình', project: 'Dự án', guide: 'Hướng dẫn', canvas: 'Sơ đồ', ref: 'Tham khảo',
+  roadmap: 'Lộ trình', project: 'Dự án', guide: 'Hướng dẫn', canvas: 'Sơ đồ', ref: 'Tham khảo', drill: 'Diễn tập',
 };
 
 // ---------- nạp trang ----------
@@ -365,7 +365,7 @@ for (const page of pages) {
   if (page.kind === 'concept') {
     const d = /\*\*Định nghĩa:\*\*\s*(.+)/.exec(page.body);
     if (d) { ctx.inCallout = 1; popovers[page.slug] = { t: page.title, k: 'Khái niệm', d: stripTags(inline(d[1])) }; }
-  } else if (['lesson', 'lab', 'project'].includes(page.kind)) {
+  } else if (['lesson', 'lab', 'project', 'drill'].includes(page.kind)) {
     const a = /^> \[!abstract\][^\n]*\n>\s*(.+)/m.exec(page.body);
     if (a) popovers[page.slug] = { t: page.title, k: KIND_LABEL[page.kind], d: stripTags(inline(a[1])) };
   }
@@ -477,7 +477,7 @@ function pageMain(page) {
   const crumbs = `<div class="crumbs"><a href="index.html">Khóa học</a>${g ? ` <span>/</span> ${esc(g.title)}` : page.kind === 'concept' ? ` <span>/</span> Khái niệm <span>/</span> ${esc(page.fm.nhom || '')}` : ''}<span class="kind kind-${page.kind}">${KIND_LABEL[page.kind]}</span></div>`;
 
   let finish = '';
-  if (['lesson', 'lab', 'project'].includes(page.kind)) {
+  if (['lesson', 'lab', 'project', 'drill'].includes(page.kind)) {
     finish = `<section class="finish" data-quiz="${page.quizCount}" data-tasks="${page.taskCount}">
 <h2 id="hoan-thanh">Tổng kết của bạn</h2>
 <div class="finish-stats">
@@ -500,7 +500,7 @@ function pageMain(page) {
 
   let back = '';
   if (page.kind === 'concept' && backlinks.has(page)) {
-    const list = [...backlinks.get(page)].filter((p) => ['lesson', 'lab', 'project'].includes(p.kind)).sort((a, b) => course.indexOf(a) - course.indexOf(b));
+    const list = [...backlinks.get(page)].filter((p) => ['lesson', 'lab', 'project', 'drill'].includes(p.kind)).sort((a, b) => course.indexOf(a) - course.indexOf(b));
     if (list.length) back = `<div class="backlinks"><h2 id="xuat-hien-o">Khái niệm này xuất hiện ở</h2>${list.map((p) => `<a class="wl" data-p="${p.slug}" href="${p.slug}.html">${esc(p.title)}</a>`).join('')}</div>`;
   }
 

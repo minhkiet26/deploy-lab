@@ -12,3 +12,5 @@ backups/
 .idea/
 *.user
 migration-review.sql
+# Môi trường diễn tập do drills/drill.ps1 tạo (có .env và đáp án): không bao giờ commit
+drills/su-co/

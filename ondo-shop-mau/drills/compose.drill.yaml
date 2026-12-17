@@ -1,0 +1,119 @@
+# Bản gốc cho môi trường diễn tập sự cố. KHÔNG sửa file này.
+# drill.ps1 chép nó thành drills/su-co/compose.yaml rồi "cài lỗi" vào bản chép.
+# Project riêng: tên, mạng, cổng và volume đều khác lab của Lab 1 (ondo-lab), nên không đụng dữ liệu của lab.
+#   proxy (trang đầy đủ): http://localhost:18000    api (kiểm tra trực tiếp): http://127.0.0.1:18080
+#   mạng 172.30.72.0/24 · volume ondo-drill_pgdata, ondo-drill_dpkeys
+
+name: ondo-drill
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: Production
+  Deployment__Release: ${RELEASE_ID:-drill-v1}
+  AllowedHosts: "localhost;127.0.0.1"
+  ReverseProxy__KnownProxy: 172.30.72.10
+  Ai__Enabled: ${AI_ENABLED:-false}
+  Ollama__BaseUrl: http://ollama:11434
+  Ollama__TimeoutSeconds: 10
+
+x-logging: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ondo_shop
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Chưa đặt POSTGRES_PASSWORD trong .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Chưa đặt APP_DB_PASSWORD trong .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../../deploy/init-db.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U postgres -d ondo_shop"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [appnet]
+    logging: *logs
+
+  api:
+    image: ondo-shop-api:drill
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+    volumes:
+      - dpkeys:/keys
+    ports: ["127.0.0.1:18080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  migrate:
+    image: ondo-shop-api:drill
+    profiles: [tools]
+    command: [--migrate]
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=postgres;Password=${POSTGRES_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  admin:
+    image: ondo-shop-api:drill
+    profiles: [tools]
+    command: [--bootstrap-admin]
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+      Bootstrap__AdminEmail: ${ADMIN_EMAIL:-}
+      Bootstrap__AdminPassword: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  seed:
+    image: ondo-shop-api:drill
+    profiles: [tools]
+    command: [--seed-demo]
+    environment:
+      <<: *api-env
+      ConnectionStrings__PostgresSql: Host=db;Port=5432;Database=ondo_shop;Username=ondo_app;Password=${APP_DB_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [appnet]
+    logging: *logs
+
+  web:
+    image: ondo-shop-web:drill
+    restart: unless-stopped
+    networks: [appnet]
+    logging: *logs
+
+  proxy:
+    image: nginx:1.30-alpine
+    restart: unless-stopped
+    volumes:
+      - ./proxy.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ["127.0.0.1:18000:80"]
+    depends_on: [api, web]
+    networks:
+      appnet: { ipv4_address: 172.30.72.10 }
+    logging: *logs
+
+volumes:
+  pgdata:
+  dpkeys:
+
+networks:
+  appnet:
+    ipam:
+      config:
+        - subnet: 172.30.72.0/24

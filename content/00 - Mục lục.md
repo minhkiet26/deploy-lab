@@ -34,34 +34,39 @@ Mỗi bài trả lời 3 câu hỏi:
 5. [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]]
 6. [[Bài 3 - Docker Compose và vòng đời container]]
 7. [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy]]: cả shop chạy bằng vài lệnh, đăng nhập admin được, dữ liệu còn sau khi tạo lại container.
+8. [[Diễn tập sự cố và tự đánh giá - Chặng 1]]: script cài lỗi ẩn vào một bản shop riêng, bạn tự tìm và sửa; cuối trang là bài tự đánh giá chặng.
 
 ### Chặng 2: VPS và mạng
-8. [[Bài 4 - Từ Render đến VPS]]
-9. [[Bài 5 - DNS, HTTPS và reverse proxy]]
-10. [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]]
+9. [[Bài 4 - Từ Render đến VPS]]
+10. [[Bài 5 - DNS, HTTPS và reverse proxy]]
+11. [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]]
+12. [[Diễn tập sự cố và tự đánh giá - Chặng 2]]: khoanh vùng lỗi theo chặng (Nginx, API, firewall).
 
 ### Chặng 3: Sẵn sàng phát hành
-11. [[Git tối thiểu cho khóa này]]
-12. [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]]
-13. [[Bài 8 - Database, migration và seed]]
-14. [[Bài 9 - CI-CD là gì và vì sao cần]]
-15. [[Bài 10 - CI với GitHub Actions và GHCR]]
-16. [[Lab 2 - CI đầu tiên và image trên GHCR]]: PR có CI chặn lỗi; merge xong thì image `api` và `web` nằm trên GHCR, kéo về chạy được.
+13. [[Git tối thiểu cho khóa này]]
+14. [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]]
+15. [[Bài 8 - Database, migration và seed]]
+16. [[Bài 9 - CI-CD là gì và vì sao cần]]
+17. [[Bài 10 - CI với GitHub Actions và GHCR]]
+18. [[Lab 2 - CI đầu tiên và image trên GHCR]]: PR có CI chặn lỗi; merge xong thì image `api` và `web` nằm trên GHCR, kéo về chạy được.
+19. [[Diễn tập sự cố và tự đánh giá - Chặng 3]]: khóa phiên, migration lỗi, quên migrate, health check nói dối.
 
 ### Chặng 4: Deploy từ registry
-17. [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
-18. [[Dự án khởi động - Tự deploy chính trang học này]]: đi hết đường ống trên một trang không có dữ liệu (Mốc 0–3 bây giờ, Mốc 4–5 sau Bài 12).
-19. [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR]]: shop chạy trên tên miền thật, có HTTPS, VPS chỉ kéo image.
-20. [[Bài 12 - CD tự động qua SSH]]
-21. [[Lab 4 - CD tự động và diễn tập rollback]]: merge một dòng chữ, xem nó tự lên production, rồi lùi lại.
+20. [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
+21. [[Dự án khởi động - Tự deploy chính trang học này]]: đi hết đường ống trên một trang không có dữ liệu (Mốc 0–3 bây giờ, Mốc 4–5 sau Bài 12).
+22. [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR]]: shop chạy trên tên miền thật, có HTTPS, VPS chỉ kéo image.
+23. [[Bài 12 - CD tự động qua SSH]]
+24. [[Lab 4 - CD tự động và diễn tập rollback]]: merge một dòng chữ, xem nó tự lên production, rồi lùi lại.
+25. [[Diễn tập sự cố và tự đánh giá - Chặng 4]]: nghiệm thu cấu hình có lỗi ẩn; đọc lỗi HTTPS, SSH và deploy.
 
 ### Chặng 5: Vận hành
-22. [[Bài 13 - Rollback, backup và khôi phục]]
-23. [[Lab 5 - Backup tự động và diễn tập khôi phục]]: backup mã hóa mỗi đêm ra ngoài VPS, có cảnh báo, đã khôi phục thử.
-24. [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
-25. [[Lab 6 - Bật chat AI trên VPS]]: trợ lý AI chạy trên production, không mở cổng Ollama, shop vẫn bán được khi AI lỗi.
-26. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
-27. [[Bài 16 - Khi một VPS không còn đủ]]
+26. [[Bài 13 - Rollback, backup và khôi phục]]
+27. [[Lab 5 - Backup tự động và diễn tập khôi phục]]: backup mã hóa mỗi đêm ra ngoài VPS, có cảnh báo, đã khôi phục thử.
+28. [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
+29. [[Lab 6 - Bật chat AI trên VPS]]: trợ lý AI chạy trên production, không mở cổng Ollama, shop vẫn bán được khi AI lỗi.
+30. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
+31. [[Bài 16 - Khi một VPS không còn đủ]]
+32. [[Diễn tập sự cố và tự đánh giá - Chặng 5]]: rollback khi schema đã đổi, khôi phục sai thứ tự, ổ đầy, OOM, khóa database, mất máy chủ.
 
 ### Sau 12 tuần (tùy chọn)
 - [[Mang khung này sang dự án của bạn]]: đọc trước khi làm bài tốt nghiệp hoặc vào một công ty.
