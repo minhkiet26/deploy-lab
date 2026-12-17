@@ -38,8 +38,20 @@ cd ../..                             # về ondo-shop-mau
 ./drills/drill.ps1 -Check
 ```
 
+> [!warning] Lần đầu chạy báo `is not digitally signed`?
+> Bạn lấy dự án từ file `du-an-mau.zip` (Lab 1). Windows đánh dấu mọi file giải nén từ ZIP tải trên mạng, và PowerShell mặc định (`RemoteSigned`) từ chối chạy script mang dấu đó [Đã chạy 17/12/2026]:
+> ```text
+> File ...\drill.ps1 cannot be loaded. The file ...\drill.ps1 is not digitally signed. You cannot run this script on the current system.
+> ```
+> Gỡ dấu cho **đúng thư mục** `drills` của khóa, không hạ chính sách của cả máy (không cần đọc script trước, vì nó chứa đáp án):
+> ```powershell
+> # Máy cá nhân · PowerShell 7, thư mục ondo-shop-mau
+> Get-ChildItem .\drills -Recurse -File | Unblock-File
+> ```
+> Lấy dự án bằng `git clone` thì không gặp lỗi này **[Chính thức]** ([about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies)).
+
 - Trang đầy đủ (qua Nginx): `http://localhost:18000`. API gọi thẳng: `http://127.0.0.1:18080`. Mạng `172.30.72.0/24`, volume `ondo-drill_pgdata` và `ondo-drill_dpkeys`.
-- Mật khẩu admin của môi trường diễn tập nằm trong `drills/su-co/.dien-tap.json` (chỉ dùng cho `-Check`). Mọi bí mật ở đây là ngẫu nhiên, tạo mới mỗi lần, và `su-co/` không vào Git.
+- Script in email và mật khẩu admin của môi trường diễn tập ngay dưới triệu chứng, để bạn tự đăng nhập khi cần thấy lỗi (ca 10, ca nt1). Đừng mở `drills/su-co/.dien-tap.json`: ngoài tài khoản, file đó còn ghi số ca đang diễn tập. Mọi bí mật ở đây là ngẫu nhiên, tạo mới mỗi lần, và `su-co/` không vào Git.
 - **Đừng mở** `drill.ps1` và `compose.drill.yaml` trước khi xong ca: hai file đó chứa lỗi và đáp án. Có bạn học cùng thì nhờ họ chạy `-Chang N -Ca X` giúp, bạn chỉ nhận triệu chứng.
 
 > [!warning] Tiêu chí chung của `-Check`

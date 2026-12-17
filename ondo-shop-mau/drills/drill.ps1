@@ -606,6 +606,7 @@ switch ($PSCmdlet.ParameterSetName) {
     Say "`nXong. Không có lỗi nào được cài." Green
     Say "Thư mục làm việc: $Ws (project ondo-drill)" Gray
     Say '  Trang: http://localhost:18000 · API trực tiếp: http://127.0.0.1:18080' Gray
+    Say "  Admin: $($S.AdminEmail) / $($S.AdminPassword)" Gray
     Say '  Kiểm: ./drills/drill.ps1 -Check · Xóa khi xong: ./drills/drill.ps1 -Reset' Gray
   }
   'Chang' {
@@ -635,6 +636,7 @@ switch ($PSCmdlet.ParameterSetName) {
     Say "`nThư mục làm việc: $Ws" Gray
     Say '  cd vào đó rồi dùng docker compose như bình thường (project ondo-drill).' Gray
     Say '  Trang: http://localhost:18000 · API trực tiếp: http://127.0.0.1:18080' Gray
+    Say "  Admin (khi cần đăng nhập để thấy triệu chứng): $($S.AdminEmail) / $($S.AdminPassword)" Gray
     Say "  Thời gian gợi ý: $($case.Phut) phút. Ghi lại: triệu chứng → giả thuyết → kiểm chứng → nguyên nhân gốc → sửa → xác minh." Gray
     Say "`nXong thì chạy: ./drills/drill.ps1 -Check" Cyan
   }
