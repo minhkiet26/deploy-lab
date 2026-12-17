@@ -25,6 +25,7 @@ Trang này và bốn trang chặng sau dùng chung một script: `ondo-shop-mau/
 | `./drills/drill.ps1 -Chang 1 -Ca 4` | Chọn đích danh ca 4 (người thứ hai chọn giúp bạn, hoặc khi làm phần E) |
 | `./drills/drill.ps1 -Check` | Chạy tiêu chí khôi phục, in từng dòng ĐẠT/CHƯA ĐẠT và thời gian bạn đã dùng |
 | `./drills/drill.ps1 -DapAn` | In đáp án tóm tắt của ca đang diễn tập. **Chỉ mở khi đã `-Check` ĐẠT và viết xong báo cáo** |
+| `./drills/drill.ps1 -Sach` | Dựng môi trường diễn tập **không** cài lỗi, để tự khám phá hay đo tải ([[Bài 16 - Khi một VPS không còn đủ|Bài 16]] Bài tập 4). `-Check` vẫn dùng được |
 | `./drills/drill.ps1 -Reset` | Xóa môi trường diễn tập: `down -v` cho project `ondo-drill` và `ondo-drill-moi`, xóa thư mục `drills/su-co/`. Không đụng project nào khác |
 
 ```powershell

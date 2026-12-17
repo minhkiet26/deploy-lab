@@ -246,6 +246,18 @@ Resolve-DnsName TEN_MIEN -Type NS
 
 Ghi lại: IP nào, nameserver là của nhà cung cấp nào, TTL bao nhiêu.
 
+> [!success]- Ví dụ [Đã chạy 17/12/2026] với `example.com` (tên miền dành cho ví dụ, ai tra cũng được)
+> ```text
+> Name        Type TTL Section IPAddress
+> example.com A    99  Answer  104.20.23.154
+> example.com A    99  Answer  172.66.147.243
+>
+> Name        Type TTL   Section NameHost
+> example.com NS   74395 Answer  hera.ns.cloudflare.com
+> example.com NS   74395 Answer  elliott.ns.cloudflare.com
+> ```
+> Hai bản ghi A: tên này trỏ tới hai IP. Bản ghi NS cho biết nơi sửa DNS là Cloudflare, dù tên miền mua ở đâu cũng vậy (Phần 1). TTL là số giây còn lại trong bộ nhớ đệm của máy chủ DNS bạn hỏi, nên lần tra sau thấy số nhỏ hơn; IP và TTL của bạn có thể khác.
+
 ### Bài tập 2: Đoán tầng lỗi
 Với mỗi triệu chứng, ghi tầng lỗi đầu tiên cần kiểm tra:
 1. `curl: (6) Could not resolve host`
@@ -256,6 +268,15 @@ Với mỗi triệu chứng, ghi tầng lỗi đầu tiên cần kiểm tra:
 
 > [!success]- Đối chiếu
 > 1. DNS. 2. Firewall/route/IP (nhà cung cấp hoặc UFW). 3. `server_name` sai hoặc site chưa enable. 4. Timeout proxy với upstream chạy lâu (`proxy_read_timeout`, streaming). 5. Frontend gọi URL `http://` trên trang `https://`: sửa URL API lúc build.
+>
+> Hai lỗi đầu tự tạo được trên máy, không đụng máy chủ của ai [Đã chạy 17/12/2026]. Đuôi `.invalid` được dành riêng để không bao giờ tồn tại; `192.0.2.1` thuộc dải địa chỉ chỉ dùng trong tài liệu, không máy nào trả lời:
+> ```text
+> PS> curl.exe -sS -m 5 https://khong-ton-tai.invalid/
+> curl: (6) Could not resolve host: khong-ton-tai.invalid
+> PS> curl.exe -sS -m 5 https://192.0.2.1/
+> curl: (28) Connection timed out after 5006 milliseconds
+> ```
+> Cả hai không có mã HTTP nào: request chưa tới được Nginx, nên đừng tìm lỗi trong log của Nginx hay app.
 
 ### Bài tập 3: Ba trang, ba tầng lỗi
 Cùng một máy khách: trang A báo lỗi chứng chỉ; trang B hiện 502 của Nginx; trang C tải được giao diện nhưng Console có `Mixed Content`. Với mỗi trang, nêu tầng đầu tiên cần điều tra và bằng chứng bạn nhìn ở đâu.

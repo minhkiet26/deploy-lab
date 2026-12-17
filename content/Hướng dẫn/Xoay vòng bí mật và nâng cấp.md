@@ -33,6 +33,9 @@ unset NEW
 
 Giữa lệnh `ALTER ROLE` và lúc API mới chạy (vài giây), kết nối mới của API cũ bị từ chối. Làm vào giờ vắng khách. Có `--no-deps` vì `db` cũng có biến `APP_DB_PASSWORD`: thiếu nó thì Compose tạo lại cả `db` (vô hại với dữ liệu nhưng database tắt vài giây). Lần `docker compose up` đầy đủ sau đó (deploy kế tiếp) cũng sẽ tạo lại `db` một lần vì lý do này.
 
+> [!tip] Đường quay lại nếu lỡ mất mật khẩu mới
+> `NEW` chỉ sống trong phiên shell. Lỡ `sed` không ghi được hay phiên đứt trước khi `.env` có giá trị mới: chạy lại khối trên với một `NEW` khác. `docker compose exec db psql -U postgres` **không cần** mật khẩu, vì image `postgres:17` tin mọi kết nối qua socket bên trong container (`local all all trust`) [Đã chạy 17/12/2026, đổi mật khẩu `postgres` thành giá trị không ai biết rồi vẫn vào lại được]. Vì vậy đổi mật khẩu cả `postgres` cũng không tự khóa mình ngoài database, miễn còn quyền chạy `docker` trên VPS.
+
 ### Mật khẩu quản trị PostgreSQL (`POSTGRES_PASSWORD`)
 
 Như trên, thay `ondo_app` bằng `postgres` và `APP_DB_PASSWORD` bằng `POSTGRES_PASSWORD`. Không cần tạo lại `api` (API không dùng nó); lần migrate sau sẽ đọc giá trị mới. Kiểm tra: `docker compose run --rm migrate` thoát `0`.

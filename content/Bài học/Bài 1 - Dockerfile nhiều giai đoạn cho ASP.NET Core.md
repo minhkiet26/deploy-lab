@@ -157,6 +157,26 @@ deploy/vps
 > [!warning] Dự án của bạn có mật khẩu trong `appsettings.json`?
 > Đừng chỉ thêm nó vào `.dockerignore` rồi coi là xong: app sẽ thiếu cấu hình. Chuyển mật khẩu ra biến môi trường, để `appsettings.json` chỉ còn giá trị không bí mật, rồi đổi mật khẩu đã lỡ commit.
 
+> [!warning] `COPY` báo `not found`: hai nguyên nhân, cùng một thông báo
+> File có thật trên máy mà build vẫn báo `"/đường/dẫn": not found`. Có hai nguyên nhân, và thông báo lỗi **giống hệt nhau** [Đã chạy 17/12/2026]:
+> ```text
+> # 1. Sai context: đứng ở gốc nhưng truyền context là deploy
+> ERROR: failed to calculate checksum of ref ...: "/global.json": not found
+> # 2. .dockerignore loại nhầm: dòng **/appsettings*.json (viết quá rộng) loại luôn file cần chép
+> ERROR: failed to calculate checksum of ref ...: "/config/appsettings.json": not found
+> ```
+> Phân biệt bằng ba bước, theo thứ tự:
+> 1. **Context là thư mục nào?** Là đối số **cuối** của `docker build`. Ghép nó với đường dẫn nguồn của `COPY` rồi kiểm: `Test-Path deploy/global.json` ra `False` thì là nguyên nhân 1.
+> 2. **`.dockerignore` có dòng nào khớp file đó không?** Docker đọc `.dockerignore` ở **gốc context**, không phải ở thư mục bạn đang đứng. Tìm các mẫu có `*` hay tên thư mục chứa file.
+> 3. **Vẫn chưa ra:** xem builder thực sự nhận được gì, bằng một Dockerfile tạm đọc từ stdin:
+>    ```powershell
+>    # Máy cá nhân · PowerShell 7, đứng đúng chỗ bạn chạy docker build; dấu . cuối là context đang nghi
+>    "FROM alpine:3.22`nCOPY . /ctx`nRUN find /ctx | sort" | docker build --no-cache --progress=plain -f - . 2>&1 | Select-String '/ctx'
+>    ```
+>    Với nguyên nhân 2, kết quả có thư mục `/ctx/config` nhưng **không có** file `appsettings.json` bên trong: file bị loại trước khi tới builder.
+>
+> Đừng dựa vào dòng `transferring context: N kB` để đoán context đúng hay sai: BuildKit chỉ gửi phần **thay đổi** so với lần trước, nên context đúng cũng có thể chỉ vài trăm byte.
+
 ## Phần 6. Dockerfile của dự án mẫu
 
 File `deploy/Dockerfile` (mở nó trong VS Code để đọc kèm):
@@ -318,6 +338,59 @@ cd ..
 ```
 
 Ghi dự đoán trước. So thông báo lỗi với ví dụ ở Phần 4.
+
+### Bài tập 5: Tự viết phần restore cho hai project (cấp 2)
+
+Dự án của bạn thường không giống hệt mẫu. Đây là một solution nhỏ: API tham chiếu một thư viện dùng chung nằm **bên cạnh** nó.
+
+```text
+ten-du-an/
+├── .dockerignore          (**/bin, **/obj)
+├── Api/
+│   ├── Api.csproj         <ProjectReference Include="..\Shared\Shared.csproj" />
+│   └── Program.cs
+└── Shared/
+    ├── Shared.csproj
+    └── Gia.cs
+```
+
+**Nhiệm vụ:** viết giai đoạn `build` của Dockerfile đặt ở gốc `ten-du-an/`, sao cho sửa `Gia.cs` thì **không** chạy lại `dotnet restore`. Viết ra giấy trước khi mở đáp án. Muốn chạy thử: tạo đúng cây trên (hai file `.csproj` chỉ cần `TargetFramework` `net10.0`, `Program.cs` một `MapGet` gọi `Shared.Gia.Vnd(125000)`).
+
+> [!tip]- Gợi ý
+> Lệnh `restore` của `Api.csproj` đi theo `ProjectReference` và cần đọc `Shared.csproj`. Lúc chạy `restore`, file đó đã có trong image chưa?
+
+> [!success]- Đáp án [Đã chạy 17/12/2026]
+> ```dockerfile
+> FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+> WORKDIR /src
+> COPY Api/Api.csproj Api/
+> COPY Shared/Shared.csproj Shared/
+> RUN dotnet restore Api/Api.csproj
+> COPY Api/ Api/
+> COPY Shared/ Shared/
+> RUN dotnet publish Api/Api.csproj -c Release --no-restore -o /out /p:UseAppHost=false
+>
+> FROM mcr.microsoft.com/dotnet/aspnet:10.0
+> WORKDIR /app
+> COPY --from=build /out/ ./
+> USER $APP_UID
+> ENTRYPOINT ["dotnet", "Api.dll"]
+> ```
+> ```text
+> Restored /src/Shared/Shared.csproj (in 84 ms).
+> Restored /src/Api/Api.csproj (in 92 ms).
+> Api -> /out/
+> PS> curl.exe -s http://127.0.0.1:18099/
+> 125,000 đ
+> ```
+> Sửa `Gia.cs` rồi build lại: bước `RUN dotnet restore Api/Api.csproj` báo `CACHED`, chỉ `publish` chạy lại.
+>
+> **Bẫy hay gặp:** chỉ chép `Api.csproj` trước `restore`. Khi đó `restore` **vẫn thoát 0**, chỉ in một dòng dễ bỏ qua; lỗi thật nổ ra ở bước sau:
+> ```text
+> Skipping project "/src/Shared/Shared.csproj" because it was not found.
+> error NETSDK1004: Assets file '/src/Shared/obj/project.assets.json' not found. Run a NuGet package restore to generate this file. [/src/Shared/Shared.csproj]
+> ```
+> Đọc lỗi ở bước `publish` mà sửa bước `publish` là sửa sai chỗ: nguyên nhân nằm ở các dòng `COPY` trước `restore`. Dự án có `Directory.Build.props`, `Directory.Packages.props` hay `NuGet.Config` thì cũng chép chúng ở bước này (Phần 3).
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Image build được từ gốc dự án, máy chạy không cần cài .NET.

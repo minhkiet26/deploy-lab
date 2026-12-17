@@ -104,6 +104,8 @@ server {
 
 Tag `latest` không có nghĩa "mới nhất", chỉ là tag mặc định. VPS chạy image theo **digest**: thứ CI đã test chính xác là thứ VPS chạy **[Chính thức]** ([docker pull: by digest](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)).
 
+Một commit có thể sinh **nhiều** digest. Build lại cùng mã nguồn ra một image khác: trên máy, hai lần `docker build --no-cache` cùng một thư mục cho hai ID khác nhau (`4960707a…` và `cc3fc585…`) [Đã chạy 17/12/2026]. Workflow của khóa cố ý làm vậy mỗi tháng: lượt `schedule` ngày 1 build lại commit đang có trên `main` để lấy base image đã vá lỗi bảo mật ([[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]]). Cùng SHA, digest mới, và lượt đó cũng phải qua bước duyệt deploy như mọi lần. Vì thế SHA cho biết **code nào**; chỉ digest cho biết **chính xác thứ gì** đang chạy.
+
 ## Phần 4. Workflow CI của dự án mẫu
 
 `.github/workflows/ci.yml`, phần CI (job `deploy-production` ở cuối file để dành cho [[Bài 12 - CD tự động qua SSH|Bài 12]]):
@@ -429,7 +431,7 @@ Job gọi workflow dùng lại **không** được có `runs-on`, `steps` hay `e
 > - A. Vì Nginx trên host không đọc được file tĩnh
 > - B. Để VPS chỉ kéo image, không nhận file chép tay
 > - C. Vì Vite chỉ build được bên trong container
-> - D. Vì React bắt buộc phải chạy bằng Node trên VPS
+> - D. Vì frontend bắt buộc phải chạy bằng Node trên VPS
 >
 > > [!success]- Đáp án: B
 > > Frontend đi cùng đường với API: CI build, GHCR lưu, VPS pull theo digest, rollback bằng digest cũ.
@@ -466,6 +468,25 @@ cd frontend; npm ci; npm run lint; npm run build; cd ..
 
 > [!success]- Kết quả mong đợi
 > Mọi lệnh thoát mã 0. `dotnet test` chạy 9 test đơn vị; 3 test tích hợp **bỏ qua** vì máy bạn chưa đặt `TEST_DB_CONNECTION` (trên CI có service postgres nên cả 12 test chạy). Muốn chạy cả 12 ở máy: đặt `$env:TEST_DB_CONNECTION` trỏ tới một PostgreSQL thử.
+
+### Bài tập 4: Cùng SHA, hai digest: bản nào đã được duyệt?
+Ngày 1 đầu tháng, tab Actions có hai lượt chạy `ci` trên `main`, cùng commit `7f3a9c1`:
+
+```text
+#61  push      (merge PR #44, ngày 28)   api@sha256:1b2c…  web@sha256:8e4d…   deploy-production: Approved
+#64  schedule  (build lại hằng tháng)    api@sha256:a90f…  web@sha256:c51b…   deploy-production: Waiting
+```
+
+Một đồng nghiệp hỏi: "Cùng commit mà, digest khác nhau là CI hỏng à? Production đang chạy cái nào?"
+
+1. Vì sao cùng SHA mà mỗi image có hai digest?
+2. Chỉ ra **hai** chỗ để biết chắc production đang chạy digest nào, một trên GitHub và một trên VPS.
+3. Có nên duyệt lượt #64 không, và nhìn gì trước khi duyệt?
+
+> [!success]- Đáp án
+> 1. CI không hỏng. Lượt #64 build lại cùng code, trên base image mới hơn nếu có (ví dụ `aspnet:10.0` vừa có bản vá): image có nội dung khác thì digest khác. Kể cả base image không đổi, build lại vẫn có thể ra digest khác (Phần 3; với repo công khai còn có biên bản build gắn kèm, xem [[Lab 4 - CD tự động và diễn tập rollback|Lab 4]] Mốc 5). Đây là tình huống giả định để luyện đọc; digest trên repo của bạn sẽ khác.
+> 2. Trên GitHub: tab **Deployments** → `production` → lần thành công gần nhất → mở **đúng** lượt chạy đó → trang tóm tắt có hai digest (ở đây là #61). Trên VPS: `/opt/ondo-shop/run/release.json`, hoặc dòng cuối của `deploy-history.log`, hoặc `docker compose config --images` trong thư mục chạy ([[Bài 12 - CD tự động qua SSH|Bài 12]]). Đừng lấy digest từ lượt chạy **mới nhất**: mới nhất chưa chắc là bản đã được duyệt.
+> 3. Nên duyệt, vì đây chính là lý do lượt chạy hằng tháng tồn tại: đưa bản vá bảo mật lên production. Trước khi duyệt: CI của #64 xanh, phiếu ghi rõ "cùng code, base image mới" và không có migration; giờ phát hành vắng khách; biết bản quay lại là digest của #61.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích được từng job và vì sao `publish` cần `needs` + `if`.

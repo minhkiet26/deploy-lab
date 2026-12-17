@@ -90,6 +90,11 @@ Những thứ **gắn với một tiến trình** (hoặc một máy), ở dự 
 > [!question]- "Một instance thôi, mỗi lần deploy tạo lại container `api` thì có bị đăng xuất không?"
 > Có, **nếu** khóa cookie nằm trong container: container mới sinh khóa mới, cookie cũ không giải được. Dự án mẫu đặt `DataProtection__KeysDirectory=/keys` và mount volume `dpkeys:/keys`, nên khóa sống qua mọi lần deploy. [Đã chạy] trên lab: đăng nhập (giữ cookie), `docker compose up -d --force-recreate --wait api`, gọi lại `/api/v1/auth/me` bằng cookie cũ: trước và sau đều `200`. Ondo-Shop thật (dùng JWT) gặp vấn đề tương tự với JWT key: đó là lý do key phải nằm ở `.env` và không đổi qua các lần deploy.
 
+> [!warning] Thêm instance API là thêm kết nối vào **cùng một** database
+> Mỗi instance API giữ một **pool** kết nối riêng tới PostgreSQL. Npgsql mặc định cho mỗi pool tối đa 100 kết nối (`Max Pool Size`) **[Chính thức]** ([Npgsql connection string](https://www.npgsql.org/doc/connection-string-parameters.html)); PostgreSQL mặc định nhận tối đa 100 kết nối (`max_connections`, đo trên `postgres:17` của khóa: `SHOW max_connections` → `100`) **[Chính thức]** ([max_connections](https://www.postgresql.org/docs/17/runtime-config-connection.html#GUC-MAX-CONNECTIONS)). Hai instance lúc cao điểm có thể đòi tới 200: kết nối thứ 101 bị từ chối với lỗi `53300 too many clients`, và API **lỗi**, không chỉ chậm.
+>
+> Đo trên môi trường diễn tập [Đã chạy 17/12/2026]: ở 50 request/giây API chỉ dùng **3** kết nối, ở 400 request/giây là **15**. Phép tính cần làm trước khi thêm instance: số instance × `Max Pool Size` (đặt nhỏ lại trong chuỗi kết nối nếu cần) cộng kết nối của migrate, backup, người quản trị, phải dưới `max_connections`. Và nếu database đã là thứ bận nhất (Bài tập 4), thêm API chỉ dồn thêm việc cho nó.
+
 Đây là lý do "thêm một container API" không phải việc 5 phút. [[Bài 8 - Database, migration và seed|Migration riêng]], [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật|cấu hình qua biến môi trường]] và [[Bài 12 - CD tự động qua SSH|image theo digest]] bạn đã làm là nền móng đúng cho bước này.
 
 ## Phần 4. Bạn đã có gì sau khóa học
@@ -197,6 +202,8 @@ docker stats
 
 > [!success]- Kết quả [Đã chạy] trên laptop
 > `checks_succeeded: 100.00% 601 out of 601`, `http_req_duration ... med=2.08ms ... p(95)=3.08ms`. Với 6 sản phẩm, máy chưa hề chịu tải: đây là con số **nền** để so khi dữ liệu lớn lên.
+>
+> Nói thẳng: con số này **không** dự báo được production. Nó đo 6 sản phẩm, một loại request, trên laptop nhiều nhân hơn VPS, không có khách thật nào khác. "p95 3 ms ở đây" không có nghĩa "50 người cùng đặt hàng trên VPS vẫn nhanh". Muốn một con số dùng được để quyết định, cần ba thứ: **mục tiêu** viết trước (SLO), **dữ liệu cỡ thật**, và **kịch bản** giống cách khách dùng. Bài tập 4 làm đúng ba thứ đó.
 
 > [!warning] Chỉ thử tải trên hệ thống của bạn
 > Không bắn tải vào website của người khác hay dịch vụ bên thứ ba (Groq...). Đo trên VPS thật thì chạy k6 từ **một máy khác** (máy bạn, hoặc một VPS nhỏ thứ hai), **không** chạy trên chính VPS đang đo: k6 sẽ tranh CPU với app. Từ máy nhà thì kết quả gồm cả độ trễ mạng nhà bạn; ghi rõ khi so sánh.
@@ -206,6 +213,68 @@ Lập bảng Phần 3 cho **dự án của bạn**: mỗi thứ gắn với ti�
 
 ### Bài tập 3: Tổng kết khóa
 Vẽ (giấy, hoặc canvas trong Obsidian) toàn bộ hệ thống Ondo-Shop sau khóa học: máy, container, luồng request, luồng deploy, luồng backup, giám sát. Rồi mới mở [[Sơ đồ kiến trúc.canvas|sơ đồ kiến trúc]] của khóa (trang web hiển thị được) và so: bạn thiếu khối nào?
+
+### Bài tập 4: SLO, 100.000 sản phẩm, rồi tự quyết (cấp 3–4)
+**Mục tiêu (SLO) giả định, viết trước khi đo:** 95% request dưới 300 ms, lỗi dưới 1%, ở 50 request/giây. Bạn phải quyết: **thêm index**, **nâng máy**, hay **không làm gì**, và bảo vệ quyết định bằng số.
+
+Làm trên môi trường diễn tập (project riêng `ondo-drill`), không đụng lab của Lab 1:
+
+```powershell
+# Máy cá nhân · PowerShell 7, thư mục ondo-shop-mau
+./drills/drill.ps1 -Sach                 # Ondo-Shop sạch, không cài lỗi, cổng 18000/18080
+cd drills/su-co
+docker compose exec -T db psql -U postgres -d ondo_shop -c 'INSERT INTO "Products" ("Name", "Description", "Price", "CreatedAt") SELECT ''Sản phẩm thử '' || i, ''Mô tả dài cho sản phẩm thử số '' || i, (random() * 1000000)::int, now() - i * interval ''1 minute'' FROM generate_series(1, 100000) AS i;'
+docker compose exec -T db psql -U postgres -tAc 'SHOW max_connections'
+```
+
+File `tai-slo.js` trong `drills/su-co`: 60% xem trang đầu, 20% trang sâu ngẫu nhiên, 20% xem chi tiết một sản phẩm. Ngưỡng SLO nằm trong `thresholds`: không đạt thì k6 thoát mã khác 0.
+
+```javascript
+import http from 'k6/http';
+import { check } from 'k6';
+export const options = {
+  scenarios: { tai: { executor: 'constant-arrival-rate', rate: 50, timeUnit: '1s', duration: '60s', preAllocatedVUs: 50, maxVUs: 200 } },
+  thresholds: {
+    'http_req_duration': ['p(95)<300'],   // SLO: 95% request dưới 300 ms
+    'http_req_failed': ['rate<0.01'],      // SLO: lỗi dưới 1%
+  },
+};
+const H = { headers: { Host: 'localhost' } };
+export default function () {
+  const r = Math.random();
+  let res;
+  if (r < 0.6) res = http.get('http://proxy/api/v1/product?page=1&pageSize=20', H);                        // trang đầu
+  else if (r < 0.8) res = http.get(`http://proxy/api/v1/product?page=${1 + Math.floor(Math.random() * 5000)}&pageSize=20`, H); // trang sâu
+  else res = http.get(`http://proxy/api/v1/product/${1 + Math.floor(Math.random() * 100000)}`, H);          // chi tiết
+  check(res, { 'status 200': (x) => x.status === 200 });
+}
+```
+
+```powershell
+# Cửa sổ 1, thư mục drills/su-co
+docker run --rm --network ondo-drill_appnet -v "${PWD}/tai-slo.js:/tai.js:ro" grafana/k6:1.5.0 run --quiet /tai.js
+# Cửa sổ 2, giữa lúc cửa sổ 1 chạy: kết nối database theo user, và CPU
+docker compose exec -T db psql -U postgres -tAc "SELECT usename, count(*) FROM pg_stat_activity WHERE datname='ondo_shop' GROUP BY usename ORDER BY 1"
+docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' ondo-drill-api-1 ondo-drill-db-1
+```
+
+Rồi tăng `rate` lên 400 (và `duration: '30s'`, `preAllocatedVUs: 100`, `maxVUs: 400`), chạy lại, ghi cùng các số. Xong: `cd ../..` rồi `./drills/drill.ps1 -Reset`.
+
+Kịch bản **không** có đăng nhập: API giới hạn 5 lần đăng nhập mỗi phút mỗi IP, nên bắn tải vào đó chỉ đo được bộ giới hạn (một loạt `429`), không đo được sức chịu của hệ thống.
+
+> [!success]- Kết quả [Đã chạy 17/12/2026, laptop] và một cách quyết
+> | | 50 request/giây, 60 giây | 400 request/giây, 30 giây |
+> |---|---|---|
+> | Ngưỡng SLO | `✓ 'p(95)<300' p(95)=20.54ms`, `✓ 'rate<0.01' rate=0.00%` | `✓ p(95)=10.86ms`, `✓ rate=0.00%` |
+> | Request | 3000, đều `200` | 12001, đều `200` |
+> | Kết nối của `ondo_app` | 3 | 15 |
+> | CPU `api` / `db` | 0,87% / 0,00% (đo ngay sau khi chạy) | 83% / 128% (đo giữa lúc chạy) |
+>
+> Đo riêng từng request trên cùng dữ liệu: trang 1 mất khoảng 9 ms, trang 2500 khoảng 12 ms, trang 5000 khoảng 16 ms. Trang càng sâu càng chậm vì API phân trang bằng `OFFSET`, và mỗi lần còn đếm tổng số dòng.
+>
+> **Quyết định có căn cứ:** không thêm index, không nâng máy. SLO đạt với khoảng dư rất lớn, kể cả ở gấp 8 lần mục tiêu. Nếu một ngày phải làm gì, số liệu chỉ ra chỗ trước tiên là **database** (CPU `db` vượt `api` ở 400 request/giây), không phải thêm instance API (chỉ thêm kết nối, xem hộp ở Phần 3).
+>
+> **Giới hạn của bằng chứng này** (ghi kèm mọi lần báo cáo): laptop mạnh hơn VPS 2 vCPU; dữ liệu giả đều nhau; k6 chạy cùng máy với hệ thống đang đo; chưa có ảnh, chưa có trợ lý AI chạy song song. Bước tiếp theo đúng là chạy **cùng** kịch bản trên VPS (k6 từ một máy khác, hộp cảnh báo ở Bài tập 1) trước khi tin con số. Câu trả lời "không làm gì" vẫn là một quyết định, miễn là có số.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Có số liệu tải thật, nói được nút thắt đầu tiên.

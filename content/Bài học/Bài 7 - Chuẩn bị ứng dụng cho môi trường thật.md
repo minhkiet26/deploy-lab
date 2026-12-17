@@ -288,7 +288,7 @@ Gmail yêu cầu **mọi** người gửi có SPF **hoặc** DKIM và gửi qua 
 > > Service đã có `/api/v1/...`. Biến origin phải rỗng cho cùng origin, không phải `/api`.
 
 > [!question] 2. Bạn đổi `VITE_API_ORIGIN` trong `.env` trên VPS rồi tạo lại container Nginx. Frontend có gọi địa chỉ mới không?
-> - A. Có, Nginx truyền biến mới cho React
+> - A. Có, Nginx truyền biến mới cho frontend
 > - B. Có, nhưng chỉ sau khi xóa cache trình duyệt
 > - C. Có, vì Vite đọc lại biến ở mỗi lần tải trang
 > - D. Không, giá trị đã nằm trong bundle lúc build
@@ -300,7 +300,7 @@ Gmail yêu cầu **mọi** người gửi có SPF **hoặc** DKIM và gửi qua 
 > - A. API thấy mọi request đến từ IP của proxy
 > - B. PostgreSQL đang khóa bảng lưu số request
 > - C. Firewall UFW đang chặn bớt cổng 443
-> - D. JWT key bị đổi nên ai cũng bị từ chối
+> - D. Khóa mã hóa cookie bị đổi nên ai cũng bị từ chối
 >
 > > [!success]- Đáp án: A
 > > Chưa cấu hình forwarded headers (hoặc `KnownProxy` sai IP) nên mọi người dùng chung một "IP" và chung một hạn mức. Log API cho thấy ngay: mọi dòng đều `from 172.30.70.1`.

@@ -107,6 +107,12 @@ Staging tốn thêm: hoặc một VPS nữa, hoặc chạy chung VPS (thư mục
 
 **Khóa này không dựng staging.** Bạn có một VPS, một môi trường `production`. Bù lại: CI chặn lỗi trước khi merge, job deploy chờ **người duyệt** bấm nút ([[GitHub Environment]]: một "phòng" trên GitHub có bí mật riêng và có thể bắt chờ duyệt), backup trước migration, và rollback được trong một lệnh. Vậy khóa này đi theo **Continuous Delivery** không có staging: production có người duyệt ([[Bài 12 - CD tự động qua SSH|Bài 12]]).
 
+> [!info] Ai duyệt, duyệt ở đâu, nhìn gì
+> - **Ai:** người có tên trong *Required reviewers* của Environment `production` trên GitHub. Có thể ghi tới sáu người hoặc nhóm; **một** người duyệt là job chạy tiếp **[Chính thức]** ([Managing environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)). Làm một mình thì người duyệt là chính bạn: vẫn có ích, vì nó buộc bạn dừng lại nhìn trước khi production đổi.
+> - **Ở đâu:** trang của lượt chạy GitHub Actions, nút **Review deployments** → *Approve* hoặc *Reject*. GitHub gửi thông báo cho người duyệt.
+> - **Nhìn gì:** một "phiếu phát hành", dù chỉ là vài dòng: thay đổi gì (link PR), **digest** sẽ lên (trong trang tóm tắt của **chính** lượt chạy đó), CI xanh, có migration không và migration làm gì, quay lại bằng cách nào, phát hành lúc nào. Thiếu một dòng thì **hoãn**, không đoán.
+> - **Lượt mới hơn tới khi lượt cũ còn chờ duyệt:** lượt mới **thay** lượt đang chờ, không xếp hàng. Chi tiết và cái bẫy "chờ duyệt qua đêm" ở [[Bài 12 - CD tự động qua SSH|Bài 12]] Phần 3.
+
 "Em có `deploy.sh` rồi, cần gì CD?" Script là bước tiến tốt, nhưng chạy từ **máy cá nhân** nghĩa là khóa SSH production nằm trên laptop; vẫn phải nhớ chạy đúng commit; không có lịch sử. CD là **đem script đó lên hệ thống tự động**: secret tập trung, mỗi lần có log, có người duyệt, có rollback.
 
 | Bước tay | CD làm thay |
@@ -228,6 +234,40 @@ Cửa sổ 2 thay container API như một lần deploy: `docker compose up -d -
 > [!success]- Điều nên thấy
 > Một chuỗi `200`, xen vào một vài dòng `502` trong lúc container mới khởi động, rồi `200` trở lại. Số dòng 502 chính là "vài giây downtime" của Recreate trên máy bạn. [Đã chạy] 30 lần gọi cách nhau 0,3 giây: 29 lần `200`, 1 lần `502`. API .NET nhỏ khởi động rất nhanh; app lớn hơn sẽ có nhiều dòng 502 hơn.
 
+### Bài tập 4: Phiếu phát hành
+Bạn là người duyệt. Ba lượt chạy đang chờ bấm **Review deployments**. Với mỗi phiếu: **duyệt** hay **hoãn**? Nếu hoãn, cần thêm gì thì mới duyệt? Ghi ra giấy rồi mới mở đáp án.
+
+```text
+PHIẾU A · lượt chạy #57 · PR #41 "Sửa chữ nút Thêm vào giỏ"
+  CI: backend, frontend, secrets xanh
+  Image (trang tóm tắt của lượt #57):
+    api: ghcr.io/ban/ondo-shop/api@sha256:4be1…
+    web: ghcr.io/ban/ondo-shop/web@sha256:9c07…
+  Migration: không có
+  Quay lại: sudo ondo-rollback 1 (bản đang chạy, #55)
+  Giờ: 21:30, ít khách
+
+PHIẾU B · lượt chạy #58 · PR #42 "Thêm cột Material cho sản phẩm"
+  CI: xanh
+  Image: ghcr.io/ban/ondo-shop/api:latest, ghcr.io/ban/ondo-shop/web:latest
+  Migration: AddProductMaterial (thêm cột cho phép NULL)
+  Quay lại: sudo ondo-rollback 1
+  Giờ: ngay bây giờ
+
+PHIẾU C · lượt chạy #59 · PR #43 "Dọn cột MoTa cũ"
+  CI: xanh
+  Image: api@sha256:d21e…, web@sha256:9c07… (trang tóm tắt lượt #59)
+  Migration: DropProductMoTa (ALTER TABLE "Products" DROP COLUMN "MoTa")
+  Ghi chú: bản đang chạy (#58) vẫn đọc MoTa khi Description trống
+  Backup: bản tự động đêm qua 02:00
+  Quay lại: sudo ondo-rollback 1
+```
+
+> [!success]- Đáp án
+> - **A: duyệt.** Đủ mọi dòng: digest lấy từ chính lượt chạy đang chờ, không có migration, biết bản để quay lại, giờ vắng.
+> - **B: hoãn.** Phiếu chỉ có tag `latest`: tag là nhãn dán lại được, bạn không biết chắc thứ gì sẽ chạy ([[Bài 0 - Docker giải quyết vấn đề gì|Bài 0]] Bài tập 4, [[Tag và digest]]). Xin lại hai digest trong trang tóm tắt của lượt #58. Migration thêm cột cho phép NULL là bước **expand**, an toàn với bản cũ; phần đó không phải lý do hoãn.
+> - **C: hoãn.** `DROP COLUMN` là bước **contract** và không có đường lùi: bản đang chạy vẫn đọc `MoTa`, nên `ondo-rollback 1` về #58 sẽ lỗi `42703` như [[Diễn tập sự cố và tự đánh giá - Chặng 5|ca 18 ở Diễn tập Chặng 5]], và dữ liệu cột đó chỉ còn trong backup. Duyệt khi: (1) đã có một bản phát hành **không** đọc `MoTa` chạy ổn và thành bản quay lại, (2) backup chụp **ngay trước** migration và đã restore thử, (3) ghi rõ trên phiếu "sau bước này không rollback qua #58 được" ([[Expand–contract]]). Script deploy của khóa có tự backup trước migration ([[Bài 12 - CD tự động qua SSH|Bài 12]]), nhưng "có file backup" khác "đã khôi phục thử được".
+
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích ví dụ `GetAll` cho người chưa biết CI.
 > - [ ] Phân biệt Delivery và Deployment trong một câu.
@@ -240,7 +280,7 @@ Cửa sổ 2 thay container API như một lần deploy: `docker compose up -d -
 > Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
 > - **Đã học:** CI kiểm code sau khi ghép; Delivery khác Deployment; build một lần, deploy nhiều nơi; staging; bốn chiến lược deploy.
 > - **Giải thích được:** CI xanh chứng minh điều gì và **không** chứng minh điều gì.
-> - **Làm được:** chọn chiến lược deploy cho Ondo-Shop, nêu lý do, và nói được khách thấy gì trong vài giây Recreate.
+> - **Làm được:** quyết đúng cả ba phiếu ở Bài tập 4 (duyệt hay hoãn, thiếu gì), và nói được khách thấy gì trong vài giây Recreate.
 > - **Sửa được:** một đồng nghiệp muốn build lại image riêng cho production sau khi bản thử đạt: chỉ ra vì sao sai (thứ lên production không còn là thứ đã kiểm).
 > - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
 > - **Sẵn sàng đi tiếp khi:** giải thích Delivery và Deployment, mỗi cái trong một câu.

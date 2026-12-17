@@ -50,6 +50,9 @@ flowchart LR
 > [!tip] Đổi `.env` thì làm gì
 > Sửa `.env` → `docker compose up -d TEN_SERVICE`. Compose thấy cấu hình đổi nên **tạo lại** container. `restart` không đủ.
 
+> [!warning] Trước mọi lệnh đụng tới dữ liệu: chụp hiện trạng
+> `docker compose ls -a` (project nào, file compose ở thư mục nào) · `docker volume ls --filter label=com.docker.compose.project=TEN_PROJECT` · `docker compose ps -a` · `docker inspect -f '{{range .Mounts}}{{.Type}} {{.Name}} -> {{.Destination}}{{println}}{{end}}' CONTAINER_DB`. Giữ output lại. Chi tiết và cách đọc: [[Bài 2 - Cổng, mạng, dữ liệu và bí mật#Các lệnh không tương đương nhau|Bài 2]].
+
 ## 3. Bí mật nằm ở đâu
 
 | Bí mật | Máy cá nhân (lab) | VPS | GitHub | Ai đọc |

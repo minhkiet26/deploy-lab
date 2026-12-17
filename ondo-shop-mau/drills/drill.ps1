@@ -23,6 +23,7 @@
   ./drills/drill.ps1 -DapAn              # đáp án ca đang diễn tập (chỉ mở khi đã xong)
   ./drills/drill.ps1 -DanhSach           # các ca có thể gặp, theo chặng
   ./drills/drill.ps1 -Reset              # xóa môi trường diễn tập (chỉ project ondo-drill*)
+  ./drills/drill.ps1 -Sach               # dựng môi trường diễn tập SẠCH, không cài lỗi (Bài 16 đo tải trên nó)
 #>
 [CmdletBinding(DefaultParameterSetName = 'DanhSach')]
 param(
@@ -33,7 +34,8 @@ param(
   [Parameter(ParameterSetName = 'Reset', Mandatory)][switch]$Reset,
   [Parameter(ParameterSetName = 'DapAn', Mandatory)][switch]$DapAn,
   [Parameter(ParameterSetName = 'DanhSach')][switch]$DanhSach,
-  [Parameter(ParameterSetName = 'Chang')][switch]$Build
+  [Parameter(ParameterSetName = 'Sach', Mandatory)][switch]$Sach,
+  [Parameter(ParameterSetName = 'Chang')][Parameter(ParameterSetName = 'Sach')][switch]$Build
 )
 
 $ErrorActionPreference = 'Stop'
@@ -528,7 +530,8 @@ function Invoke-Check {
   $S = Get-State
   if (-not $S) { Say 'Chưa có buổi diễn tập nào. Chạy: ./drills/drill.ps1 -Chang N' Yellow; return }
   $case = $Cases[$S.Ca]
-  Say "`nKiểm tiêu chí khôi phục · Ca $($S.Ca): $($case.Ten)" Cyan
+  $tieuDe = if ($case) { "Ca $($S.Ca): $($case.Ten)" } else { 'môi trường sạch (-Sach)' }
+  Say "`nKiểm tiêu chí khôi phục · $tieuDe" Cyan
   $rows = [System.Collections.Generic.List[object]]::new()
 
   $ps = Invoke-Native { Dc ps --format '{{.Service}} {{.State}}' }
@@ -566,6 +569,7 @@ function Invoke-Check {
     if ($r[1]) { Say "  [ĐẠT]      $($r[0])" Green } else { $ok = $false; Say "  [CHƯA ĐẠT] $($r[0]) · $($r[2])" Red }
   }
   $min = [math]::Round(((Get-Date) - [datetime]$S.BatDau).TotalMinutes, 1)
+  if (-not $case) { if ($ok) { Say "`nKẾT QUẢ: ĐẠT." Green } else { Say "`nKẾT QUẢ: CHƯA ĐẠT." Yellow }; return }
   Say "`nThời gian từ lúc cài lỗi: $min phút (gợi ý: $($case.Phut) phút)." Gray
   if ($ok) { Say 'KẾT QUẢ: ĐẠT. Giờ viết báo cáo ngắn (nguyên nhân gốc, cách sửa, phòng ngừa) rồi mới mở đáp án: -DapAn' Green }
   else { Say 'KẾT QUẢ: CHƯA ĐẠT. Sửa tiếp rồi chạy lại -Check.' Yellow }
@@ -576,7 +580,7 @@ switch ($PSCmdlet.ParameterSetName) {
   'DanhSach' {
     Say 'Các ca diễn tập chạy trên máy, theo chặng (ca nào được chọn thì script không nói trước):' Cyan
     foreach ($k in $Cases.Keys) { Say ("  Chặng {0} · Ca {1,-4} {2} (~{3} phút)" -f $Cases[$k].Chang, $k, $Cases[$k].Ten, $Cases[$k].Phut) }
-    Say "`nDùng: ./drills/drill.ps1 -Chang N [-Ca K] · -Check · -DapAn · -Reset" Gray
+    Say "`nDùng: ./drills/drill.ps1 -Chang N [-Ca K] · -Check · -DapAn · -Reset · -Sach (môi trường không lỗi)" Gray
   }
   'Reset' {
     Say 'Xóa môi trường diễn tập (project ondo-drill, ondo-drill-moi và thư mục drills/su-co)...' Cyan
@@ -589,6 +593,21 @@ switch ($PSCmdlet.ParameterSetName) {
     Say ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $AnswerFile -Raw).Trim())))
   }
   'Check' { Invoke-Check }
+  'Sach' {
+    Say 'Dựng môi trường diễn tập SẠCH, không cài lỗi (project ondo-drill)...' Cyan
+    Remove-Drill
+    Build-Images
+    $admin = Initialize-Workspace
+    $S = @{ Ca = 'sach'; Chang = 0; AdminEmail = $admin.AdminEmail; AdminPassword = $admin.AdminPassword; CoMoc = $false }
+    $base = Start-Baseline; foreach ($k in $base.Keys) { $S[$k] = $base[$k] }
+    $S.BatDau = (Get-Date).ToString('o')
+    Save-State $S
+    if (Test-Path $AnswerFile) { Remove-Item $AnswerFile -Force }
+    Say "`nXong. Không có lỗi nào được cài." Green
+    Say "Thư mục làm việc: $Ws (project ondo-drill)" Gray
+    Say '  Trang: http://localhost:18000 · API trực tiếp: http://127.0.0.1:18080' Gray
+    Say '  Kiểm: ./drills/drill.ps1 -Check · Xóa khi xong: ./drills/drill.ps1 -Reset' Gray
+  }
   'Chang' {
     $pool = @($Cases.Keys | Where-Object { $Cases[$_].Chang -eq $Chang })
     if ($Ca) {

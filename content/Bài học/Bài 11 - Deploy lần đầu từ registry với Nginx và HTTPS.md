@@ -531,7 +531,7 @@ Thêm một dấu hiệu: `X-Request-ID` dạng `0HNQR711V7I3Q:00000001` là mã
 > [!question] 4. Certbot báo lỗi xác minh HTTP-01. DNS đúng. Nghi đầu tiên?
 > - A. API chưa trả 200 cho `/api/v1/product`
 > - B. Image `web` chưa kéo về đúng digest
-> - C. JWT key trong `.env` chưa đủ dài
+> - C. Mật khẩu admin trong `.env` chưa đủ dài
 > - D. Cổng 80 bị chặn ở firewall nhà cung cấp
 >
 > > [!success]- Đáp án: D

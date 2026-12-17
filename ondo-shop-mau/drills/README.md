@@ -12,6 +12,7 @@
 ./drills/drill.ps1 -Chang 1       # dựng môi trường sạch, cài một lỗi ngẫu nhiên của Chặng 1
 ./drills/drill.ps1 -Check         # tiêu chí khôi phục: ĐẠT / CHƯA ĐẠT
 ./drills/drill.ps1 -DapAn         # đáp án tóm tắt, chỉ mở khi đã xong
+./drills/drill.ps1 -Sach          # môi trường diễn tập không cài lỗi (Bài 16 đo tải trên nó)
 ./drills/drill.ps1 -Reset         # xóa môi trường diễn tập
 ```
 

@@ -351,11 +351,11 @@ Kết quả đã chạy: restore vào DB trống mã 0, không cảnh báo; `ond
 | **RPO** (Recovery Point Objective) | Chấp nhận mất **tối đa bao nhiêu dữ liệu** (tính bằng thời gian)? | 24 giờ (backup hằng đêm) + backup trước mỗi migration |
 | **RTO** (Recovery Time Objective) | Chấp nhận **ngừng dịch vụ bao lâu**? | 2 giờ cho mất VPS hoàn toàn |
 
-RPO 24 giờ nghĩa là có thể mất đơn hàng của cả một ngày. Nếu không chấp nhận được, cần backup dày hơn hoặc **WAL archiving / point-in-time recovery**, hoặc database dịch vụ quản lý ([[Bài 16 - Khi một VPS không còn đủ|Bài 16]]).
+RPO 24 giờ nghĩa là có thể mất dữ liệu của cả một ngày: ở dự án mẫu là sản phẩm và tài khoản thêm trong ngày, ở Ondo-Shop thật là cả đơn hàng. Nếu không chấp nhận được, cần backup dày hơn hoặc **WAL archiving / point-in-time recovery**, hoặc database dịch vụ quản lý ([[Bài 16 - Khi một VPS không còn đủ|Bài 16]]).
 
 RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựng VPS mới từ sổ vận hành, restore backup, trỏ DNS, đo thời gian.
 
-**Ai được quyết định mất dữ liệu?** Không phải người vận hành một mình. RPO là một **quyết định kinh doanh**: chủ shop (hoặc người chịu trách nhiệm sản phẩm) đồng ý "mất tối đa 24 giờ đơn hàng" **trước** khi có sự cố, và ghi vào [[Sổ vận hành mẫu|sổ vận hành]]. Khi sự cố xảy ra, người vận hành trình bày các lựa chọn bằng con số ("restore đè: mất 37 đơn sau 9:00; khôi phục một phần: không mất đơn, thêm 40 phút"), người có thẩm quyền chọn. Nếu RPO đã thống nhất là 24 giờ mà shop vẫn không chấp nhận mất 37 đơn, đó là tín hiệu phải đầu tư backup dày hơn.
+**Ai được quyết định mất dữ liệu?** Không phải người vận hành một mình. RPO là một **quyết định kinh doanh**: chủ shop (hoặc người chịu trách nhiệm sản phẩm) đồng ý "mất tối đa 24 giờ dữ liệu" **trước** khi có sự cố, và ghi vào [[Sổ vận hành mẫu|sổ vận hành]]. Khi sự cố xảy ra, người vận hành trình bày các lựa chọn bằng con số ("restore đè: mất 37 đơn sau 9:00; khôi phục một phần: không mất đơn, thêm 40 phút"), người có thẩm quyền chọn. Nếu RPO đã thống nhất là 24 giờ mà shop vẫn không chấp nhận mất 37 đơn, đó là tín hiệu phải đầu tư backup dày hơn.
 
 ## Tóm tắt nhớ nhanh
 

@@ -249,6 +249,40 @@ docker rm -f c1 c2
 > [!success]- Kết quả mong đợi
 > `docker ps` có hai dòng cùng image. `c1` in `xin chao`; `c2` báo `No such file or directory`, vì file nằm trong lớp ghi của riêng `c1`.
 
+### Bài tập 4: Hai ID, tên image chỉ là nhãn dán
+Container nhớ **ID** của image nó được tạo ra, không nhớ tên. Tên (tag) như `hai-id:v1` chỉ là nhãn dán lên một ID, và nhãn có thể bóc ra dán sang image khác. Thí nghiệm này dán lại nhãn trong lúc container đang chạy.
+
+```powershell
+# Máy cá nhân · PowerShell 7 (cần image alpine:3.22 từ Bài tập 2)
+docker tag alpine:3.22 hai-id:v1
+docker run -d --name hai-id hai-id:v1 sleep 3600
+docker inspect -f '{{.Image}}' hai-id               # ID image của container
+docker image inspect hai-id:v1 -f '{{.Id}}'         # ID mà nhãn hai-id:v1 đang trỏ tới
+# Build một image mới và dán CÙNG nhãn hai-id:v1 lên nó
+"FROM alpine:3.22`nRUN echo ban-moi > /phien-ban" | docker build -q -t hai-id:v1 -
+docker inspect -f '{{.Image}}' hai-id
+docker image inspect hai-id:v1 -f '{{.Id}}'
+docker ps --filter name=hai-id --format '{{.Names}} IMAGE={{.Image}}'
+docker exec hai-id cat /phien-ban
+docker rm -f hai-id; docker image rm hai-id:v1
+```
+
+**Trước khi chạy, ghi dự đoán:** sau khi build, hai dòng `inspect` còn giống nhau không? Container có thấy file `/phien-ban` không?
+
+> [!success]- Kết quả [Đã chạy 17/12/2026]
+> ```text
+> sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8    ← container
+> sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8    ← nhãn hai-id:v1
+> sha256:d5a2a7fa4fbd225a2fb8f62226226212daa81a362e2ee505b1e5a531e22f19c4    ← image vừa build
+> sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8    ← container: không đổi
+> sha256:d5a2a7fa4fbd225a2fb8f62226226212daa81a362e2ee505b1e5a531e22f19c4    ← nhãn: đã trỏ sang image mới
+> hai-id IMAGE=5291449c3df7
+> cat: can't open '/phien-ban': No such file or directory
+> ```
+> Lần đầu hai ID trùng nhau. Sau khi nhãn được dán sang image mới, container **vẫn chạy image cũ**: nó không biết, và không quan tâm, nhãn đã đổi. `docker ps` không còn tên nào để hiện nên in ID rút gọn `5291449c3df7`. Muốn container chạy bản mới thì phải **tạo lại** container ([[Bài 3 - Docker Compose và vòng đời container|Bài 3]]).
+>
+> Vì thế từ Bài 10 trở đi, production gọi image bằng **digest** (`@sha256:…`), không bằng tag: digest là chính nội dung image, không ai dán lại được ([[Tag và digest]]).
+
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích được image, container, volume cho một người chưa biết Docker trong 1 phút.
 > - [ ] Trả lời được "có image rồi, container để làm gì" bằng một câu của mình.

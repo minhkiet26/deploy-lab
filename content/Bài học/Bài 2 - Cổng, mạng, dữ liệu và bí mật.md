@@ -85,6 +85,30 @@ volumes:
 | `docker compose down` | Xóa | **Còn** (named volume không bị xóa mặc định) |
 | `docker compose down -v` | Xóa | **Bị xóa** **[Chính thức]** ([docker compose down](https://docs.docker.com/reference/cli/docker/compose/down/)) |
 
+> [!todo] Chụp hiện trạng trước khi gõ lệnh đụng tới dữ liệu
+> Trước `down -v`, `volume rm`, đổi `name:` hay chuyển thư mục, chạy bốn lệnh chỉ đọc này và **giữ lại output**. Hai thư mục có `compose.yaml` cùng tên project là cùng một project; gõ đúng lệnh ở sai thư mục là mất dữ liệu của project khác.
+> ```powershell
+> # Máy cá nhân · PowerShell 7 (trên VPS: Bash, lệnh giống hệt)
+> docker compose ls -a                                                  # mỗi project và file compose của nó
+> docker volume ls --filter label=com.docker.compose.project=ondo-lab   # volume thuộc project đó
+> docker compose ps -a --format '{{.Name}} {{.State}}'                  # container của thư mục đang đứng
+> docker inspect -f '{{range .Mounts}}{{.Type}} {{.Name}} -> {{.Destination}}{{println}}{{end}}' ondo-lab-db-1
+> ```
+> Kết quả trên lab của Lab 1 [Đã chạy 17/12/2026]:
+> ```text
+> NAME       STATUS      CONFIG FILES
+> ondo-lab   exited(5)   D:\...\ondo-shop-mau\compose.yaml
+> local     ondo-lab_dpkeys
+> local     ondo-lab_ollama
+> local     ondo-lab_pgdata
+> ondo-lab-api-1 exited
+> ondo-lab-db-1 exited
+> ...
+> bind  -> /docker-entrypoint-initdb.d/10-app-role.sh
+> volume ondo-lab_pgdata -> /var/lib/postgresql/data
+> ```
+> Đọc: thư mục `ondo-shop-mau` là project `ondo-lab`; dữ liệu PostgreSQL nằm ở volume `ondo-lab_pgdata`. `down -v` ở thư mục này xóa **cả ba** volume, kể cả model AI đã tải. Chưa có backup đã restore thử thì dừng lại.
+
 > [!warning] Volume không phải backup
 > Volume nằm trên cùng ổ đĩa của máy. Mất VPS, hỏng ổ, xóa nhầm bảng → volume không cứu được. Backup thật là bản sao **ở nơi khác** và **đã thử restore** ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]]).
 
@@ -194,14 +218,14 @@ environment:
 > > [!success]- Đáp án: D
 > > Chỉ bind loopback của host. A và B publish trên mọi giao diện; C publish tới một cổng host ngẫu nhiên trên mọi giao diện.
 
-> [!question] 5. Đặt `VITE_JWT_SECRET` trong frontend để React tự ký token. Vấn đề là gì?
+> [!question] 5. Ở Ondo-Shop thật (frontend React, đăng nhập bằng JWT), một bạn đặt `VITE_JWT_SECRET` để frontend tự ký token. Vấn đề là gì?
 > - A. Vite không đọc được biến có chữ `SECRET`
 > - B. Giá trị nằm trong JavaScript ai cũng tải được
 > - C. React không có thư viện để ký token JWT
 > - D. Biến chỉ có hiệu lực ở chế độ development
 >
 > > [!success]- Đáp án: B
-> > Biến `VITE_*` được nhúng vào bundle lúc build. Khóa ký JWT chỉ được ở backend.
+> > Biến `VITE_*` được nhúng vào bundle lúc build. Khóa ký JWT chỉ được ở backend. Dự án mẫu đăng nhập bằng cookie nên không có khóa JWT, nhưng quy tắc đúng cho **mọi** biến `VITE_*`: không bao giờ chứa bí mật.
 
 ## Thực hành
 
@@ -266,6 +290,16 @@ docker compose down -v
 
 > [!warning] Vì sao không thử bằng `psql` ngay **bên trong** container `db`?
 > Image `postgres` cho phép kết nối **từ chính bên trong container** mà không hỏi mật khẩu (chế độ `trust`), kể cả qua `-h 127.0.0.1`. [Đã chạy]: `docker compose exec -e PGPASSWORD=sai db psql -h 127.0.0.1 -U postgres` vẫn vào được. Muốn kiểm mật khẩu thật thì phải kết nối qua mạng Docker như API làm.
+>
+> `pg_hba.conf` mà image `postgres:17` tạo ra [Đã chạy 17/12/2026], bỏ dòng chú thích:
+> ```text
+> local   all             all                                     trust
+> host    all             all             127.0.0.1/32            trust
+> host    all             all             ::1/128                 trust
+> ...
+> host all all all scram-sha-256
+> ```
+> Mặt tốt: lỡ đổi mật khẩu rồi mất giá trị mới, bạn vẫn vào lại được bằng `docker compose exec db psql -U postgres` để đặt lại ([[Xoay vòng bí mật và nâng cấp]]). Mặt phải canh: ai chạy được `docker` trên máy là đọc được toàn bộ database không cần mật khẩu, thêm một lý do quyền Docker gần bằng root ([[Bài 0 - Docker giải quyết vấn đề gì|Bài 0]]).
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Phân biệt được listen, publish, firewall bằng ví dụ Ondo-Shop.

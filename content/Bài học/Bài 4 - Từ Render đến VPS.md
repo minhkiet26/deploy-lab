@@ -180,7 +180,7 @@ Code, cấu hình và dữ liệu có vòng đời khác nhau nên nằm ở ch�
 > - A. Viết controller và service cho API
 > - B. Cấu hình chứng chỉ HTTPS và gia hạn
 > - C. Thiết kế bảng dữ liệu cho sản phẩm
-> - D. Viết giao diện React cho cửa hàng
+> - D. Viết giao diện cho cửa hàng
 >
 > > [!success]- Đáp án: B
 > > Ba việc còn lại bạn vốn đã làm cả trên Render. HTTPS là việc Render làm thay, lên VPS bạn tự làm.
@@ -227,6 +227,28 @@ Với mỗi tình huống: thời gian bị tiêu ở chặng nào? Việc đầ
 > **B**: SQL rất nhanh, nhưng API vẫn mất 800 ms và CPU thấp: API đang **chờ một thứ khác ngoài database**, ví dụ gọi một dịch vụ bên ngoài (AI, email, ảnh) mà không đặt thời gian chờ, hoặc chờ một khóa. Tìm trong code chỗ gọi ra ngoài trên đường xử lý request này, đo riêng nó. Thêm index không giúp gì.
 >
 > Cùng triệu chứng "800 ms, CPU thấp" mà hai hướng điều tra ngược nhau: đó là lý do phải đo từng chặng trước khi sửa. [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]] dạy cách bật thời gian upstream trong log Nginx.
+
+### Bài tập 5: Cổng nào thật sự mở, kiểm trên máy
+Chưa có VPS vẫn kiểm được ý "chỉ cổng cần thiết mới mở": lab của Lab 1 bố trí cổng giống VPS. **Máy cá nhân · PowerShell 7**, thư mục `ondo-shop-mau`, lab đang chạy. **Đoán trước** từng dòng:
+
+```powershell
+docker compose ps --format '{{.Service}}: {{.Ports}}'
+Test-NetConnection 127.0.0.1 -Port 8080 -InformationLevel Quiet
+Test-NetConnection 127.0.0.1 -Port 5432 -InformationLevel Quiet -WarningAction SilentlyContinue
+curl.exe -sS -m 5 http://127.0.0.1:5432/
+```
+
+> [!success]- Kết quả [Đã chạy 17/12/2026, trên môi trường diễn tập: cổng 18000/18080 thay cho 8000/8080 của lab]
+> ```text
+> api: 127.0.0.1:18080->8080/tcp
+> db: 5432/tcp
+> proxy: 127.0.0.1:18000->80/tcp
+> web: 80/tcp
+> True
+> False
+> curl: (7) Failed to connect to 127.0.0.1 port 5432 after 2068 ms: Could not connect to server
+> ```
+> Đọc cột cổng: có mũi tên `->` mới là **publish** ra máy (và chỉ trên `127.0.0.1`). `db: 5432/tcp` không có mũi tên: PostgreSQL chỉ nghe **trong** mạng Docker, nên từ máy gọi vào là `(7)`, không có kết nối nào. Trên VPS, Nginx đứng ở 80/443 thay cho `proxy`, và chỉ 22/80/443 mở ra Internet (Phần 4). Kiểm từ **ngoài** VPS thì làm ở Lab 3 Mốc 6.
 
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Giải thích VPS, Cloud, PaaS bằng ví dụ của chính bạn.

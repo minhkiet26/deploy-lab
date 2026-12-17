@@ -36,7 +36,7 @@ Dự án mẫu tách ba việc đó thành ba lệnh chạy một lần (`--migr
 | `postgres` | Khởi tạo, extension, **migration**, backup | Quản trị |
 | `ondo_app` | API phục vụ HTTP | `CONNECT`, `USAGE` schema public, `SELECT/INSERT/UPDATE/DELETE` trên bảng ứng dụng, dùng sequence |
 
-API bị khai thác SQL injection thì kẻ tấn công chỉ có quyền của `ondo_app`, không xóa được bảng. Shop có thêm/sửa sản phẩm, đăng nhập, đơn hàng nên `ondo_app` **cần quyền ghi**; quyền chỉ SELECT là không đủ. Chi tiết: [[PostgreSQL role và quyền]].
+API bị khai thác SQL injection thì kẻ tấn công chỉ có quyền của `ondo_app`, không xóa được bảng. Shop có thêm/sửa sản phẩm, tài khoản đăng nhập (Ondo-Shop thật còn có đơn hàng) nên `ondo_app` **cần quyền ghi**; quyền chỉ SELECT là không đủ. Chi tiết: [[PostgreSQL role và quyền]].
 
 Script `deploy/init-db.sh` của dự án mẫu (bind mount vào `/docker-entrypoint-initdb.d/`) tạo role `ondo_app` và cấp **default privileges**: quyền tự động cho những bảng mà `postgres` tạo **sau đó** (tức là các bảng migration sắp tạo). Nhớ [[Bài 2 - Cổng, mạng, dữ liệu và bí mật|Bài 2]]: script này chỉ chạy **khi volume trống**, và phải có xuống dòng kiểu Linux (LF).
 

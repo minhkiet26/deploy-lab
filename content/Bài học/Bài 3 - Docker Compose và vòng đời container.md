@@ -40,6 +40,25 @@ Ba triệu chứng, một nguyên nhân: chưa hiểu **vòng đời container**
 
 Biến môi trường được **gắn vào container lúc tạo**. Muốn container dùng image mới hoặc `.env` mới thì phải **tạo lại**: `docker compose up -d` tự tạo lại service nào có cấu hình hoặc image thay đổi **[Chính thức]** ([docker compose up](https://docs.docker.com/reference/cli/docker/compose/up/)).
 
+> [!info] Compose biết "cấu hình đổi" bằng cách nào
+> Lúc tạo container, Compose dán lên nó hai nhãn: `com.docker.compose.config-hash` (mã băm cấu hình của service **sau khi** điền biến từ `.env`) và `com.docker.compose.image` (ID image lúc tạo). Lần `up -d` sau, nó tính lại cả hai và so. Khác thì tạo lại, giống thì để yên.
+>
+> Thí nghiệm trên một project tạm có một service `app`, `environment: LOI_CHAO: ${LOI_CHAO}` [Đã chạy 17/12/2026]:
+>
+> | Thay đổi | `docker compose config --hash app` | `up -d` báo |
+> |---|---|---|
+> | Đổi biến `KHONG_DUNG` trong `.env` (service không dùng) | `26e1ed5e…` (như cũ) | `Running`: không tạo lại |
+> | Đổi `LOI_CHAO` | `eed4a5f5…` (đổi) | `Recreate`, `Recreated` |
+> | Build lại image, cấu hình giữ nguyên | `eed4a5f5…` (như cũ) | `Recreate`: vì ID image đổi |
+>
+> Muốn biết trước `up -d` có tạo lại không, so hai giá trị này:
+> ```powershell
+> # Máy cá nhân · PowerShell 7, thư mục có compose.yaml
+> docker compose config --hash api                                                   # hash sẽ dùng
+> docker inspect ondo-lab-api-1 -f '{{index .Config.Labels "com.docker.compose.config-hash"}}'   # hash đang chạy
+> ```
+> Hệ quả: sửa `.env` một biến mà service **không** khai trong `compose.yaml` thì `up -d` không làm gì cả, đúng như cột "Biến chỉ vào container khi `compose.yaml` có dòng `${TEN}`" ở [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]].
+
 > [!warning] Đừng sửa code trong container đang chạy
 > `docker exec` vào sửa file rồi coi đó là "đã deploy" là bẫy: lần tạo lại tiếp theo mọi thay đổi biến mất, và không ai tái tạo được bản đó từ Git.
 
@@ -193,6 +212,22 @@ docker compose up -d --wait api web proxy    # 6. bật app, chờ tới khi ch�
 - `run --rm` tạo container tác vụ rồi xóa khi xong; khác `exec` (chạy thêm lệnh trong container đang có).
 - `--wait` chờ tới khi service `running` (và `healthy` nếu có healthcheck), lỗi thì trả mã khác 0.
 - Trên VPS (Bài 11) thứ tự giống hệt, chỉ khác bước 2: VPS **không build** mà `docker compose pull` image đã build sẵn từ GHCR.
+
+> [!warning] Dán cả khối lệnh một lần: migrate lỗi mà các bước sau vẫn chạy
+> Lệnh "ngoài" như `docker` thoát mã khác 0 thì PowerShell chỉ ghi mã vào `$LASTEXITCODE` rồi chạy tiếp dòng sau. Thử với một "migrate" giả luôn lỗi [Đã chạy 17/12/2026, PowerShell 7.7]:
+>
+> | Cách viết | Kết quả |
+> |---|---|
+> | Hai dòng riêng | `migrate: loi`, rồi bước sau **vẫn chạy**; cuối cùng `$LASTEXITCODE=0` vì lệnh sau thành công: lỗi bị che hẳn |
+> | `lệnh1 && lệnh2` | `migrate: loi`, bước sau **không** chạy; `$LASTEXITCODE=1` |
+> | Đặt hai biến bên dưới ở đầu phiên | `migrate: loi` rồi dừng ngay với `NativeCommandExitException: ... Program "docker.exe" ended with non-zero exit code: 1` |
+>
+> ```powershell
+> # Máy cá nhân · PowerShell 7: dừng mọi thứ ở lệnh ngoài đầu tiên thất bại (chỉ trong phiên này)
+> $ErrorActionPreference = 'Stop'
+> $PSNativeCommandUseErrorActionPreference = $true
+> ```
+> `&&` hợp cho một chuỗi ngắn trên một dòng ([Chính thức](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators)); hai biến trên hợp khi dán nhiều dòng hay viết script ([Chính thức](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_preference_variables#psnativecommanduseerroractionpreference)). Cả hai chỉ có ở PowerShell 7, không có ở Windows PowerShell 5.1. Bash trên VPS dùng `set -e` (các script trong `deploy/vps/` đều có).
 
 ## Phần 5. Running, healthy, ready: ba câu hỏi khác nhau
 

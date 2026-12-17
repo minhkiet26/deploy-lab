@@ -99,6 +99,8 @@ $PSVersionTable.PSVersion   # Major phải là 7
 > - `curl` là tên khác của `Invoke-WebRequest`, không nhận `-m`, `-I`, `-fsS`. Khóa luôn ghi **`curl.exe`** để chạy curl thật trên mọi phiên bản.
 > - Dấu `"` bên trong chuỗi truyền cho chương trình khác bị mất. Ví dụ `'SELECT count(*) FROM "Products";'` tới PostgreSQL thành `FROM Products` và báo lỗi. Đã kiểm chứng: PowerShell 7 truyền đúng.
 > - Dấu `<` để đưa nội dung file vào lệnh **không có** trong PowerShell (cả bản 7). Chỗ nào cần, bài đưa cách khác.
+>
+> Một điều đúng với **cả** PowerShell 7: lệnh `docker` lỗi thì dòng sau vẫn chạy. Dán nhiều dòng một lần (chuỗi khởi động ở Lab 1) mà muốn dừng ngay ở lỗi đầu tiên, xem hộp "Dán cả khối lệnh một lần" ở [[Bài 3 - Docker Compose và vòng đời container#Phần 4. Khởi động có chủ ý|Bài 3 Phần 4]].
 
 ## 5. Tài khoản và chi phí
 
