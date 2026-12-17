@@ -1,0 +1,49 @@
+# Đưa trang học lên GitHub Pages: https://<tên-tài-khoản>.github.io/deploy-lab/
+# Mỗi lần push lên main: build -> kiểm liên kết và quiz -> deploy thư mục dist/.
+# Kiểm tra mà đỏ thì dừng, trang cũ vẫn chạy.
+# Cần bật một lần: Settings -> Pages -> Source: GitHub Actions.
+# Tài liệu: https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:          # cho phép bấm "Run workflow" để deploy lại bằng tay
+
+permissions:
+  contents: read
+
+# Chỉ một lượt deploy Pages chạy một lúc. Không hủy lượt đang chạy giữa chừng.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check        # liên kết hỏng hoặc quiz sai -> không deploy
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write                # để deploy lên Pages
+      id-token: write             # để GitHub xác minh lượt deploy đến từ workflow này
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
