@@ -87,7 +87,7 @@ sudo rclone --config /etc/ondo-backup/rclone.conf lsf offsite:ondo-backups/daily
 ```
 
 > [!success]- Kết quả mong đợi
-> `journalctl` có dòng `backup ok: /var/backups/ondo-shop/nightly-...dump.age (..K)`; `lsf` liệt kê file đó; trang Healthchecks hiện check **xanh**; `list-timers` cho thấy lần chạy kế tiếp đêm nay.
+> `journalctl` có dòng `backup ok: /var/backups/ondo-shop/nightly-...dump.age (..K)`; `lsf` liệt kê file đó **và** file `nightly-...doi-chung.txt` cùng giờ; trang Healthchecks hiện check **xanh**; `list-timers` cho thấy lần chạy kế tiếp đêm nay.
 
 ## Mốc 5: Qua một đêm
 
@@ -127,6 +127,7 @@ rclone lsf offsite:ondo-backups/daily   # chọn file mới nhất
 
 ```powershell
 rclone copy offsite:ondo-backups/daily/nightly-XXXX.dump.age .
+rclone copy offsite:ondo-backups/daily/nightly-XXXX.doi-chung.txt .     # số đối chứng ghi cùng lúc backup
 age -d -i C:\duong-dan\ondo-backup-key.txt -o ondo.dump nightly-XXXX.dump.age
 
 docker run -d --name restore-test -e POSTGRES_PASSWORD=test postgres:17
@@ -135,21 +136,17 @@ docker cp ondo.dump restore-test:/tmp/ondo.dump
 docker exec restore-test createdb -U postgres ondo_restore_test
 docker exec restore-test pg_restore -U postgres -d ondo_restore_test --no-owner --no-privileges /tmp/ondo.dump
 "pg_restore exit $LASTEXITCODE"
-docker exec restore-test psql -U postgres -d ondo_restore_test -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
-docker exec restore-test psql -U postgres -d ondo_restore_test -tAc 'SELECT count(*), md5(string_agg(t::text, ''|'' ORDER BY "Id")) FROM "Products" t;'
+$q = 'SELECT ''Products'', count(*), md5(coalesce(string_agg(t::text, ''|'' ORDER BY "Id"), '''')) FROM "Products" t UNION ALL SELECT ''Users'', count(*), md5(coalesce(string_agg(t::text, ''|'' ORDER BY "Id"), '''')) FROM "Users" t;'
+$restore = docker exec restore-test psql -X -tA -U postgres -d ondo_restore_test -c $q
+$doiChung = Get-Content nightly-XXXX.doi-chung.txt
+$restore; $doiChung
+if (-not (Compare-Object $doiChung $restore)) { 'KHỚP: bản restore đúng từng giá trị lúc backup' } else { 'KHÁC: dừng, không dùng bản này' }
 docker rm -f restore-test
 ```
 
-Dòng cuối trước `docker rm` in số dòng và **checksum nội dung** của bảng ([[Bài 13 - Rollback, backup và khôi phục#Phần 5. Restore thử: bằng chứng duy nhất|Bài 13 Phần 5]]). Chạy cùng câu trên VPS, chỉ lấy những sản phẩm đã có lúc backup (giờ UTC nằm trong tên file `nightly-...`):
+Câu `$q` giống hệt câu mà `ondo-backup` chạy lúc backup. Ở đó, câu ấy và `pg_dump` đọc **cùng một** ảnh chụp database, nên số đối chứng đúng bằng dữ liệu trong file dump, không bị ảnh hưởng bởi những gì shop ghi sau đó ([[Bài 13 - Rollback, backup và khôi phục#Số đối chứng: chụp cùng lúc với bản backup|Bài 13 Phần 5]]). Vì vậy **không** so với database đang chạy trên VPS, và **không** lọc `"CreatedAt"` trước giờ backup: bộ lọc đó chỉ loại được dòng thêm sau mốc, không bắt được dòng bị sửa hay bị xóa.
 
-```bash
-# VPS · deploy, /opt/ondo-shop/run
-docker compose exec -T db psql -U postgres -d ondo_shop -tAc \
-  'SELECT count(*), md5(string_agg(t::text, '"'|'"' ORDER BY "Id")) FROM "Products" t WHERE "CreatedAt" < '"'2026-12-16T03:00:00Z'"';'
-```
-
-Trùng chuỗi: bản restore đúng từng giá trị. Khác: hoặc có người **sửa** sản phẩm sau giờ backup (bình thường, hỏi lại), hoặc bản backup có vấn đề; so từng dòng `SELECT "Id","Price" ...` hai bên để biết.
-
+**Khớp**: bản restore đúng từng giá trị. **Khác**: file hỏng, giải mã sai file, hoặc restore thiếu; thử bản đêm trước và ghi lại sự cố. Bản backup cũ chưa có file `doi-chung.txt` thì dùng cách liệt kê thêm, sửa, xóa sau mốc ở [[Bài 13 - Rollback, backup và khôi phục#Chỉ có database đang chạy để so: liệt kê thêm, sửa, xóa sau mốc|Bài 13 Phần 5]].
 3. Dừng giờ. Xóa `ondo.dump` (bản **chưa mã hóa**) khỏi máy: `Remove-Item ondo.dump`.
 
 - `docker cp` đưa file vào container rồi `pg_restore` đọc trong đó: PowerShell không có `<` để chuyển file vào lệnh, và `>`/`|` của Windows PowerShell 5.1 làm hỏng dữ liệu nhị phân.
@@ -157,14 +154,16 @@ Trùng chuỗi: bản restore đúng từng giá trị. Khác: hoặc có ngư�
 - Dự án mẫu dùng `postgres:17` thường (vector lưu bằng `real[]`), không cần extension.
 
 > [!success]- Kết quả mong đợi
-> `pg_restore exit 0`; số sản phẩm và thời điểm mới nhất khớp production lúc backup. Thời gian đo được là phần "lấy lại dữ liệu" của **RTO**; cộng thời gian dựng VPS theo [[Dựng lại VPS từ đầu]] là ra RTO đầy đủ.
+> `pg_restore exit 0`; dòng cuối in `KHỚP`.
+>
+> [Đã chạy 17/12/2026] mọi lệnh từ `docker run` tới `docker rm`, với một bản dump và file đối chứng do khối SQL của `ondo-backup` tạo trên database Ondo-Shop (môi trường diễn tập): `pg_restore exit 0`, hai dòng `Products|7|f31b1d29…`, `Users|1|aad6aa75…` trùng nhau, in `KHỚP`. Sửa giá một sản phẩm trong bản restore rồi so lại: `Products|7|e0943a11…`, in `KHÁC`. Hai lệnh `rclone` và `age` cần object storage và khóa thật, chưa chạy lại trong lần này. Thời gian đo được là phần "lấy lại dữ liệu" của **RTO**; cộng thời gian dựng VPS theo [[Dựng lại VPS từ đầu]] là ra RTO đầy đủ.
 
 > [!todo] Tiêu chí hoàn thành
 > - [ ] Backup tự chạy qua ít nhất một đêm, file `.age` nằm ngoài VPS, bản cũ có luật tự xóa.
 > - [ ] Private key không có trên VPS; có hai bản ở nơi khác. Máy bạn chỉ có key **đọc** bucket.
 > - [ ] Đã nhận cảnh báo thật khi script lỗi **và** khi script không chạy.
 > - [ ] Đã restore một bản tải từ object storage, `pg_restore exit 0`, có số liệu và thời gian.
-> - [ ] Checksum bảng `Products` của bản restore trùng với production (trên các dòng đã có lúc backup), hoặc giải thích được vì sao khác.
+> - [ ] Số dòng và checksum từng bảng của bản restore **khớp** file `doi-chung.txt` đi kèm bản backup. Giải thích được vì sao không so với database đang chạy.
 > - [ ] Đặt lịch diễn tập hằng tháng vào lịch cá nhân.
 
 ## Tự đánh giá

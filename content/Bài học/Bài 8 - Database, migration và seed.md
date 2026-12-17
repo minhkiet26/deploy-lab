@@ -2,7 +2,7 @@
 tags: [devops]
 loai: bài học
 status: chưa học
-nguon_kiem_tra: 2026-12-09
+nguon_kiem_tra: 2026-12-17
 ---
 
 # Bài 8: Database, migration và seed
@@ -201,31 +201,113 @@ Sau khi tạo thành công, **xóa** giá trị `ADMIN_PASSWORD` khỏi `.env` (
 Rollback image API **không** hoàn tác cột đã xóa hay dữ liệu đã đổi. Vì vậy thay đổi schema theo kiểu **mở rộng rồi thu gọn** (expand–contract) **[Đề xuất]**:
 
 1. **Mở rộng:** thêm cái mới, không bỏ cái cũ. App mới dùng được cả hai, app cũ vẫn chạy.
-2. **Chuyển dữ liệu:** chép dữ liệu cũ sang chỗ mới (backfill), có kiểm chứng.
+2. **Chuyển dữ liệu:** chép dữ liệu cũ sang chỗ mới (backfill), **giữ hai chỗ luôn khớp** suốt thời gian bản cũ còn có thể ghi, rồi kiểm chứng.
 3. **Thu gọn:** chỉ xóa cái cũ ở một release **sau**, khi không còn bản nào cần nó.
 
 **Ví dụ:** đổi tên cột `Products.Name` thành `Title`. Làm thẳng trong một release (`RenameColumn`) thì rollback về bản cũ sẽ lỗi ngay, vì bản cũ vẫn `SELECT "Name"`.
 
-| Release | Migration | Code | Rollback về bản trước có an toàn? |
-|---|---|---|---|
-| v1 (đang chạy) | | Đọc, ghi `Name` | |
-| v2: mở rộng | Thêm cột `Title` (cho phép null) + `UPDATE "Products" SET "Title" = "Name"` | Ghi **cả hai** cột; đọc `Title`, **nếu null thì đọc `Name`** | Có: v1 vẫn thấy `Name` đầy đủ |
-| v3: chuyển hẳn | **Chép lại** `UPDATE ... SET "Title" = "Name" WHERE "Title" IS NULL`, rồi đặt `Title` NOT NULL, và **bỏ** NOT NULL của `Name` | Chỉ dùng `Title` | Có, về v2 |
-| v4: thu gọn | Xóa cột `Name` | Như v3 | Về v3 có; về v1 **không** (đã quá xa) |
+### Ai đang ghi, và cột nào là nguồn đúng?
 
-**Vì sao v2 phải đọc dự phòng, và v3 phải chép lại lần nữa?** Migration của v2 chạy **trước** khi container API v2 thay v1 ([[Bài 12 - CD tự động qua SSH|Bài 12]]: pha `migrate` trước pha `rollout`). Trong khoảng đó, và cả khi bạn rollback v2 về v1 vài giờ, **v1 vẫn ghi dòng mới chỉ có `Name`**; `Title` của các dòng đó là null. Một lần chép ở v2 không bắt được chúng. Ai cập nhật chúng? Chính migration của release **sau** (v3), trước khi đặt ràng buộc.
+Trong thời gian chuyển, ba bản API có thể lần lượt (hoặc cùng lúc) ghi vào bảng:
 
-Còn `Name`: ở dự án mẫu cột này NOT NULL (`nullable: false` trong migration `InitialCreate`). v3 không ghi `Name` nữa thì phải bỏ ràng buộc đó cùng lúc, nếu không mọi lần thêm sản phẩm đều lỗi.
+- **v1** chỉ biết `Name`. Nó vẫn chạy sau khi migration v2 xong, vì pha `migrate` chạy **trước** pha thay container ([[Bài 12 - CD tự động qua SSH|Bài 12]]). Nó cũng chạy lại sau mỗi lần rollback. v1 không chỉ **thêm** dòng mà còn **sửa** dòng cũ (admin đổi tên sản phẩm).
+- **v2** biết cả hai cột.
+- **v3** chỉ biết `Title`.
 
-> [!success]- Kết quả [Đã chạy 16/12/2026] trên `postgres:17` tạm: làm đúng bảng cũ thì lỗi ở đâu
-> Sau migration v2, chèn một dòng như v1 (chỉ có `Name`). Rồi:
-> - v2 đọc `Title` không dự phòng: dòng đó ra **trống**.
-> - v3 theo bảng cũ (`SET NOT NULL` ngay): `ERROR: column "Title" of relation "Products" contains null values`.
-> - Chép lại `WHERE "Title" IS NULL` (`UPDATE 1`) rồi `SET NOT NULL`: thành công.
-> - v3 thêm sản phẩm chỉ có `Title` khi `Name` vẫn NOT NULL: `ERROR: null value in column "Name" ... violates not-null constraint`. Sau `ALTER COLUMN "Name" DROP NOT NULL`: thành công.
+Chưa kể người sửa tay bằng `psql` hay script nhập hàng, không đi qua code app.
 
-Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm bạn luôn có ít nhất một bản trước để rollback ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]], [[Expand–contract]]).
+**Nguồn đúng** (source of truth) là cột mà **mọi** người ghi đều cập nhật. Nếu chỉ dựa vào code app "ghi cả hai cột" (dual-write), v1 vẫn không biết `Title`: lần v1 đổi tên chỉ đổi `Name`, còn `Title` giữ tên cũ.
 
+> [!danger] Cách hay gặp nhưng sai: chép một lần, rồi "đọc `Title`, null thì đọc `Name`"
+> [Đã chạy 17/12/2026, `postgres:17` tạm] Migration v2 thêm `Title` và chép `Title = Name`. v1 vẫn chạy: đổi "Ao thun" thành "Ao thun co tron", thêm "Binh giu nhiet". Migration v3 chép lại `WHERE "Title" IS NULL`.
+>
+> | Id | Tên đúng | v2 đọc `COALESCE("Title","Name")` | v3 đọc `Title` |
+> |---|---|---|---|
+> | 1 (cũ, v1 vừa **sửa**) | Ao thun co tron | **Ao thun** | **Ao thun** |
+> | 3 (mới, v1 **thêm**) | Binh giu nhiet | Binh giu nhiet | Binh giu nhiet |
+>
+> `count(*) WHERE "Title" IS NULL` ra **0**, nên trông như đã đủ. Nhưng `count(*) WHERE "Title" IS DISTINCT FROM "Name"` ra **1**. `COALESCE` chỉ thay giá trị NULL; "Ao thun" khác NULL nên tên mới trong `Name` không được chọn **[Chính thức]** ([PostgreSQL: COALESCE](https://www.postgresql.org/docs/17/functions-conditional.html)). Dòng v1 **thêm** thì đúng, dòng v1 **sửa** thì sai, mà mọi kiểm tra "có thiếu dữ liệu không" vẫn xanh.
+
+### Cách làm: để database tự giữ hai cột khớp
+
+**Trigger** là một hàm PostgreSQL chạy **trước** mỗi `INSERT` hay `UPDATE` trên bảng, và được đổi giá trị dòng sắp ghi **[Chính thức]** ([CREATE TRIGGER](https://www.postgresql.org/docs/17/sql-createtrigger.html)). Đặt việc đồng bộ ở đó thì bắt được **mọi** người ghi, kể cả v1 và lệnh `psql` sửa tay. Trong EF Core, migration chèn SQL này bằng `migrationBuilder.Sql(...)` **[Chính thức]** ([Arbitrary changes via raw SQL](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/managing#arbitrary-changes-via-raw-sql)).
+
+| Release | Migration (chạy trước khi thay API) | Code đọc / ghi | Nguồn đúng | Rollback về bản trước |
+|---|---|---|---|---|
+| v1 (đang chạy) | | `Name` / `Name` | `Name` | |
+| v2: mở rộng | **Một transaction:** thêm `Title` (cho phép null) → tạo trigger → backfill mọi dòng lệch → đếm dòng lệch = 0 | `Name` / cả hai | **`Name`**; `Title` là bản sao, trigger giữ khớp | Về v1: an toàn, trigger chép mọi lần v1 thêm, sửa sang `Title` |
+| v3: chuyển đọc | Đếm dòng lệch, khác 0 thì **dừng** (mã thoát khác 0); đặt `Title` NOT NULL | `Title` / `Title` (trigger chép sang `Name`) | **`Title`**; `Name` là bản sao | Về v2 hay v1: an toàn, `Name` vẫn khớp |
+| v4: thu gọn | Xóa trigger, xóa cột `Name` | `Title` / `Title` | `Title` | Về v3 có; về v2, v1 **không** |
+
+```sql
+-- Migration v2 (PostgreSQL). Cả khối trong MỘT transaction: trigger có trước backfill,
+-- nên không lần ghi nào của v1 lọt vào giữa hai bước.
+BEGIN;
+ALTER TABLE "Products" ADD COLUMN "Title" varchar(200) NULL;
+
+CREATE FUNCTION products_dong_bo_ten() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW."Title" := COALESCE(NEW."Title", NEW."Name");   -- v1 thêm dòng: chỉ có Name
+    NEW."Name"  := COALESCE(NEW."Name", NEW."Title");   -- v3 thêm dòng: chỉ có Title
+  ELSIF NEW."Name" IS DISTINCT FROM OLD."Name" AND NEW."Title" IS NOT DISTINCT FROM OLD."Title" THEN
+    NEW."Title" := NEW."Name";                          -- v1 sửa tên
+  ELSIF NEW."Title" IS DISTINCT FROM OLD."Title" AND NEW."Name" IS NOT DISTINCT FROM OLD."Name" THEN
+    NEW."Name" := NEW."Title";                          -- v3 sửa tên
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER products_dong_bo_ten BEFORE INSERT OR UPDATE ON "Products"
+  FOR EACH ROW EXECUTE FUNCTION products_dong_bo_ten();
+
+UPDATE "Products" SET "Title" = "Name" WHERE "Title" IS DISTINCT FROM "Name";   -- backfill
+SELECT count(*) AS lech FROM "Products" WHERE "Title" IS DISTINCT FROM "Name";  -- phải là 0
+COMMIT;
+```
+
+```sql
+-- Migration v3: kiểm trước khi chuyển nguồn đúng sang Title
+DO $$ DECLARE n int; BEGIN
+  SELECT count(*) INTO n FROM "Products" WHERE "Title" IS DISTINCT FROM "Name";
+  IF n > 0 THEN RAISE EXCEPTION 'Còn % dòng lệch Name/Title, dừng migration', n; END IF;
+END $$;
+ALTER TABLE "Products" ALTER COLUMN "Title" SET NOT NULL;
+```
+
+Đếm bằng `IS DISTINCT FROM`, không bằng `IS NULL`: câu này bắt cả dòng thiếu lẫn dòng **sai**, và coi hai giá trị NULL là bằng nhau. `Name` vẫn giữ NOT NULL được, vì khi v3 thêm dòng, trigger điền `Name` từ `Title` trước khi PostgreSQL kiểm ràng buộc.
+
+> [!success]- Kết quả [Đã chạy 17/12/2026] trên `postgres:17` tạm: trước, trong và sau migration
+> **Trước migration v2** (v1): bảng `"Products"("Id", "Name" NOT NULL)`, hai dòng "Ao thun", "Non la".
+> **Sau migration v2:** thêm cột `"Title"`, `UPDATE 2`, `lech = 0`. Rồi lần lượt:
+>
+> | Bước | Ai ghi | Việc | Đọc ra |
+> |---|---|---|---|
+> | 2 | v1 (chưa bị thay) | Sửa dòng 1 thành "Ao thun co tron"; thêm "Binh giu nhiet" | `Title` của cả hai dòng tự khớp |
+> | 3 | v2 | Thêm "Ba lo"; sửa dòng 2 thành "Non la Hue" (ghi cả hai cột) | v2 đọc `Name`: 4 dòng đúng |
+> | 4 | v1 (rollback) | Sửa dòng 4 thành "Ba lo du lich"; thêm "Dep to" | |
+> | 5 | Migration v3 | Đếm lệch: 0, qua; `SET NOT NULL` thành công | |
+> | 6 | v3 | Sửa dòng 5 thành "Dep to nam" (chỉ `Title`); thêm "Ca phe" (chỉ `Title`) | v3 đọc `Title`: 6 dòng đúng; `Name` cũng khớp |
+> | 7 | v1 (rollback lần hai) | Thêm "O du" (chỉ `Name`, `Title` đã NOT NULL); sửa dòng 6 thành "Ca phe sua" | v1 đọc `Name`: 6 dòng đúng |
+> | 8 | v3 (deploy lại) | | 7 dòng đúng, `lech = 0` |
+> | 9 | Migration v4 | Xóa trigger, hàm, cột `Name`; thêm "Khan quang" | 8 dòng |
+>
+> Thử ghi sai cố ý (một dòng `Name` = "B", `Title` = "B khac") rồi chạy khối kiểm của v3: `ERROR: Còn 1 dòng lệch Name/Title, dừng migration`, `psql` thoát mã 3. Lệnh `migrate` thoát mã khác 0 thì pipeline dừng, API v3 không lên.
+
+| Rủi ro | Hậu quả | Cách giảm |
+|---|---|---|
+| Chỉ đồng bộ trong code app (dual-write) | v1, script, `psql` sửa tay làm hai cột lệch | Trigger trong database |
+| Backfill trước khi có trigger, hoặc ở transaction khác | Lần ghi lọt vào giữa hai bước bị bỏ sót | Trigger trước, backfill sau, **cùng** transaction |
+| Một bản lỗi ghi hai cột **khác nhau** | Trigger không biết bên nào đúng | Migration v3 đếm dòng lệch, khác 0 thì dừng |
+| Backfill bảng lớn trong một transaction | `ADD COLUMN` giữ khóa bảng tới `COMMIT`, cửa hàng đứng | [[Migration an toàn trên bảng lớn#5. Lấp dữ liệu theo lô\|Migration an toàn]]: migration chỉ thêm cột và trigger; backfill theo lô sau deploy |
+| Xóa `Name` quá sớm | Rollback về v1, v2 lỗi ngay | Chỉ ở v4, khi danh sách bản để rollback ([[Bài 12 - CD tự động qua SSH\|Bài 12]]) không còn v1, v2 |
+| Quên xóa trigger | Mỗi lần ghi chạy thêm một hàm; người sau khó hiểu | Xóa ở v4, ghi vào phiếu phát hành ([[Bài 9 - CI-CD là gì và vì sao cần\|Bài 9]]) |
+
+> [!tip]- Không tạo được trigger thì sao?
+> Ví dụ database dùng chung, không được tạo hàm. Khi đó `Name` phải làm nguồn đúng lâu hơn. v2 đọc `Name`, ghi cả hai. Trước khi v3 chuyển sang đọc `Title`, chắc chắn không còn v1 nào chạy, chạy lại `UPDATE ... WHERE "Title" IS DISTINCT FROM "Name"`, kiểm bằng 0. v3 đọc `Title` nhưng **vẫn ghi cả hai cột**, và chỉ bản sau nữa mới ngừng ghi `Name`.
+> Điểm dễ quên: **mỗi lần** rollback về v1 rồi lên lại, phải tự chạy lại lệnh đồng bộ bằng tay, vì EF không chạy lại một migration đã có trong `__EFMigrationsHistory`. Cách này nhiều bước và dễ quên hơn, nên bài chọn trigger.
+
+Cái giá: ba release thay vì một, cộng một trigger phải nhớ gỡ. Đổi lại, ở mọi thời điểm bạn luôn có ít nhất một bản trước để rollback, và dữ liệu không lệch dù bản nào ghi ([[Bài 13 - Rollback, backup và khôi phục|Bài 13]], [[Expand–contract]]).
 > [!tip] Bảng có hàng triệu dòng?
 > `Products` chỉ vài dòng nên `UPDATE` một lần là đủ. Bảng lớn thì từng bước trên có thể khóa bảng: thêm cột có mặc định, đặt NOT NULL, tạo index, lấp dữ liệu. Cách làm an toàn (có số đo trên `postgres:17`) ở [[Migration an toàn trên bảng lớn]].
 
@@ -236,7 +318,7 @@ Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm b�
 - Migration là bước riêng, thoát với exit code đúng, chạy trước API mới.
 - `has-pending-model-changes` (mã 1 = quên migration) + đọc SQL script trước khi phát hành.
 - Không seed demo ở production. Bootstrap admin một lần, đọc mã thoát (0/2/3), rồi xóa mật khẩu khỏi `.env`.
-- Expand–contract để rollback code không vỡ vì schema.
+- Expand–contract để rollback code không vỡ vì schema. Trong lúc chuyển, trigger giữ hai cột khớp; kiểm bằng `IS DISTINCT FROM`, không chỉ `IS NULL`.
 
 ## Nguồn chính nên đọc
 - [EF Core: Applying migrations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying): so sánh SQL script, bundle và runtime migrate.
@@ -302,6 +384,15 @@ Cái giá: ba release thay vì một. Đổi lại, ở mọi thời điểm b�
 > > [!success]- Đáp án: B
 > > Phải cấp quyền bằng tay qua psql (hoặc bằng migration), không dựa vào script init.
 
+> [!question] 7. Migration v2 đã thêm `Title` và chép `Title = Name`, **không** có trigger. v1 vẫn chạy và đổi tên một sản phẩm cũ. Sau đó `SELECT count(*) FROM "Products" WHERE "Title" IS NULL` ra `0`. Kết luận nào đúng?
+> - A. Hai cột đã khớp, có thể chuyển sang đọc `Title`
+> - B. `Title` của dòng đó vẫn là tên cũ; phải đếm `IS DISTINCT FROM`
+> - C. PostgreSQL tự chép `Name` mới sang `Title` khi có `UPDATE`
+> - D. `COALESCE("Title","Name")` sẽ trả tên mới cho dòng đó
+>
+> > [!success]- Đáp án: B
+> > `IS NULL` chỉ bắt dòng **thiếu**, không bắt dòng **sai**. `COALESCE` cũng chỉ dùng `Name` khi `Title` là NULL, nên D sai. Không có trigger thì không gì tự đồng bộ (C sai). Đây là kết quả đã chạy ở hộp đỏ Phần 6.
+
 ## Thực hành
 
 Lệnh chạy ở **máy cá nhân · PowerShell**, thư mục `ondo-shop-mau`.
@@ -338,10 +429,10 @@ Bạn muốn tách `Price` (giá VND) thành hai cột `Price` và `Currency` (m
 > v2: thêm cột `Currency` cho phép null, mặc định `'VND'`, code mới ghi `Currency` và coi null là VND; v1 vẫn chạy vì không biết cột mới. v3: `UPDATE ... SET "Currency"='VND' WHERE "Currency" IS NULL`, rồi đặt NOT NULL; code bỏ nhánh "null là VND". Không có bước thu gọn vì không xóa cột nào. Điểm chính: **không** có release nào vừa thêm ràng buộc NOT NULL vừa đổi code cùng lúc.
 
 ### Bài tập 4 (tự làm, có tiêu chí): Đổi tên cột khi vẫn có người ghi
-Chứng minh bằng SQL rằng kế hoạch đổi `Name` thành `Title` ở Phần 6 giữ đúng dữ liệu **trong lúc** bản cũ vẫn ghi. Không cần code C#: mỗi câu `INSERT`/`SELECT` đóng vai một bản API (v1 chỉ biết `Name`; v2 ghi cả hai, đọc `Title` hoặc dự phòng `Name`; v3 chỉ biết `Title`). Dùng database **tạm**, không đụng lab:
+Chứng minh bằng SQL rằng kế hoạch đổi `Name` thành `Title` ở Phần 6 giữ đúng dữ liệu **trong lúc** bản cũ vẫn thêm **và sửa** dòng, kể cả sau hai lần rollback. Không cần code C#: mỗi câu `INSERT`/`UPDATE`/`SELECT` đóng vai một bản API (v1 chỉ biết `Name`; v2 ghi cả hai, đọc `Name`; v3 chỉ biết `Title`). Dùng database **tạm**, không đụng lab:
 
 ```powershell
-# Máy cá nhân · PowerShell 7
+# Máy cá nhân · PowerShell 7 (macOS/Linux: pwsh hoặc Terminal đều được, lệnh giống hệt)
 docker run -d --name doi-ten -e POSTGRES_PASSWORD=thu postgres:17
 docker exec -it doi-ten psql -U postgres          # gõ SQL của bạn ở đây; \q để thoát
 # Xong: docker rm -f doi-ten
@@ -349,52 +440,57 @@ docker exec -it doi-ten psql -U postgres          # gõ SQL của bạn ở đâ
 
 Tự viết, theo đúng thứ tự thời gian:
 1. Bảng v1 `"Products"("Id" serial PRIMARY KEY, "Name" varchar(200) NOT NULL)` với 2 dòng.
-2. Migration v2.
-3. Một dòng do **v1** ghi sau migration v2 (v1 chưa bị thay).
-4. Một dòng do v2 ghi; câu đọc của v2.
-5. Rollback về v1 một lúc: câu đọc của v1, và một dòng v1 ghi.
-6. Migration v3; một dòng do v3 ghi; câu đọc của v3.
+2. Migration v2 (một transaction).
+3. **v1** (chưa bị thay) **sửa** một dòng cũ và thêm một dòng.
+4. v2 thêm một dòng, sửa một dòng; câu đọc của v2.
+5. Rollback về v1 một lúc: v1 sửa và thêm.
+6. Migration v3; v3 sửa và thêm (chỉ `Title`); câu đọc của v3.
+7. Rollback v3 về v1: v1 đọc, thêm, sửa. Rồi deploy lại v3 và đọc.
 
-**Đạt khi:** ở bước 4, 5, 6 mỗi bản đều đọc đủ **mọi** dòng đã có, không dòng nào trống tên; migration v3 không lỗi; cuối cùng `SELECT count(*) FROM "Products" WHERE "Title" IS NULL;` ra `0`. Thử bỏ bước "chép lần 2" ở v3 để thấy lỗi mà Phần 6 đã báo.
+**Đạt khi:** ở mỗi bước, bản đang chạy đọc ra **tên mới nhất** của mọi dòng (không chỉ "không trống"); migration v3 không lỗi; cuối cùng `SELECT count(*) FROM "Products" WHERE "Title" IS DISTINCT FROM "Name";` ra `0`. Thử thêm: bỏ trigger, dùng cách "chép một lần, đọc dự phòng" ở hộp đỏ Phần 6, để thấy dòng v1 sửa bị sai mà `WHERE "Title" IS NULL` vẫn ra 0.
 
-> [!success]- Lời giải mẫu [Đã chạy 16/12/2026, `psql -v ON_ERROR_STOP=1`, mã thoát 0]
+> [!success]- Lời giải mẫu [Đã chạy 17/12/2026, `psql -v ON_ERROR_STOP=1`, mã thoát 0]
 > ```sql
-> -- 0. v1 đang chạy
+> -- 1. v1 đang chạy
 > CREATE TABLE "Products"("Id" serial PRIMARY KEY, "Name" varchar(200) NOT NULL);
 > INSERT INTO "Products"("Name") VALUES ('Ao thun'), ('Non la');
-> -- 1. Migration v2: mở rộng + chép lần 1
-> ALTER TABLE "Products" ADD COLUMN "Title" varchar(200) NULL;
-> UPDATE "Products" SET "Title" = "Name" WHERE "Title" IS NULL;
-> -- 2. Khoảng giữa: v1 vẫn chạy và ghi
-> INSERT INTO "Products"("Name") VALUES ('Binh giu nhiet (v1 ghi)');
-> -- 3. v2 thay v1: ghi cả hai, đọc dự phòng
-> INSERT INTO "Products"("Name","Title") VALUES ('Ba lo (v2 ghi)','Ba lo (v2 ghi)');
-> SELECT "Id", COALESCE("Title","Name") AS ten FROM "Products" ORDER BY "Id";
-> -- 4. Rollback v2 -> v1 một lúc
-> SELECT "Id", "Name" AS ten FROM "Products" ORDER BY "Id";
-> INSERT INTO "Products"("Name") VALUES ('Dep (v1 ghi sau rollback)');
-> -- 5. Migration v3: chép lần 2, siết Title, nới Name
-> UPDATE "Products" SET "Title" = "Name" WHERE "Title" IS NULL;
-> ALTER TABLE "Products" ALTER COLUMN "Title" SET NOT NULL;
-> ALTER TABLE "Products" ALTER COLUMN "Name" DROP NOT NULL;
-> INSERT INTO "Products"("Title") VALUES ('Ca phe (v3 ghi)');
-> SELECT "Id", "Title" AS ten FROM "Products" ORDER BY "Id";
-> SELECT count(*) AS con_thieu_title FROM "Products" WHERE "Title" IS NULL;
+> -- 2. Migration v2: dán nguyên khối BEGIN ... COMMIT ở Phần 6 (cột, trigger, backfill, đếm lệch)
+> -- 3. v1 vẫn chạy: sửa dòng cũ, thêm dòng mới
+> UPDATE "Products" SET "Name" = 'Ao thun co tron' WHERE "Id" = 1;
+> INSERT INTO "Products"("Name") VALUES ('Binh giu nhiet');
+> -- 4. v2: ghi cả hai, đọc Name
+> INSERT INTO "Products"("Name","Title") VALUES ('Ba lo','Ba lo');
+> UPDATE "Products" SET "Name" = 'Non la Hue', "Title" = 'Non la Hue' WHERE "Id" = 2;
+> SELECT "Id", "Name" AS v2_doc, "Title" FROM "Products" ORDER BY "Id";
+> -- 5. Rollback v2 -> v1
+> UPDATE "Products" SET "Name" = 'Ba lo du lich' WHERE "Id" = 4;
+> INSERT INTO "Products"("Name") VALUES ('Dep to');
+> -- 6. Migration v3: dán khối DO ... ALTER ở Phần 6. Rồi v3 chạy:
+> UPDATE "Products" SET "Title" = 'Dep to nam' WHERE "Id" = 5;
+> INSERT INTO "Products"("Title") VALUES ('Ca phe');
+> SELECT "Id", "Title" AS v3_doc, "Name" FROM "Products" ORDER BY "Id";
+> -- 7. Rollback v3 -> v1, rồi deploy lại v3
+> SELECT "Id", "Name" AS v1_doc FROM "Products" ORDER BY "Id";
+> INSERT INTO "Products"("Name") VALUES ('O du');
+> UPDATE "Products" SET "Name" = 'Ca phe sua' WHERE "Id" = 6;
+> SELECT "Id", "Title" AS v3_doc FROM "Products" ORDER BY "Id";
+> SELECT count(*) FILTER (WHERE "Title" IS DISTINCT FROM "Name") AS lech, count(*) AS tong FROM "Products";
 > ```
-> Kết quả: v2 đọc 4 dòng đủ tên (dòng 3 do v1 ghi nhờ `COALESCE`); v1 sau rollback đọc 4 dòng đủ tên (v2 vẫn ghi `Name`); v3 đọc 6 dòng đủ tên, gồm cả dòng v1 ghi sau rollback; `con_thieu_title` = `0`. Câu "ai cập nhật những dòng đến muộn?" có lời đáp: **migration của release sau**, bằng `WHERE "Title" IS NULL`, nên chạy lại bao nhiêu lần cũng an toàn.
-
+> Kết quả: bước 4, v2 đọc 4 dòng, dòng 1 là "Ao thun co tron" (v1 sửa, trigger chép sang `Title`). Bước 6, v3 đọc 6 dòng đúng, dòng 4 là "Ba lo du lich" (v1 sửa sau rollback). Bước 7, v1 đọc `Name` thấy "Dep to nam" và "Ca phe" (v3 chỉ ghi `Title`, trigger chép ngược). Cuối cùng v3 đọc 7 dòng, dòng 6 là "Ca phe sua"; `lech` = `0`, `tong` = `7`.
+>
+> Câu "ai cập nhật những dòng bản cũ ghi?" có lời đáp: **trigger**, ngay lúc ghi, không chờ migration sau. Migration v3 chỉ **kiểm**, và chặn lại nếu có gì lọt.
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Với dự án của bạn: startup không còn `EnsureCreated` hay seed demo ở Production.
 > - [ ] `migrate` chạy hai lần liên tiếp đều mã 0; đọc được mã 0/2/3 của `admin`.
 > - [ ] Dùng `has-pending-model-changes` bắt được một lần quên migration.
-> - [ ] Giải thích được expand–contract bằng ví dụ đổi tên cột.
+> - [ ] Giải thích được expand–contract bằng ví dụ đổi tên cột, nói được cột nào là nguồn đúng ở từng release.
 
 ## Tự đánh giá
 
 > [!abstract] Sáu dòng, ghi vào sổ của bạn
 > Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
 > - **Đã học:** hai tài khoản database; migration thay `EnsureCreated`; migrate là bước riêng có mã thoát; `has-pending-model-changes`; bootstrap admin; expand–contract.
-> - **Giải thích được:** vì sao đổi tên cột trong một lần phát hành làm rollback vỡ, và expand–contract tránh điều đó thế nào.
+> - **Giải thích được:** vì sao đổi tên cột trong một lần phát hành làm rollback vỡ; cột nào là nguồn đúng ở từng release, và vì sao đếm `IS NULL` không bắt được dòng bản cũ **sửa**.
 > - **Làm được:** `migrate` chạy hai lần liên tiếp đều mã 0; đọc đúng mã 0, 2, 3 của `admin`.
 > - **Sửa được:** migration lỗi khi deploy (ca 16) và bản mới chạy với database chưa migrate (ca 17) ở [[Diễn tập sự cố và tự đánh giá - Chặng 3|Diễn tập Chặng 3]].
 > - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.

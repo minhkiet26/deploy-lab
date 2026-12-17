@@ -54,7 +54,7 @@ nguon_kiem_tra: 2026-12-17
 > ```
 > Không `DROP` rồi `ADD` cột: mô tả sẽ mất hết. `-Check` so checksum cả `Description` nên bắt được cách sửa đó.
 >
-> **Phòng ngừa:** đổi tên cột là bước **contract**. Theo [[Expand–contract]]: thêm cột mới, ghi cả hai, đọc dự phòng, và chỉ xóa hay đổi tên cột cũ khi chắc chắn không còn quay về bản cũ. `ready` xanh không chứng minh mọi truy vấn chạy: smoke test phải gọi endpoint nghiệp vụ.
+> **Phòng ngừa:** đổi tên cột là bước **contract**. Theo [[Expand–contract]]: thêm cột mới, giữ hai cột khớp bằng trigger, chuyển dần nguồn đúng sang cột mới, và chỉ xóa hay đổi tên cột cũ khi chắc chắn không còn quay về bản cũ. `ready` xanh không chứng minh mọi truy vấn chạy: smoke test phải gọi endpoint nghiệp vụ.
 
 ### Ca 19: Backup có, restore không đúng
 
@@ -424,7 +424,11 @@ Restore thử này đạt hay không? Bạn cần biết thêm điều gì trư�
 > [!success]- Đáp án [Đã chạy 17/12/2026]
 > Chưa kết luận được từ hai con số. Cùng số dòng, khác checksum: có ít nhất một giá trị khác. Câu hỏi cần hỏi: **có ai ghi vào DB đang chạy sau lúc backup không?** Ở lần chạy này có: sau khi dump, admin sửa giá sản phẩm `Id = 3` (`UPDATE "Products" SET "Price" = "Price" + 1000 WHERE "Id" = 3;`). Bản restore đúng là bản chụp lúc backup; khác biệt chính là phần dữ liệu sẽ **mất** nếu khôi phục lúc này, tức RPO thực tế.
 >
-> Cách so cho công bằng (Lab 5): so bản restore với checksum **ghi lại lúc backup**, hoặc so trên dữ liệu không đổi (lọc `"CreatedAt"` trước giờ backup). Khớp thì restore đạt.
+> So bản restore với **database đang chạy** là so hai thời điểm khác nhau. Có hai cách so đúng:
+> 1. **Số đối chứng ghi cùng snapshot với bản backup** (file `nightly-...doi-chung.txt` mà `ondo-backup` tạo, [[Lab 5 - Backup tự động và diễn tập khôi phục#Mốc 7: Restore bản ngoài VPS trên máy cá nhân|Lab 5 Mốc 7]]). Khớp thì restore đạt.
+> 2. Không có số đó thì **liệt kê từng dòng thêm, sửa, xóa sau mốc** ([[Bài 13 - Rollback, backup và khôi phục#Chỉ có database đang chạy để so: liệt kê thêm, sửa, xóa sau mốc|Bài 13 Phần 5]]) và giải thích được từng dòng. [Đã chạy 17/12/2026] cùng thao tác trên database Ondo-Shop của môi trường diễn tập: danh sách có đúng một dòng, `3 | sửa sau backup | ... | 245000.00 | ... | 246000.00`, khớp lần admin sửa giá. Giải thích được hết, nên bản backup đạt.
+>
+> **Đừng** lọc `"CreatedAt"` trước giờ backup để tìm "phần không đổi". Sản phẩm `Id = 3` tạo từ trước nên vẫn lọt qua bộ lọc: cùng lần chạy đó, bản restore ra `7 | f31b1d29…`, database đang chạy ra `7 | d3cd9b7c…`, dù bản backup hoàn toàn đúng. Ngày tạo không cho biết dòng có bị sửa hay xóa sau đó không.
 
 ### E và F
 

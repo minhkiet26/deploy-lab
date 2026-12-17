@@ -71,15 +71,48 @@ Không. Vài bài so sánh "Render (một dịch vụ chạy web hộ bạn) là
 
 ### macOS
 
-Docker Desktop cho Mac (chọn đúng bản Apple Silicon hoặc Intel), Git (`xcode-select --install`), VS Code. Lệnh trong bài ghi "PowerShell" thì bạn gõ y hệt trong Terminal, trừ vài chỗ có ghi riêng lệnh cho Bash/zsh.
+Docker Desktop cho Mac (chọn đúng bản Apple Silicon hoặc Intel), Git (`xcode-select --install`), VS Code, và **PowerShell 7** (mục "macOS và Linux: dùng `pwsh`" ngay dưới).
 
 ### Linux
 
-Docker Engine theo [hướng dẫn chính thức](https://docs.docker.com/engine/install/) cho bản phân phối của bạn, cộng gói `git`.
+Docker Engine theo [hướng dẫn chính thức](https://docs.docker.com/engine/install/) cho bản phân phối của bạn, cộng gói `git`, và **PowerShell 7** (mục ngay dưới).
+
+### macOS và Linux: dùng `pwsh`
+
+Khối lệnh nào ghi `# Máy cá nhân · PowerShell 7` thì trên Mac, Linux bạn cũng chạy trong **PowerShell 7**, không chạy trong Terminal mặc định. Lý do: nhiều khối dùng cú pháp chỉ PowerShell hiểu (`"exit $LASTEXITCODE"`, `do { } until (...)`, `$q = '...'`, `Compare-Object`), và script diễn tập `drills/drill.ps1` **bắt buộc** PowerShell từ 7.2.
+
+| Tên | Là gì | Dùng trong khóa khi |
+|---|---|---|
+| **Windows PowerShell 5.1** (`powershell.exe`, biểu tượng xanh) | Bản cũ cài sẵn trong Windows, chỉ có trên Windows | **Không** dùng (hộp cảnh báo dưới) |
+| **PowerShell 7** (lệnh `pwsh`) | Bản mới, chạy trên Windows, macOS, Linux | Mọi khối `Máy cá nhân · PowerShell 7`; `drill.ps1` |
+| **zsh** | Shell mặc định khi mở Terminal trên macOS | Gõ được lệnh một dòng như `docker ps`, `git status`; **không** chạy được cú pháp PowerShell |
+| **Bash** | Shell mặc định của Ubuntu, và của **VPS** | Mọi khối `VPS · Bash` (chạy trên VPS sau khi SSH vào, máy bạn là gì cũng vậy) |
+
+Cài và kiểm tra:
+- **macOS:** cài từ file `.pkg` theo [hướng dẫn của Microsoft](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-macos) (cách Microsoft khuyên; cần macOS 15 trở lên). `brew install powershell` cũng có, nhưng đó là gói do cộng đồng Homebrew duy trì **[Chính thức]**.
+- **Ubuntu:** theo [hướng dẫn cho Ubuntu](https://learn.microsoft.com/powershell/scripting/install/install-ubuntu) (kho `packages.microsoft.com`), hoặc `sudo snap install powershell --classic` (gói do Canonical duy trì) **[Chính thức]**.
+- Mở Terminal, gõ `pwsh`. Dấu nhắc đổi thành `PS /Users/ban>` (Mac) hay `PS /home/ban>` (Linux). Kiểm: `$PSVersionTable.PSVersion` phải từ `7.2` trở lên. Gõ `exit` để về zsh, Bash.
+- Thư mục dự án mẫu: `cd ~/hoc/ondo-shop-mau`, rồi chạy lệnh như bài, ví dụ `./drills/drill.ps1 -DanhSach`. Trên Mac, Linux, PowerShell không chặn script tải từ mạng (chính sách luôn là `Unrestricted`) **[Chính thức]** ([about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies)), nên không cần `Unblock-File` như trên Windows.
+
+Một số lệnh trong bài chỉ có trên Windows. Trong `pwsh` trên Mac, Linux, đổi như sau:
+
+| Trong bài (Windows) | Mac, Linux (trong `pwsh`) | Ghi chú |
+|---|---|---|
+| `curl.exe ...` | `curl ...` | Mac, Linux không có `curl.exe`; `curl` ở đó là curl thật [Đã chạy: `pwsh` 7.4 trên Ubuntu không có lệnh `curl.exe`] |
+| `Test-NetConnection 127.0.0.1 -Port 5432` | `nc -vz 127.0.0.1 5432` | Chỉ có trên Windows. `nc` báo `succeeded`/`open` = mở; `refused` = đóng **[Đề xuất]** |
+| `Resolve-DnsName example.com` (thêm `-Type NS`) | `dig +short example.com` (`dig +short NS example.com`) | Ubuntu: `sudo apt install dnsutils` **[Đề xuất]** |
+| `Get-NetTCPConnection -LocalPort 8000`, `netstat -ano` | `lsof -nP -iTCP:8000 -sTCP:LISTEN` | Xem ai đang giữ cổng **[Đề xuất]** |
+| `$env:USERPROFILE\.ssh\...` | `$HOME/.ssh/...` | `$HOME` chạy được trên cả ba hệ điều hành |
+| `C:\hoc\ondo-shop-mau` | `~/hoc/ondo-shop-mau` | |
+| `winget install ...` | `brew install ...` (Mac), `sudo apt install ...` (Ubuntu) | Lab 5: `brew install rclone age` |
+| `notepad file` | `code file` hoặc `nano file` | |
+
+> [!info] Mức kiểm chứng trên macOS và Linux
+> **[Đã chạy 17/12/2026]** `drill.ps1` bằng `pwsh` 7.4 trên Ubuntu 22.04 (trong container, dùng Docker của máy thử): `-DanhSach`; ca 5 và ca 8 đi đủ vòng cài lỗi → `-Check` CHƯA ĐẠT → sửa (tạo lại container; sửa `proxy.conf` rồi `nginx -s reload`) → `-Check` ĐẠT; `-DapAn`; `-Reset` chỉ xóa volume `ondo-drill_*`. Các ca khác, các lab, và **mọi thứ trên macOS** (kể cả Apple Silicon) **chưa** chạy thử. Các lệnh thay thế ghi [Đề xuất] trong bảng trên cũng chưa chạy. Gặp chỗ khác bài, ghi lại lệnh và output để báo cho khóa học.
 
 ### Chỉ cần khi sửa code hoặc chạy test ngoài Docker (từ Bài 7)
 
-- .NET SDK 10: `winget install Microsoft.DotNet.SDK.10` (Mac/Linux: [dotnet.microsoft.com](https://dotnet.microsoft.com/download)).
+- .NET SDK 10: `winget install Microsoft.DotNet.SDK.10` (Mac, Linux: [dotnet.microsoft.com](https://dotnet.microsoft.com/download)).
 - Node.js 22: `winget install OpenJS.NodeJS.LTS`.
 
 ### Kiểm tra cài đặt

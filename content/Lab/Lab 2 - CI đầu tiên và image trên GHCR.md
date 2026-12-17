@@ -128,5 +128,5 @@ curl.exe -s "http://localhost:8000/api/v1/product?pageSize=1"
 
 ## Liên quan
 - Bài học: [[Bài 9 - CI-CD là gì và vì sao cần]] · [[Bài 10 - CI với GitHub Actions và GHCR]]
-- Tiếp theo: [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
+- Tiếp theo: [[Diễn tập sự cố và tự đánh giá - Chặng 3]] (ngay sau lab này, trước khi thuê VPS), rồi [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
 - [[00 - Mục lục]]

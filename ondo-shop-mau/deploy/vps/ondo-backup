@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # /usr/local/sbin/ondo-backup   (root:root, 0755) — chạy mỗi đêm bởi ondo-backup.timer (Bài 13, Lab 5).
-# Việc làm: pg_dump → mã hóa bằng age (public key) → chép ra object storage bằng rclone → báo Healthchecks.
+# Việc làm: pg_dump + số đối chứng (cùng snapshot) → mã hóa bằng age (public key) → chép ra object storage bằng rclone → báo Healthchecks.
 # Cấu hình nằm ở /etc/ondo-backup/backup.env (root, 600):
 #   HC_URL=https://hc-ping.com/xxxxxxxx            # check "backup" trên Healthchecks.io
 #   AGE_RECIPIENT=age1...                           # PUBLIC key; private key KHÔNG nằm trên VPS
@@ -23,10 +23,31 @@ install -d -m 700 -o deploy -g deploy "$out_dir"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 plain="$out_dir/.nightly-$stamp.dump"          # bản chưa mã hóa, chỉ tồn tại vài giây
 out="$out_dir/nightly-$stamp.dump.age"
+ref="$out_dir/nightly-$stamp.doi-chung.txt"    # số đối chứng: số dòng + checksum từng bảng, lúc backup
 trap 'rm -f "$plain"' EXIT
 
 dc() { docker compose --project-directory /opt/ondo-shop/run "$@"; }   # root gọi docker trực tiếp
-dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$plain"
+# pg_dump và câu tính số đối chứng dùng CHUNG một snapshot (pg_export_snapshot + --snapshot):
+# số đối chứng đúng bằng dữ liệu trong file dump, dù shop vẫn ghi trong lúc backup chạy.
+# Restore thử (Lab 5) so với file này, KHÔNG so với DB đang chạy (DB đó đã đổi sau mốc backup).
+dc exec -T db psql -X -q -tA -v ON_ERROR_STOP=1 -U postgres -d ondo_shop > "$plain" <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot() AS snap \gset
+\setenv SNAP :snap
+\o /tmp/doi-chung.txt
+SELECT 'Products', count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY "Id"), '')) FROM "Products" t
+UNION ALL
+SELECT 'Users', count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY "Id"), '')) FROM "Users" t;
+\o
+\! pg_dump -U postgres -d ondo_shop -Fc --snapshot="$SNAP"
+\if :SHELL_ERROR
+\warn pg_dump failed, exit :SHELL_EXIT_CODE
+DO $$ BEGIN RAISE EXCEPTION 'pg_dump failed'; END $$;
+\endif
+COMMIT;
+SQL
+dc exec -T db sh -c 'cat /tmp/doi-chung.txt && rm -f /tmp/doi-chung.txt' > "$ref"
+[[ -s $ref ]]                                   # không có số đối chứng = lỗi
 # "Đọc được mục lục": pg_restore liệt kê được các bảng trong file → file không cụt, đúng định dạng.
 # Đây CHƯA phải bằng chứng khôi phục được; bằng chứng là restore thử (Bài 13 Phần 5, Lab 5).
 dc exec -T db pg_restore --list < "$plain" > /dev/null
@@ -37,7 +58,8 @@ rm -f "$plain"
 # Chỉ CHÉP lên object storage, không xóa gì ở đó: key trên VPS chỉ cần quyền ghi.
 # Bản cũ ngoài VPS do lifecycle rule của bucket tự xóa (Bài 13).
 rclone --config /etc/ondo-backup/rclone.conf copy "$out" "$RCLONE_REMOTE/"
-find "$out_dir" -name 'nightly-*.dump.age' -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
+rclone --config /etc/ondo-backup/rclone.conf copy "$ref" "$RCLONE_REMOTE/"   # số đối chứng đi cùng bản backup
+find "$out_dir" \( -name 'nightly-*.dump.age' -o -name 'nightly-*.doi-chung.txt' \) -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
 
 echo "backup ok: $out ($(du -h "$out" | cut -f1))"
 ping_hc ""

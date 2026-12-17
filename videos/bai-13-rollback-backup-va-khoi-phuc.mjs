@@ -106,7 +106,7 @@ ${head('Phần 4 · Script', 'ondo-backup, từng dòng có lý do')}
 ${code(50, 145, 720, [
   { t: "trap 'ping_hc /fail' ERR; ping_hc /start", in: 0, hl: '0' },
   { t: 'exec 9&gt;/var/lock/ondo-deploy.lock; <b>flock -w 900 9</b>', in: 1, hl: '1' },
-  { t: 'dc exec -T db pg_dump -U postgres -d ondo_shop -Fc &gt; "$plain"', in: 2 },
+  { t: 'dc exec -T db psql … &lt;&lt;SQL ' + c('# 1 snapshot: số đối chứng + pg_dump --snapshot'), in: 2, hl: '2' },
   { t: 'dc exec -T db pg_restore --list &lt; "$plain" &gt; /dev/null', in: 2, hl: '2' },
   { t: 'age -r "$AGE_RECIPIENT" -o "$out" "$plain"', in: 3, hl: '3' },
   { t: '[[ -s $out ]]; rm -f "$plain"', in: 3, hl: '3' },
@@ -119,7 +119,7 @@ ${box(50, 545, 1180, 90, '🗑️ Bản cũ ngoài VPS do <b>lifecycle rule</b> 
       say: [
         'Đây là script backup. Dòng đầu đặt trap: bất kỳ lệnh nào lỗi thì gửi tín hiệu fail cho dịch vụ giám sát rồi dừng. Dòng sau báo start, để dịch vụ đo được thời gian chạy và phát hiện script bị treo.',
         'Rồi lấy cùng file khóa với script deploy, chờ tối đa mười lăm phút. Để không bao giờ dump giữa lúc migration đang đổi schema.',
-        'Dump xong, cho pg restore đọc mục lục của file, bắt đúng lỗi file cụt hay file không byte kể ở đầu bài.',
+        'Rồi dump. Script mở một ảnh chụp của database, tính số dòng và checksum từng bảng trong ảnh chụp đó, rồi cho pg dump đọc đúng ảnh chụp ấy. Nhờ vậy số đối chứng khớp từng giá trị với file dump, dù shop vẫn ghi trong lúc backup. Dump xong, cho pg restore đọc mục lục của file, bắt đúng lỗi file cụt hay file không byte kể ở đầu bài.',
         'Mã hóa bằng age với public key của bạn, kiểm tra file mã hóa không rỗng, rồi xóa ngay bản chưa mã hóa. Bản thô chỉ tồn tại vài giây.',
         'Rồi rclone chép lên object storage, chỉ chép, không xóa gì ở đó. Trên VPS thì giữ bảy ngày. Xong hết mới báo thành công.',
         'Vì sao không xóa bản cũ ngoài VPS từ script? Vì ai chiếm được VPS cũng có file cấu hình rclone. Nếu key trên VPS có quyền xóa, kẻ đó xóa luôn backup ngoài. Nên key trên VPS chỉ được ghi, còn bản cũ do quy tắc vòng đời của bucket tự xóa, ví dụ sau ba mươi ngày.',
@@ -146,11 +146,11 @@ ${box(640, 350, 590, 280, '<span class="big">🐕</span><b>Dead man’s switch</
       title: 'Restore thử',
       html: `
 ${head('Phần 5 · Restore thử', 'Bằng chứng duy nhất')}
-${term(50, 150, 1180, 230, [{ cmd: 'docker compose exec -T db createdb -U postgres <b>ondo_restore_test</b>', in: 0 }, { cmd: 'docker compose exec -T db pg_restore -U postgres -d ondo_restore_test --no-owner &lt; "$f"', in: 0 }, { cmd: 'docker compose exec -T db psql … -c \'SELECT count(*), max("CreatedAt") FROM "Products";\'', in: 1 }, { cmd: c('# chạy câu giống hệt trên ondo_shop để so'), in: 1 }, { cmd: 'docker compose exec -T db dropdb -U postgres ondo_restore_test', in: 2 }], { title: 'VPS · deploy' })}
-${table(50, 410, 1180, [['Bao lâu', 'Diễn tập gì'], ['Mỗi tháng', 'tải 1 bản từ object storage về máy <b>khác</b>, giải mã, restore vào DB tạm, so số liệu, ghi thời gian'], ['Mỗi quý', 'diễn tập mất VPS: dựng máy mới, restore, trỏ DNS, đo RTO thật'], ['Đổi nhà cung cấp / khóa / script', 'chạy lại diễn tập ngay']], { in: 3, size: 17 })}`,
+${term(50, 150, 1180, 230, [{ cmd: 'docker compose exec -T db createdb -U postgres <b>ondo_restore_test</b>', in: 0 }, { cmd: 'docker compose exec -T db pg_restore -U postgres -d ondo_restore_test --no-owner &lt; "$f"', in: 0 }, { cmd: 'docker compose exec -T db psql … ' + c('# số dòng + md5 từng bảng'), in: 1 }, { cmd: c('# so với nightly-….doi-chung.txt · KHÔNG so với ondo_shop đang chạy'), in: 1 }, { cmd: 'docker compose exec -T db dropdb -U postgres ondo_restore_test', in: 2 }], { title: 'VPS · deploy' })}
+${table(50, 410, 1180, [['Bao lâu', 'Diễn tập gì'], ['Mỗi tháng', 'tải 1 bản + số đối chứng về máy <b>khác</b>, giải mã, restore vào DB tạm, so với số đối chứng, ghi thời gian'], ['Mỗi quý', 'diễn tập mất VPS: dựng máy mới, restore, trỏ DNS, đo RTO thật'], ['Đổi nhà cung cấp / khóa / script', 'chạy lại diễn tập ngay']], { in: 3, size: 17 })}`,
       say: [
         'Phần năm, restore thử, bằng chứng duy nhất. Restore vào một database tạm, không bao giờ đè lên production. Tạo database ondo restore test, rồi pg restore file dump vào đó.',
-        'So số liệu với production: đếm số sản phẩm, và xem thời điểm sản phẩm mới nhất. Khớp thì backup thật sự dùng được. Và bấm giờ cả quá trình, đó là một phần của thời gian khôi phục.',
+        'Rồi tính số dòng và checksum từng bảng trên bản restore, so với file số đối chứng mà script backup ghi cùng lúc. Đừng so với database đang chạy: nó đã có thêm, sửa, xóa sau giờ backup, khác là chuyện thường. Lọc theo ngày tạo cũng không cứu được, vì dòng bị sửa vẫn mang ngày tạo cũ. Khớp số đối chứng thì bản backup đúng từng giá trị. Và bấm giờ cả quá trình, đó là một phần của thời gian khôi phục.',
         'Xong thì xóa database tạm.',
         'Tự động hóa backup chưa phải tự động hóa khôi phục. Nên đặt lịch cố định: mỗi tháng tải một bản từ object storage về một máy khác, giải mã, restore, so số liệu. Mỗi quý diễn tập mất hẳn VPS: dựng máy mới, restore, trỏ DNS, đo thời gian thật. Và mỗi lần đổi nhà cung cấp, khóa hay script, diễn tập lại ngay.',
       ],

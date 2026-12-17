@@ -28,8 +28,10 @@ Trang này và bốn trang chặng sau dùng chung một script: `ondo-shop-mau/
 | `./drills/drill.ps1 -Sach` | Dựng môi trường diễn tập **không** cài lỗi, để tự khám phá hay đo tải ([[Bài 16 - Khi một VPS không còn đủ\|Bài 16]] Bài tập 4). `-Check` vẫn dùng được |
 | `./drills/drill.ps1 -Reset` | Xóa môi trường diễn tập: `down -v` cho project `ondo-drill` và `ondo-drill-moi`, xóa thư mục `drills/su-co/`. Không đụng project nào khác |
 
+Mac, Linux: chạy trong `pwsh` (PowerShell 7), không chạy trong zsh hay Bash; cài và đổi lệnh như [[Trước khi bắt đầu#macOS và Linux: dùng `pwsh`|Trước khi bắt đầu]]. Trong lúc điều tra, `curl.exe` của bài đổi thành `curl`.
+
 ```powershell
-# Máy cá nhân · PowerShell 7, thư mục ondo-shop-mau
+# Máy cá nhân · PowerShell 7 (Mac, Linux: pwsh), thư mục ondo-shop-mau
 ./drills/drill.ps1 -Chang 1          # lần đầu mất vài phút để build image ondo-shop-api:drill và ondo-shop-web:drill
 cd drills/su-co                      # làm việc ở đây: compose.yaml, proxy.conf, .env của môi trường diễn tập
 docker compose ps                    # Compose tự nhận compose.yaml và .env trong thư mục này
@@ -38,7 +40,7 @@ cd ../..                             # về ondo-shop-mau
 ./drills/drill.ps1 -Check
 ```
 
-> [!warning] Lần đầu chạy báo `is not digitally signed`?
+> [!warning] Windows: lần đầu chạy báo `is not digitally signed`?
 > Bạn lấy dự án từ file `du-an-mau.zip` (Lab 1). Windows đánh dấu mọi file giải nén từ ZIP tải trên mạng, và PowerShell mặc định (`RemoteSigned`) từ chối chạy script mang dấu đó [Đã chạy 17/12/2026]:
 > ```text
 > File ...\drill.ps1 cannot be loaded. The file ...\drill.ps1 is not digitally signed. You cannot run this script on the current system.

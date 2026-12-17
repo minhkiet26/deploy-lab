@@ -9,7 +9,7 @@ nguon_kiem_tra: 2026-12-09
 
 > [!abstract] Mục tiêu bài
 > Đăng nhập VPS bằng [[SSH key]] và **kiểm tra đúng máy** qua fingerprint; tạo tài khoản `deploy`; tắt đăng nhập mật khẩu **mà không tự khóa mình ở ngoài**; cài Docker Engine từ kho chính thức; bật [[Firewall]] chỉ mở 22/80/443; đăng nhập GHCR bằng token **chỉ đọc** để sau này kéo image.
-> **Thời gian:** khoảng 90 phút (nếu đã có VPS) · **Cần:** [[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]], một VPS Ubuntu 24.04 x64 mới
+> **Thời gian:** khoảng 90 phút (nếu đã có VPS) · **Cần:** [[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]. Phần thực hành cần một VPS Ubuntu 24.04 x64 mới, và Phần 7 cần image đã có trên GHCR từ [[Lab 2 - CI đầu tiên và image trên GHCR|Lab 2]]. Theo [[Lộ trình - Từ laptop đến VPS có CI-CD#Lịch học gợi ý (5–7 giờ mỗi tuần, 12 tuần)|lịch học]], tuần 3 bạn **chỉ đọc** bài này (và tập SSH trên máy ở [[Lab SSH trên máy - tự khóa rồi tự cứu|Lab SSH]]); tuần 6 mới thuê VPS và làm theo.
 >
 > **Khi nào thuê VPS:** theo [[Lộ trình - Từ laptop đến VPS có CI-CD#Lịch học gợi ý (5–7 giờ mỗi tuần, 12 tuần)|lịch học]], đọc bài này ở tuần 3 nhưng chỉ thuê VPS và làm theo ở tuần 6, ngay trước Bài 11, để không trả tiền máy chưa dùng.
 

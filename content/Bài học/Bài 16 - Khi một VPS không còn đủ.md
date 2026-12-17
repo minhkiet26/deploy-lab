@@ -2,7 +2,7 @@
 tags: [devops]
 loai: bài học
 status: chưa học
-nguon_kiem_tra: 2026-12-09
+nguon_kiem_tra: 2026-12-17
 ---
 
 # Bài 16: Khi một VPS không còn đủ
@@ -215,7 +215,10 @@ Lập bảng Phần 3 cho **dự án của bạn**: mỗi thứ gắn với ti�
 Vẽ (giấy, hoặc canvas trong Obsidian) toàn bộ hệ thống Ondo-Shop sau khóa học: máy, container, luồng request, luồng deploy, luồng backup, giám sát. Rồi mới mở [[Sơ đồ kiến trúc.canvas|sơ đồ kiến trúc]] của khóa (trang web hiển thị được) và so: bạn thiếu khối nào?
 
 ### Bài tập 4: SLO, 100.000 sản phẩm, rồi tự quyết (cấp 3–4)
-**Mục tiêu (SLO) giả định, viết trước khi đo:** 95% request dưới 300 ms, lỗi dưới 1%, ở 50 request/giây. Bạn phải quyết: **thêm index**, **nâng máy**, hay **không làm gì**, và bảo vệ quyết định bằng số.
+**Mục tiêu (SLO) giả định, viết trước khi đo:** ở 50 request/giây, 95% request dưới 300 ms, lỗi dưới 1%, **và trả đúng dữ liệu**. Bạn phải quyết: **thêm index**, **nâng máy**, hay **không làm gì**, và bảo vệ quyết định bằng số.
+
+> [!warning] Nhanh chưa chắc đã đúng
+> k6 coi mọi phản hồi `200` là "không lỗi". Ở [[Diễn tập sự cố và tự đánh giá - Chặng 2|ca 8]], proxy gõ sai `apis` làm `/api/v1/product` rơi vào trang web: vẫn `200`, nhưng là trang HTML, không có sản phẩm nào. Kịch bản chỉ kiểm `status 200` sẽ báo **xanh và nhanh hơn bình thường** (trang tĩnh, không chạm database). Hiệu năng tốt là "trả lời kịp"; hệ thống đúng là "trả lời **đúng thứ khách cần**". SLO phải đo cả hai, nên kịch bản dưới kiểm bốn tầng: mã HTTP, `Content-Type`, cấu trúc JSON (`success`, `data`), và dữ liệu nghiệp vụ (đúng trang, đủ số sản phẩm, đúng sản phẩm đã hỏi, giá lớn hơn 0).
 
 Làm trên môi trường diễn tập (project riêng `ondo-drill`), không đụng lab của Lab 1:
 
@@ -223,61 +226,123 @@ Làm trên môi trường diễn tập (project riêng `ondo-drill`), không đ�
 # Máy cá nhân · PowerShell 7, thư mục ondo-shop-mau
 ./drills/drill.ps1 -Sach                 # Ondo-Shop sạch, không cài lỗi, cổng 18000/18080
 cd drills/su-co
-docker compose exec -T db psql -U postgres -d ondo_shop -c 'INSERT INTO "Products" ("Name", "Description", "Price", "CreatedAt") SELECT ''Sản phẩm thử '' || i, ''Mô tả dài cho sản phẩm thử số '' || i, (random() * 1000000)::int, now() - i * interval ''1 minute'' FROM generate_series(1, 100000) AS i;'
+Copy-Item ../tai-slo.js .                # kịch bản k6 có sẵn trong dự án mẫu
+docker compose exec -T db psql -U postgres -d ondo_shop -c 'INSERT INTO "Products" ("Name", "Description", "Price", "CreatedAt") SELECT ''Sản phẩm thử '' || i, ''Mô tả dài cho sản phẩm thử số '' || i, 1000 + (random() * 1000000)::int, now() - i * interval ''1 minute'' FROM generate_series(1, 100000) AS i;'
+docker compose exec -T db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM "Products"'   # số này là SO_SP: 100007
 docker compose exec -T db psql -U postgres -tAc 'SHOW max_connections'
 ```
 
-File `tai-slo.js` trong `drills/su-co`: 60% xem trang đầu, 20% trang sâu ngẫu nhiên, 20% xem chi tiết một sản phẩm. Ngưỡng SLO nằm trong `thresholds`: không đạt thì k6 thoát mã khác 0.
+`tai-slo.js`: 60% xem trang đầu, 20% trang sâu ngẫu nhiên, 20% xem chi tiết một sản phẩm. Kiểm tra chia hai nhóm bằng **tag**, mỗi nhóm một ngưỡng **[Chính thức]** ([k6 Thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/), [Checks](https://grafana.com/docs/k6/latest/using-k6/checks/)): nhóm kỹ thuật được phép sai dưới 1%, nhóm nghiệp vụ **không** được sai lần nào (giá 0 đến tay khách một lần cũng là sự cố). Một check sai tự nó **không** làm k6 thất bại **[Chính thức]**; chỉ ngưỡng mới làm. Ngưỡng nào trượt thì k6 thoát mã khác 0 (`99` ở các lần chạy dưới).
 
 ```javascript
 import http from 'k6/http';
 import { check } from 'k6';
+
+const SO_SP = Number(__ENV.SO_SP || 100007);   // tổng số sản phẩm đang có (đếm bằng SQL trước khi chạy)
+const RATE = Number(__ENV.RATE || 50);         // request/giây
+const THOI_GIAN = __ENV.THOI_GIAN || '60s';
 export const options = {
-  scenarios: { tai: { executor: 'constant-arrival-rate', rate: 50, timeUnit: '1s', duration: '60s', preAllocatedVUs: 50, maxVUs: 200 } },
+  scenarios: { tai: { executor: 'constant-arrival-rate', rate: RATE, timeUnit: '1s', duration: THOI_GIAN, preAllocatedVUs: 100, maxVUs: 400 } },
   thresholds: {
-    'http_req_duration': ['p(95)<300'],   // SLO: 95% request dưới 300 ms
-    'http_req_failed': ['rate<0.01'],      // SLO: lỗi dưới 1%
+    http_req_duration: ['p(95)<300'],   // SLO nhanh: 95% request dưới 300 ms
+    http_req_failed: ['rate<0.01'],      // mã lỗi HTTP (4xx, 5xx) dưới 1%
+    'checks{loai:ky_thuat}': ['rate>0.99'],  // mã 200, JSON, success: sai quá 1% là trượt
+    'checks{loai:nghiep_vu}': ['rate==1'],   // dữ liệu nghiệp vụ: sai MỘT lần cũng trượt
   },
 };
 const H = { headers: { Host: 'localhost' } };
+
+// Chỉ đọc JSON khi server NÓI là JSON. Trang HTML có mã 200 sẽ ra null.
+function docJson(res) {
+  if (!String(res.headers['Content-Type'] || '').startsWith('application/json')) return null;
+  try { return res.json(); } catch (e) { return null; }
+}
+
 export default function () {
   const r = Math.random();
-  let res;
-  if (r < 0.6) res = http.get('http://proxy/api/v1/product?page=1&pageSize=20', H);                        // trang đầu
-  else if (r < 0.8) res = http.get(`http://proxy/api/v1/product?page=${1 + Math.floor(Math.random() * 5000)}&pageSize=20`, H); // trang sâu
-  else res = http.get(`http://proxy/api/v1/product/${1 + Math.floor(Math.random() * 100000)}`, H);          // chi tiết
-  check(res, { 'status 200': (x) => x.status === 200 });
+  if (r < 0.8) {                                                   // 60% trang đầu, 20% trang sâu
+    const page = r < 0.6 ? 1 : 1 + Math.floor(Math.random() * 5000);
+    const res = http.get(`http://proxy/api/v1/product?page=${page}&pageSize=20`, H);
+    const b = docJson(res);
+    const data = b && b.data;                                      // null nếu không phải JSON hay thiếu data
+    const items = data && data.items;
+    check(res, {
+      'status 200': (x) => x.status === 200,
+      'Content-Type là JSON': () => b !== null,
+      'success = true': () => b !== null && b.success === true,
+    }, { loai: 'ky_thuat' });
+    check(res, {
+      'đúng trang, đủ 20 sản phẩm': () => Array.isArray(items) && items.length === 20 && data.page === page,
+      'tổng số sản phẩm đúng': () => !!data && data.total === SO_SP,
+      'sản phẩm có tên, giá > 0': () => Array.isArray(items) && items.every((p) => p.id > 0 && p.name && p.price > 0),
+    }, { loai: 'nghiep_vu' });
+  } else {                                                         // 20% chi tiết một sản phẩm
+    const id = 1 + Math.floor(Math.random() * 100000);
+    const res = http.get(`http://proxy/api/v1/product/${id}`, H);
+    const b = docJson(res);
+    const data = b && b.data;
+    check(res, {
+      'status 200': (x) => x.status === 200,
+      'Content-Type là JSON': () => b !== null,
+      'success = true': () => b !== null && b.success === true,
+    }, { loai: 'ky_thuat' });
+    check(res, {
+      'đúng sản phẩm đã hỏi, giá > 0': () => !!data && data.id === id && !!data.name && data.price > 0,
+    }, { loai: 'nghiep_vu' });
+  }
 }
 ```
 
 ```powershell
-# Cửa sổ 1, thư mục drills/su-co
-docker run --rm --network ondo-drill_appnet -v "${PWD}/tai-slo.js:/tai.js:ro" grafana/k6:1.5.0 run --quiet /tai.js
-# Cửa sổ 2, giữa lúc cửa sổ 1 chạy: kết nối database theo user, và CPU
+# Cửa sổ 1, thư mục drills/su-co. Đổi RATE, THOI_GIAN cho lượt 400.
+docker run --rm --network ondo-drill_appnet -e RATE=50 -e THOI_GIAN=60s -e SO_SP=100007 -v "${PWD}/tai-slo.js:/tai.js:ro" grafana/k6:1.5.0 run --quiet /tai.js; "k6 exit $LASTEXITCODE"
+# Cửa sổ 2, lặp lại vài lần giữa lúc cửa sổ 1 chạy: CPU, RAM, và kết nối database theo user
+docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' ondo-drill-api-1 ondo-drill-db-1 ondo-drill-proxy-1
 docker compose exec -T db psql -U postgres -tAc "SELECT usename, count(*) FROM pg_stat_activity WHERE datname='ondo_shop' GROUP BY usename ORDER BY 1"
-docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' ondo-drill-api-1 ondo-drill-db-1
 ```
 
-Rồi tăng `rate` lên 400 (và `duration: '30s'`, `preAllocatedVUs: 100`, `maxVUs: 400`), chạy lại, ghi cùng các số. Xong: `cd ../..` rồi `./drills/drill.ps1 -Reset`.
+Rồi chạy lượt 400 request/giây trong 30 giây (`-e RATE=400 -e THOI_GIAN=30s`), ghi cùng các số.
 
-Kịch bản **không** có đăng nhập: API giới hạn 5 lần đăng nhập mỗi phút mỗi IP, nên bắn tải vào đó chỉ đo được bộ giới hạn (một loạt `429`), không đo được sức chịu của hệ thống.
+**Thử cho kịch bản trượt** (bắt buộc: một bài kiểm chưa từng trượt thì chưa biết nó có bắt được gì không):
+- **A. 200 nhưng là HTML:** trong `proxy.conf` đổi `location ~ ^/(api|health)/` thành `^/(apis|health)/`, rồi `docker compose exec -T proxy nginx -s reload`. Chạy 15 giây ở 50 request/giây. Xong trả lại dòng cũ và reload.
+- **B. 200, JSON, `success: true`, nhưng dữ liệu sai:** giả một lần nhập hàng lỗi đặt giá 0 cho 2% sản phẩm. Cất giá gốc trước, chạy 15 giây, rồi trả lại:
+  ```powershell
+  docker compose exec -T db psql -U postgres -d ondo_shop -c 'CREATE TABLE gia_goc AS SELECT "Id","Price" FROM "Products" WHERE "Id" % 50 = 0;' -c 'UPDATE "Products" SET "Price" = 0 WHERE "Id" % 50 = 0;'
+  # ... chạy k6 ...
+  docker compose exec -T db psql -U postgres -d ondo_shop -c 'UPDATE "Products" p SET "Price" = g."Price" FROM gia_goc g WHERE p."Id" = g."Id";' -c 'DROP TABLE gia_goc;'
+  ```
 
-> [!success]- Kết quả [Đã chạy 17/12/2026, laptop] và một cách quyết
-> | | 50 request/giây, 60 giây | 400 request/giây, 30 giây |
-> |---|---|---|
-> | Ngưỡng SLO | `✓ 'p(95)<300' p(95)=20.54ms`, `✓ 'rate<0.01' rate=0.00%` | `✓ p(95)=10.86ms`, `✓ rate=0.00%` |
-> | Request | 3000, đều `200` | 12001, đều `200` |
-> | Kết nối của `ondo_app` | 3 | 15 |
-> | CPU `api` / `db` | 0,87% / 0,00% (đo ngay sau khi chạy) | 83% / 128% (đo giữa lúc chạy) |
+Xong: `cd ../..` rồi `./drills/drill.ps1 -Reset`.
+
+Kịch bản **không** có đăng nhập và thao tác ghi: API giới hạn 5 lần đăng nhập mỗi phút mỗi IP, nên bắn tải vào đó chỉ đo được bộ giới hạn (một loạt `429`), không đo được sức chịu của hệ thống. Tải ghi (thêm, sửa sản phẩm) cần dữ liệu thử riêng và dọn sau khi đo; bài này không đo.
+
+> [!success]- Kết quả [Đã chạy 17/12/2026, laptop: Docker Desktop 12 CPU logic, VM 7,6 GB] và một cách quyết
+> | Lượt | p95 | Lỗi HTTP | Kiểm tra kỹ thuật | Kiểm tra nghiệp vụ | k6 thoát |
+> |---|---|---|---|---|---|
+> | 50/giây, 60 giây (3001 request) | 23,3 ms | 0% | 100% | 100% | `0` |
+> | 400/giây, 30 giây (12000 request) | 23,08 ms | 0% | 100% | 100% | `0` |
+> | A. 200 nhưng HTML (751 request) | **2,44 ms** | **0%** | 33,33% | 0% | **`99`** |
+> | B. Giá 0 cho 2% sản phẩm (751 request) | 22,37 ms | **0%** | 100% | 96,13% | **`99`** |
+>
+> Ở A và B, **mọi** ngưỡng cũ (`p95`, lỗi HTTP) vẫn xanh. A còn "nhanh gấp 10 lần". Chỉ nhóm kiểm tra nội dung làm k6 trượt. Ở B, nếu gộp chung một ngưỡng `checks: rate>0.99` thì chỉ trượt sát nút (98,4% ở lần thử trước); tách ngưỡng nghiệp vụ `rate==1` thì trượt rõ.
+>
+> Tài nguyên, lấy mẫu mỗi vài giây bằng `docker stats` và `pg_stat_activity` trong lúc chạy (CPU 100% = một lõi):
+>
+> | | CPU `api` | CPU `db` | CPU `proxy` | RAM `api` / `db` / `proxy` | Kết nối của `ondo_app` |
+> |---|---|---|---|---|---|
+> | 50/giây | 13–19% | 21–49% | 2–3% | 93–95 / 101 / 14–15 MiB | 3–4 (pool mới) |
+> | 400/giây | 106–139% | 250–366% | 18–23% | 95–104 / 81–113 / 15–17 MiB | 8, lên 20, đỉnh 26 |
+>
+> Đo lại lượt 50/giây ngay sau lượt 400 thì thấy 20 kết nối: pool của Npgsql giữ kết nối rảnh tới 300 giây rồi mới đóng **[Chính thức]** ([Npgsql: Connection Idle Lifetime, mục Pooling](https://www.npgsql.org/doc/connection-string-parameters.html)). Đọc số kết nối phải biết lượt trước đó là gì.
 >
 > Đo riêng từng request trên cùng dữ liệu: trang 1 mất khoảng 9 ms, trang 2500 khoảng 12 ms, trang 5000 khoảng 16 ms. Trang càng sâu càng chậm vì API phân trang bằng `OFFSET`, và mỗi lần còn đếm tổng số dòng.
 >
-> **Quyết định có căn cứ:** không thêm index, không nâng máy. SLO đạt với khoảng dư rất lớn, kể cả ở gấp 8 lần mục tiêu. Nếu một ngày phải làm gì, số liệu chỉ ra chỗ trước tiên là **database** (CPU `db` vượt `api` ở 400 request/giây), không phải thêm instance API (chỉ thêm kết nối, xem hộp ở Phần 3).
+> **Quyết định có căn cứ:** không thêm index, không nâng máy. SLO đạt cả phần nhanh lẫn phần đúng, với khoảng dư rất lớn, kể cả ở gấp 8 lần mục tiêu. Nếu một ngày phải làm gì, số liệu chỉ ra chỗ trước tiên là **database** (ở 400/giây, `db` dùng khoảng 3 lõi, `api` khoảng 1,2 lõi), không phải thêm instance API (chỉ thêm kết nối, xem hộp ở Phần 3).
 >
-> **Giới hạn của bằng chứng này** (ghi kèm mọi lần báo cáo): laptop mạnh hơn VPS 2 vCPU; dữ liệu giả đều nhau; k6 chạy cùng máy với hệ thống đang đo; chưa có ảnh, chưa có trợ lý AI chạy song song. Bước tiếp theo đúng là chạy **cùng** kịch bản trên VPS (k6 từ một máy khác, hộp cảnh báo ở Bài tập 1) trước khi tin con số. Câu trả lời "không làm gì" vẫn là một quyết định, miễn là có số.
-
+> **Giới hạn của bằng chứng này** (ghi kèm mọi lần báo cáo): laptop mạnh hơn VPS 2 vCPU (ở 400/giây, `db` một mình đã dùng hơn 2 lõi); dữ liệu giả đều nhau; k6 chạy cùng máy với hệ thống đang đo; chỉ đo đọc, không đo ghi; chưa có ảnh, chưa có trợ lý AI chạy song song. Bước tiếp theo đúng là chạy **cùng** kịch bản trên VPS (k6 từ một máy khác, hộp cảnh báo ở Bài tập 1) trước khi tin con số. Câu trả lời "không làm gì" vẫn là một quyết định, miễn là có số.
 > [!todo] Tiêu chí tự kiểm tra
-> - [ ] Có số liệu tải thật, nói được nút thắt đầu tiên.
+> - [ ] Có số liệu tải thật (p95, lỗi, CPU, RAM, kết nối), nói được nút thắt đầu tiên.
+> - [ ] Kịch bản tải của bạn **trượt** được khi API trả `200` mà sai nội dung (ca A, B).
 > - [ ] Liệt kê đủ thứ cần sửa trước khi chạy 2 instance.
 > - [ ] Tự vẽ được toàn bộ hệ thống không nhìn bài.
 
@@ -287,7 +352,7 @@ Kịch bản **không** có đăng nhập: API giới hạn 5 lần đăng nhậ
 > Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
 > - **Đã học:** scale theo số đo; thứ tự các bậc; nhìn p95 thay vì trung bình; nhiều instance đòi app không giữ trạng thái.
 > - **Giải thích được:** vì sao thêm instance thứ hai mà chưa dùng chung khóa cookie thì người dùng bị đăng xuất ngẫu nhiên.
-> - **Làm được:** đo p95 của `/api/v1/product` dưới tải, và nói được nút thắt đầu tiên.
+> - **Làm được:** đo p95 của `/api/v1/product` dưới tải **kèm kiểm tra nội dung**, và nói được nút thắt đầu tiên.
 > - **Sửa được:** API chậm mà CPU thấp (ca 22, [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]]): tìm phiên đang giữ khóa, thay vì thêm máy.
 > - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
 > - **Sẵn sàng đi tiếp khi:** tự vẽ toàn bộ hệ thống không nhìn bài, rồi làm [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]].

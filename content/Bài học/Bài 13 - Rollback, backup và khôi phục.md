@@ -2,7 +2,7 @@
 tags: [devops]
 loai: bài học
 status: chưa học
-nguon_kiem_tra: 2026-12-09
+nguon_kiem_tra: 2026-12-17
 ---
 
 # Bài 13: Rollback, backup và khôi phục
@@ -150,7 +150,7 @@ age-keygen -o ondo-backup-key.txt       # dòng "Public key: age1..." in ra màn
 ```bash
 #!/usr/bin/env bash
 # /usr/local/sbin/ondo-backup   (root:root, 0755) — chạy mỗi đêm bởi ondo-backup.timer (Bài 13, Lab 5).
-# Việc làm: pg_dump → mã hóa bằng age (public key) → chép ra object storage bằng rclone → báo Healthchecks.
+# Việc làm: pg_dump + số đối chứng (cùng snapshot) → mã hóa bằng age (public key) → chép ra object storage bằng rclone → báo Healthchecks.
 # Cấu hình nằm ở /etc/ondo-backup/backup.env (root, 600):
 #   HC_URL=https://hc-ping.com/xxxxxxxx            # check "backup" trên Healthchecks.io
 #   AGE_RECIPIENT=age1...                           # PUBLIC key; private key KHÔNG nằm trên VPS
@@ -173,10 +173,31 @@ install -d -m 700 -o deploy -g deploy "$out_dir"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 plain="$out_dir/.nightly-$stamp.dump"          # bản chưa mã hóa, chỉ tồn tại vài giây
 out="$out_dir/nightly-$stamp.dump.age"
+ref="$out_dir/nightly-$stamp.doi-chung.txt"    # số đối chứng: số dòng + checksum từng bảng, lúc backup
 trap 'rm -f "$plain"' EXIT
 
 dc() { docker compose --project-directory /opt/ondo-shop/run "$@"; }   # root gọi docker trực tiếp
-dc exec -T db pg_dump -U postgres -d ondo_shop -Fc > "$plain"
+# pg_dump và câu tính số đối chứng dùng CHUNG một snapshot (pg_export_snapshot + --snapshot):
+# số đối chứng đúng bằng dữ liệu trong file dump, dù shop vẫn ghi trong lúc backup chạy.
+# Restore thử (Lab 5) so với file này, KHÔNG so với DB đang chạy (DB đó đã đổi sau mốc backup).
+dc exec -T db psql -X -q -tA -v ON_ERROR_STOP=1 -U postgres -d ondo_shop > "$plain" <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot() AS snap \gset
+\setenv SNAP :snap
+\o /tmp/doi-chung.txt
+SELECT 'Products', count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY "Id"), '')) FROM "Products" t
+UNION ALL
+SELECT 'Users', count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY "Id"), '')) FROM "Users" t;
+\o
+\! pg_dump -U postgres -d ondo_shop -Fc --snapshot="$SNAP"
+\if :SHELL_ERROR
+\warn pg_dump failed, exit :SHELL_EXIT_CODE
+DO $$ BEGIN RAISE EXCEPTION 'pg_dump failed'; END $$;
+\endif
+COMMIT;
+SQL
+dc exec -T db sh -c 'cat /tmp/doi-chung.txt && rm -f /tmp/doi-chung.txt' > "$ref"
+[[ -s $ref ]]                                   # không có số đối chứng = lỗi
 # "Đọc được mục lục": pg_restore liệt kê được các bảng trong file → file không cụt, đúng định dạng.
 # Đây CHƯA phải bằng chứng khôi phục được; bằng chứng là restore thử (Bài 13 Phần 5, Lab 5).
 dc exec -T db pg_restore --list < "$plain" > /dev/null
@@ -187,7 +208,8 @@ rm -f "$plain"
 # Chỉ CHÉP lên object storage, không xóa gì ở đó: key trên VPS chỉ cần quyền ghi.
 # Bản cũ ngoài VPS do lifecycle rule của bucket tự xóa (Bài 13).
 rclone --config /etc/ondo-backup/rclone.conf copy "$out" "$RCLONE_REMOTE/"
-find "$out_dir" -name 'nightly-*.dump.age' -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
+rclone --config /etc/ondo-backup/rclone.conf copy "$ref" "$RCLONE_REMOTE/"   # số đối chứng đi cùng bản backup
+find "$out_dir" \( -name 'nightly-*.dump.age' -o -name 'nightly-*.doi-chung.txt' \) -mtime +"${KEEP_LOCAL_DAYS:-7}" -delete
 
 echo "backup ok: $out ($(du -h "$out" | cut -f1))"
 ping_hc ""
@@ -199,6 +221,9 @@ ping_hc ""
 | `trap 'ping_hc /fail' ERR` + `set -e` | Bất kỳ lệnh nào lỗi: báo `/fail` rồi dừng, không chạy tiếp với file hỏng |
 | Ping `/start` rồi ping thành công | Dịch vụ giám sát đo được thời gian chạy và biết khi script **treo** **[Chính thức]** ([Healthchecks HTTP API](https://healthchecks.io/docs/http_api/)) |
 | `flock -w 900` trên **cùng** file khóa với deploy | Không dump giữa lúc migration đang đổi schema. Ngược lại, deploy chạy đúng lúc backup sẽ nhận `Another deploy is running` (mã 75): chạy lại job sau vài phút |
+| `pg_export_snapshot()` + `pg_dump --snapshot` | Số đối chứng (số dòng, checksum từng bảng) và bản dump đọc **cùng một** ảnh chụp database, nên khớp nhau từng giá trị dù shop vẫn ghi trong lúc backup **[Chính thức]** ([pg_dump `--snapshot`](https://www.postgresql.org/docs/17/app-pgdump.html), [Snapshot Synchronization](https://www.postgresql.org/docs/17/functions-admin.html#FUNCTIONS-SNAPSHOT-SYNCHRONIZATION)). Transaction xuất snapshot phải còn mở tới khi `pg_dump` xong, nên `pg_dump` chạy bằng `\!` **bên trong** phiên `psql` đó |
+| `\if :SHELL_ERROR` | `ON_ERROR_STOP` không áp cho lệnh shell `\!`. Không có dòng này thì `pg_dump` lỗi mà `psql` vẫn thoát 0. [Đã chạy]: snapshot sai → `pg_dump failed, exit 1`, `psql` thoát 3, `trap ERR` báo `/fail` |
+| File `nightly-*.doi-chung.txt` chép ra cùng chỗ | Mất VPS thì vẫn có số để so. File chỉ có tên bảng, số dòng và chuỗi md5, không có dữ liệu khách |
 | `pg_restore --list` trước khi mã hóa | Bắt file cụt, file 0 byte kể ở đầu bài. Sau khi mã hóa thì không đọc được nữa (VPS không có private key) |
 | `trap 'rm -f "$plain"' EXIT` | Bản chưa mã hóa luôn bị xóa, kể cả khi lỗi giữa chừng |
 | `rclone copy`, **không** `delete` | Chỉ chép lên. Key trên VPS chỉ cần quyền **ghi**: kẻ chiếm VPS không xóa được backup ngoài |
@@ -279,7 +304,7 @@ Tự động hóa **backup** chưa phải tự động hóa **khôi phục**. Đ
 
 | Bao lâu | Làm gì |
 |---|---|
-| Mỗi tháng | Tải một bản từ object storage về máy **khác**, giải mã, restore vào DB tạm (Phần 5), so số liệu, ghi thời gian |
+| Mỗi tháng | Tải một bản và file số đối chứng đi kèm từ object storage về máy **khác**, giải mã, restore vào DB tạm, so với số đối chứng (Phần 5), ghi thời gian |
 | Mỗi quý | Diễn tập mất VPS: dựng máy mới theo sổ vận hành, restore, trỏ DNS, đo RTO thật |
 | Mỗi lần đổi nhà cung cấp, khóa hay script | Chạy lại diễn tập hằng tháng ngay |
 
@@ -287,50 +312,124 @@ Tự động hóa **backup** chưa phải tự động hóa **khôi phục**. Đ
 
 ### Restore thử vào database tạm (không đụng production)
 
-Dùng một bản `pre-deploy-*.dump` (chưa mã hóa) trên VPS, hoặc một bản `nightly-*.dump.age` đã giải mã trên máy bạn (Lab 5):
+Dùng một bản `pre-deploy-*.dump` (chưa mã hóa) ngay trên VPS để tập thao tác và bấm giờ:
 
 ```bash
 # VPS · deploy, trong /opt/ondo-shop/run
 f=$(ls -1t /var/backups/ondo-shop/pre-deploy-*.dump | head -n 1)
 docker compose exec -T db createdb -U postgres ondo_restore_test
 docker compose exec -T db pg_restore -U postgres -d ondo_restore_test --no-owner < "$f"; echo "pg_restore exit $?"
-docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
-docker compose exec -T db psql -U postgres -d ondo_shop         -c 'SELECT count(*), max("CreatedAt") FROM "Products";'
+docker compose exec -T db psql -U postgres -d ondo_restore_test -c '\dt' -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1;'
 docker compose exec -T db dropdb -U postgres ondo_restore_test
 ```
 
-Đạt khi: `pg_restore exit 0` **không** có dòng cảnh báo nào, và số dòng, thời điểm mới nhất khớp với production tại lúc dump. **Bấm giờ** cả quá trình: đó là một phần RTO.
+Đạt khi: `pg_restore exit 0` **không** có dòng cảnh báo nào, đủ các bảng, và lịch sử migration giống bản đang chạy. **Bấm giờ** cả quá trình: đó là một phần RTO. Như vậy mới chứng minh "restore **được**". Còn "restore **đúng dữ liệu**" thì cần thêm một thứ để so, ở dưới.
 
-**Đủ số dòng chưa chắc đúng dữ liệu.** Một lỗi đổi giá mọi sản phẩm vẫn giữ nguyên `count(*)`. So **nội dung** bằng một dấu vân tay (checksum) của cả bảng: nối mọi dòng thành chuỗi theo thứ tự khóa, rồi băm `md5`. Hai bảng giống nhau từng giá trị thì ra cùng một chuỗi.
+### Bản backup và database đang chạy là hai thời điểm khác nhau
+
+| | Chứa gì |
+|---|---|
+| Bản backup `nightly-20261216T030012Z` | Dữ liệu đúng tại khoảnh khắc `pg_dump` chụp. Không có gì xảy ra sau đó |
+| Database đang chạy | Bản đó **cộng** mọi lần thêm, sửa, xóa sau mốc chụp |
+
+So bản restore với database đang chạy là so **hai thời điểm**. Khác nhau là chuyện thường, chưa nói lên bản backup hỏng. Giống nhau cũng chưa chứng minh gì nếu bạn không biết có ai ghi hay không. Đếm `count(*)` còn yếu hơn nữa: một lỗi đổi giá mọi sản phẩm vẫn giữ nguyên số dòng.
+
+> [!warning] Lọc `"CreatedAt"` trước giờ backup **không** cho ra "phần dữ liệu không đổi"
+> [Đã chạy 17/12/2026, `postgres:17` tạm] 5 sản phẩm tạo từ hôm trước. Backup. Sau đó: thêm 1, sửa giá 1, xóa 1. Checksum của các dòng có `"CreatedAt"` trước mốc backup:
+>
+> | Lúc tính | Kết quả |
+> |---|---|
+> | Ngay sau backup | `5 \| 53798f16…` |
+> | Sau ba lần ghi | `4 \| 03430fd7…` |
+>
+> Bộ lọc chỉ loại được dòng **thêm**. Dòng **sửa** vẫn mang ngày tạo cũ nên vẫn lọt vào; dòng **xóa** thì biến mất. `"CreatedAt"` cho biết dòng được **tạo** lúc nào, không cho biết dòng có bị **đổi** sau đó không. Lọc `WHERE "Id" <= N` cũng hỏng y như vậy. Dự án mẫu không có cột `UpdatedAt`; mà có thì cũng không bắt được dòng đã xóa.
+
+### Số đối chứng: chụp cùng lúc với bản backup
+
+Thứ đáng tin để so là con số lấy **từ cùng khoảnh khắc** với bản backup. `ondo-backup` (Phần 4) làm đúng việc đó: nó mở một transaction, xuất snapshot của transaction ấy, tính số dòng và checksum từng bảng **trong** snapshot đó, rồi cho `pg_dump --snapshot` đọc **cùng** snapshot. Kết quả nằm trong `nightly-<giờ>.doi-chung.txt`, đi cùng file `.dump.age`:
+
+```text
+Products|7|f31b1d293d24f0e41cf49685ef7c31a0
+Users|1|aad6aa7562f995135975e31e1b7a2df8
+```
+(Output thật [Đã chạy 17/12/2026] của khối SQL trong `ondo-backup`, chạy trên database Ondo-Shop của môi trường diễn tập `-Sach`: 7 sản phẩm, 1 tài khoản.)
+
+Checksum (dấu vân tay) của một bảng: nối mọi dòng thành chuỗi theo thứ tự khóa, rồi băm `md5`. Hai bảng giống nhau từng giá trị thì ra cùng một chuỗi.
+
+> [!success]- Bằng chứng [Đã chạy 17/12/2026]: shop vẫn ghi trong lúc backup
+> `postgres:17` tạm, bảng 300 000 sản phẩm (dump khoảng 10 MB). Một tiến trình liên tục sửa giá, thêm và xóa sản phẩm trong suốt lúc backup chạy. Sau đó restore từng bản vào database trống và tính lại:
+>
+> | Cách lấy số đối chứng | Ghi lúc backup | Tính lại trên bản restore | |
+> |---|---|---|---|
+> | Câu đếm riêng, **rồi mới** `pg_dump` | `300000 \| a835a53e…` | `300000 \| ab932153…` | **Khác**, dù bản backup không hỏng gì |
+> | **Cùng snapshot** với `pg_dump` (`ondo-backup`) | `300000 \| 9161b731…` | `300000 \| 9161b731…` | **Khớp** |
+> | (Database đang chạy, sau mọi lần ghi) | | `300000 \| 6f40873e…` | Khác cả hai: thời điểm khác |
+>
+> Ba lần số dòng đều là 300 000: đếm dòng không phân biệt được gì.
+
+Cách so trên máy khác, từ bản tải ngoài VPS về: [[Lab 5 - Backup tự động và diễn tập khôi phục#Mốc 7: Restore bản ngoài VPS trên máy cá nhân|Lab 5 Mốc 7]]. **Khớp** từng dòng: bản restore đúng từng giá trị lúc backup. **Khác**: file hỏng hoặc restore thiếu; dừng, đừng dùng bản này, thử bản khác.
+
+### Chỉ có database đang chạy để so: liệt kê thêm, sửa, xóa sau mốc
+
+Bản `pre-deploy-*.dump` không có số đối chứng; bản cũ tạo trước khi có `ondo-backup` mới cũng không. Khi đó đừng kết luận từ một chuỗi md5 khác nhau. Hãy **liệt kê** từng dòng khác, rồi giải thích được từng dòng. Chép bảng đang chạy **sang** database tạm để so, nên production chỉ bị **đọc**:
 
 ```bash
-# VPS · deploy, chạy cùng một câu trên hai database rồi so
-q='SELECT count(*), md5(string_agg(t::text, '"'|'"' ORDER BY "Id")) FROM "Products" t;'
-docker compose exec -T db psql -U postgres -d ondo_restore_test -tAc "$q"
-docker compose exec -T db psql -U postgres -d ondo_shop         -tAc "$q"
+# VPS · deploy, /opt/ondo-shop/run. ondo_restore_test đã restore như trên.
+docker compose exec -T db psql -U postgres -d ondo_shop -c 'COPY "Products" TO STDOUT' \
+  | docker compose exec -T db psql -U postgres -d ondo_restore_test \
+      -c 'CREATE TABLE products_hien_tai (LIKE "Products")' -c 'COPY products_hien_tai FROM STDIN'
+docker compose exec -T db psql -U postgres -d ondo_restore_test <<'SQL'
+SELECT coalesce(b."Id", h."Id") AS "Id",
+       CASE WHEN b."Id" IS NULL THEN 'thêm sau backup'
+            WHEN h."Id" IS NULL THEN 'xóa sau backup'
+            ELSE 'sửa sau backup' END AS loai,
+       b."Name" AS ten_luc_backup, b."Price" AS gia_luc_backup,
+       h."Name" AS ten_bay_gio,    h."Price" AS gia_bay_gio
+FROM "Products" b FULL JOIN products_hien_tai h ON h."Id" = b."Id"
+WHERE ROW(b.*) IS DISTINCT FROM ROW(h.*)
+ORDER BY 1;
+SQL
 ```
 
-[Đã chạy 16/12/2026] trên lab: sau khi một lỗi nhân mọi giá lên 100 lần, hai bên đều `6` dòng nhưng `d3e7bb89...` khác `354e4eaf...`. Production còn ghi tiếp sau lúc dump thì checksum **phải** khác; khi đó so trên đúng tập dòng có trong backup (thêm `WHERE "Id" <= ...`) hoặc so từng cột như hộp dưới.
+[Đã chạy 17/12/2026 trên `postgres:17` tạm, cùng tình huống trong hộp cảnh báo trên; câu SQL giống hệt]:
+
+```text
+ Id |      loai       | ten_luc_backup | gia_luc_backup | ten_bay_gio | gia_bay_gio
+----+-----------------+----------------+----------------+-------------+-------------
+  1 | sửa sau backup  | Ao thun        |      159000.00 | Ao thun     | 15900000.00
+  4 | xóa sau backup  | Ba lo          |      420000.00 |             |
+  6 | thêm sau backup |                |                | Ca phe      |   350000.00
+```
+
+Mỗi dòng phải có lời giải thích **trước** khi kết luận: ai làm, lúc nào, vì sao (log API ở [[Bài 15 - Quan sát, bảo mật và xử lý sự cố|Bài 15]], hỏi người quản trị). Giải thích được hết thì bản backup không có lỗi gì. Còn dòng nào không ai giải thích được: đó mới là dấu hiệu bản backup, hoặc chính database đang chạy, có vấn đề.
 
 > [!question]- "Mất dữ liệu lúc 10:00, có đơn mới lúc 10:05. Khôi phục bản 9:00 có mất đơn mới không?"
-> **Có, nếu restore đè cả database**: mọi thứ sau 9:00 biến mất, kể cả phần đúng. Khi lỗi chỉ hỏng **một phần** (một cột, một nhóm dòng), làm **khôi phục một phần**: restore bản backup vào database tạm, rồi chỉ chép lại phần hỏng theo khóa, không đụng dữ liệu mới.
+> **Có, nếu restore đè cả database**: mọi thứ sau 9:00 biến mất, kể cả phần đúng. Khi lỗi chỉ hỏng **một phần**, làm **khôi phục một phần**: dùng danh sách khác biệt ở trên, người có thẩm quyền chọn dòng nào lấy lại bản 9:00, rồi chỉ chép đúng những dòng đó theo khóa.
 >
-> Ví dụ [Đã chạy 16/12/2026] trên lab (dự án mẫu không có bảng đơn hàng, nên dùng giá sản phẩm): 9:00 backup; 10:00 một lỗi nhân mọi giá lên 100; 10:05 admin thêm sản phẩm mới. Sau khi restore bản 9:00 vào `ondo_restore_test` như trên:
+> | Loại khác biệt | Thường là | Làm gì |
+> |---|---|---|
+> | Thêm sau backup | Khách, admin làm thật (đơn mới, sản phẩm mới) | **Giữ**. Restore đè sẽ mất chúng |
+> | Sửa sau backup | Có thể đúng (admin đổi giá lúc 10:03), có thể do lỗi | Người quyết từng dòng; lấy lại giá trị cũ cho dòng **lỗi** |
+> | Xóa sau backup | Có thể đúng (ngừng bán), có thể xóa nhầm | Người quyết; `INSERT` lại dòng xóa nhầm từ bản backup, giữ nguyên `Id` |
+>
+> Ví dụ [Đã chạy 17/12/2026 trên `postgres:17` tạm; các lệnh `psql` giống hệt, chạy thẳng trong container] (dự án mẫu không có bảng đơn hàng, nên dùng sản phẩm): 9:00 backup; 10:00 một lỗi nhân giá sản phẩm 1 lên 100 và xóa nhầm sản phẩm 4; 10:05 admin thêm sản phẩm 6. Người có thẩm quyền duyệt: lấy lại dòng 1 và 4, giữ dòng 6.
 > ```bash
-> # VPS · deploy. 1) Chép giá lúc 9:00 sang một bảng tạm trong production
-> docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'COPY (SELECT "Id","Price" FROM "Products") TO STDOUT' \
->   | docker compose exec -T db psql -U postgres -d ondo_shop -c 'CREATE TABLE gia_backup("Id" int PRIMARY KEY, "Price" numeric(12,2));' -c 'COPY gia_backup FROM STDIN'
-> # 2) XEM khác biệt, chưa sửa gì
-> docker compose exec -T db psql -U postgres -d ondo_shop -c 'SELECT p."Id", p."Name", b."Price" AS gia_luc_backup, p."Price" AS gia_bay_gio FROM "Products" p JOIN gia_backup b USING ("Id") WHERE p."Price" <> b."Price" ORDER BY 1;'
-> # 3) Chỉ sau khi người có thẩm quyền đồng ý danh sách ở bước 2
-> docker compose exec -T db psql -U postgres -d ondo_shop -c 'BEGIN;' \
->   -c 'UPDATE "Products" p SET "Price" = b."Price" FROM gia_backup b WHERE p."Id" = b."Id" AND p."Price" <> b."Price";' \
->   -c 'COMMIT;' -c 'DROP TABLE gia_backup;'
+> # VPS · deploy. 0) Backup NGAY trước khi sửa, bằng pg_dump như Phần 2
+> # 1) Chép đúng các dòng đã duyệt từ bản 9:00 sang một bảng tạm trong production
+> docker compose exec -T db psql -U postgres -d ondo_restore_test -c 'COPY (SELECT * FROM "Products" WHERE "Id" IN (1,4)) TO STDOUT' \
+>   | docker compose exec -T db psql -U postgres -d ondo_shop -c 'CREATE TABLE khoi_phuc (LIKE "Products")' -c 'COPY khoi_phuc FROM STDIN'
+> # 2) Sửa trong MỘT transaction: dòng còn thì lấy lại giá cũ, dòng đã xóa thì thêm lại
+> docker compose exec -T db psql -U postgres -d ondo_shop -v ON_ERROR_STOP=1 <<'SQL'
+> BEGIN;
+> UPDATE "Products" p SET "Price" = k."Price" FROM khoi_phuc k WHERE p."Id" = k."Id";
+> INSERT INTO "Products" SELECT k.* FROM khoi_phuc k WHERE NOT EXISTS (SELECT 1 FROM "Products" p WHERE p."Id" = k."Id");
+> COMMIT;
+> DROP TABLE khoi_phuc;
+> SQL
 > ```
-> Kết quả: `COPY 6`; bước 2 liệt kê 6 dòng (`159000.00` thành `15900000.00`...); bước 3 `UPDATE 6`. Checksum của 6 sản phẩm cũ khớp lại bản 9:00, sản phẩm thêm lúc 10:05 vẫn còn nguyên giá `350000.00`.
+> Kết quả: dòng 1 về `159000.00`, dòng 4 "Ba lo" trở lại với `Id` cũ, dòng 6 "Ca phe" còn nguyên. Chạy lại câu liệt kê khác biệt: chỉ còn `6 | thêm sau backup`, đúng như mong muốn.
 >
-> Bước 2 là bước quan trọng nhất: bảng khác biệt có thể chứa cả thay đổi **đúng** (admin sửa giá lúc 10:03). Máy không phân biệt được; con người quyết định dòng nào chép lại. Làm trước giờ cao điểm, có backup **ngay trước** bước 3.
-
+> Ở Ondo-Shop thật, dòng sản phẩm có đơn hàng tham chiếu tới. Xóa nhầm một sản phẩm có thể đã xóa theo (hoặc bị chặn bởi) dòng ở bảng khác; phải khôi phục theo đúng thứ tự khóa ngoại. Làm trước giờ cao điểm, có backup **ngay trước** bước 2.
 ### Khôi phục thật lên một VPS mới: đúng thứ tự
 
 Thứ tự quyết định thành bại. [Đã chạy] trên PostgreSQL 17:
@@ -364,7 +463,7 @@ RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựn
 - `pg_dump -Fc` nhất quán khi DB đang chạy; không chứa role. "Đọc được mục lục" ≠ khôi phục được.
 - 3-2-1; mã hóa bằng public key, private key không nằm trên VPS; key trên VPS chỉ ghi, bucket tự xóa bản cũ.
 - systemd timer (`Persistent=true`) chạy hằng đêm; dead man's switch báo khi backup **không** chạy.
-- Restore thử vào DB tạm, so số liệu, bấm giờ. Khôi phục thật: DB trống → restore → migrate → app.
+- Restore thử vào DB tạm, so với **số đối chứng ghi cùng snapshot** lúc backup (không so với DB đang chạy, không lọc `CreatedAt`), bấm giờ. Khôi phục thật: DB trống → restore → migrate → app.
 - RPO = mất bao nhiêu dữ liệu; RTO = ngừng bao lâu. Diễn tập mới có số thật.
 
 ## Nguồn chính nên đọc
@@ -416,12 +515,12 @@ RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựn
 
 > [!question] 5. Cách nào **chứng minh** backup đêm qua dùng được?
 > - A. Kiểm tra kích thước file lớn hơn 0
-> - B. Restore vào DB tạm và so số liệu
+> - B. Restore vào DB tạm và so với số đối chứng ghi lúc backup
 > - C. `journalctl` báo service chạy xong
 > - D. Mở file dump bằng trình soạn thảo
 >
 > > [!success]- Đáp án: B
-> > Chỉ restore thật mới chứng minh được. Các cách khác (kể cả `pg_restore --list`) chỉ là dấu hiệu.
+> > Chỉ restore thật mới chứng minh được. Các cách khác (kể cả `pg_restore --list`) chỉ là dấu hiệu. Và phải so với con số **cùng thời điểm** với bản backup, không so với database đang chạy.
 
 > [!question] 6. VPS mới: bạn chạy `migrate` trước rồi mới `pg_restore` bản dump. Kết quả?
 > - A. Mọi thứ ổn, migrate không làm gì với dữ liệu
@@ -441,8 +540,16 @@ RTO chỉ là con số trên giấy cho đến khi bạn **diễn tập**: dựn
 > > [!success]- Đáp án: D
 > > Script không chạy thì không có lệnh nào để báo lỗi. Chỉ cơ chế "chờ ping, quá hạn thì báo" (dead man's switch) phát hiện được sự **vắng mặt**.
 
-## Thực hành
+> [!question] 8. Restore thử bản 03:00 xong, bạn tính checksum các sản phẩm có `"CreatedAt"` trước 03:00 trên cả bản restore lẫn production. Hai chuỗi **khác** nhau. Kết luận nào đúng?
+> - A. Bản backup hỏng, phải bỏ
+> - B. Chưa kết luận được: sau 03:00 có thể có người sửa hay xóa dòng cũ
+> - C. PostgreSQL ghi sai `"CreatedAt"` khi restore
+> - D. Phải lọc thêm `"Id"` nhỏ hơn số lớn nhất lúc backup là khớp
+>
+> > [!success]- Đáp án: B
+> > `"CreatedAt"` chỉ loại được dòng **thêm** sau mốc. Dòng **sửa** vẫn mang ngày tạo cũ, dòng **xóa** thì biến mất; lọc theo `"Id"` (D) hỏng y như vậy. So với số đối chứng ghi cùng snapshot lúc backup, hoặc liệt kê từng dòng khác và giải thích được từng dòng (Phần 5).
 
+## Thực hành
 Phần thực hành chính là [[Lab 5 - Backup tự động và diễn tập khôi phục]]: backup tự động, cảnh báo, và restore từ bản ngoài VPS.
 
 ### Bài tập 1: Ghi RPO và RTO
@@ -464,33 +571,34 @@ docker compose exec -T db dropdb -U postgres ondo_restore_test
 
 (File dump nằm **trong** container để tránh PowerShell làm hỏng dữ liệu nhị phân khi chuyển qua `>`.)
 
+Ở lab chỉ có bạn dùng, không ai ghi giữa lúc dump và lúc restore, nên kết quả nói được "restore được". Trên production thì cần số đối chứng hoặc danh sách khác biệt như Phần 5.
+
 > [!success]- Kết quả [Đã chạy]
 > `pg_restore exit 0`, không cảnh báo; `count` bằng số sản phẩm của lab (6 nếu bạn đã seed và chưa thêm gì), `max` là giờ bạn chạy seed.
 
-### Bài tập 4 (tự làm, có tiêu chí): Sự cố giá sai, không được mất sản phẩm mới
+### Bài tập 4 (tự làm, có tiêu chí): Sự cố giá sai và xóa nhầm, không được mất sản phẩm mới
 Trên lab (không phải VPS), dựng lại tình huống trong hộp "Mất dữ liệu lúc 10:00, có đơn mới lúc 10:05" rồi tự cứu, **không** nhìn lời giải trong hộp:
-1. Dump lab vào `/tmp/b0900.dump` (như Bài tập 3, chưa `dropdb`).
-2. Gây sự cố: `UPDATE "Products" SET "Price" = "Price" * 100;`
-3. Thêm một sản phẩm "sau sự cố" bằng `INSERT`, hoặc qua trang admin.
-4. Ghi giấy trước khi gõ: restore đè thì mất gì? Khôi phục một phần thì chép bảng nào, cột nào, theo khóa nào?
+1. Dump lab vào `/tmp/b0900.dump` (như Bài tập 3), restore vào `ondo_restore_test`, chưa `dropdb`.
+2. Gây sự cố: nhân giá **một** sản phẩm lên 100 và xóa **một** sản phẩm khác (bằng `psql`, hoặc qua trang admin).
+3. Thêm một sản phẩm "sau sự cố" qua trang admin. Rồi sửa giá **đúng** cho một sản phẩm thứ ba (giả làm admin đổi giá thật).
+4. Chạy câu liệt kê khác biệt ở Phần 5. Ghi giấy trước khi gõ tiếp: restore đè thì mất gì? Dòng nào lấy lại bản backup, dòng nào giữ, vì sao?
 5. Làm khôi phục một phần.
 
-**Đạt khi:** chạy câu checksum trên `ondo_restore_test` và trên `ondo_shop` (thêm `WHERE "Id" <= 6`, hoặc số sản phẩm có lúc dump) ra **cùng** chuỗi md5; sản phẩm thêm ở bước 3 vẫn còn; bạn đã **xem** danh sách khác biệt trước khi `UPDATE`. Dọn: `dropdb ondo_restore_test`, xóa `/tmp/b0900.dump` trong container.
-
+**Đạt khi:** chạy lại câu liệt kê khác biệt, chỉ còn đúng hai dòng: sản phẩm thêm ở bước 3 (`thêm sau backup`) và sản phẩm đổi giá đúng ở bước 3 (`sửa sau backup`); sản phẩm bị xóa đã trở lại với `Id` cũ; bạn đã **xem** danh sách khác biệt trước khi sửa. Dọn: `dropdb ondo_restore_test`, xóa `/tmp/b0900.dump` trong container.
 > [!todo] Tiêu chí tự kiểm tra
 > - [ ] Lab 5 xong: backup tự động, có cảnh báo, đã restore một bản lấy từ ngoài VPS.
 > - [ ] Ghi RPO và RTO của Ondo-Shop bằng con số, kèm lý do.
 > - [ ] Kể đúng thứ tự khôi phục lên VPS mới và giải thích vì sao.
 > - [ ] Dùng được `ondo-rollback` và nói được khi nào nó **không** cứu được.
-> - [ ] Chứng minh một bản restore đúng **nội dung** (checksum), không chỉ đúng số dòng; làm được khôi phục một phần mà không mất dữ liệu mới.
+> - [ ] Chứng minh một bản restore đúng **nội dung** bằng số đối chứng ghi **cùng lúc** với bản backup, không bằng số dòng hay bộ lọc `CreatedAt`; làm được khôi phục một phần mà không mất dữ liệu mới.
 
 ## Tự đánh giá
 
 > [!abstract] Sáu dòng, ghi vào sổ của bạn
 > Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
 > - **Đã học:** rollback app khác khôi phục dữ liệu; `pg_dump -Fc`; 3-2-1; mã hóa bằng public key; timer; dead man's switch; restore thử; RPO, RTO.
-> - **Giải thích được:** thứ tự khôi phục lên VPS mới, và vì sao migrate đứng **sau** restore.
-> - **Làm được:** restore thử vào database tạm, so checksum, bấm giờ.
+> - **Giải thích được:** thứ tự khôi phục lên VPS mới, và vì sao migrate đứng **sau** restore; vì sao lọc `CreatedAt` trước giờ backup không chứng minh dữ liệu chưa đổi.
+> - **Làm được:** restore thử vào database tạm, so với số đối chứng, bấm giờ; liệt kê được thêm, sửa, xóa sau mốc backup.
 > - **Sửa được:** rollback code mà database đã đổi (ca 18) và restore sai thứ tự (ca 19) ở [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]].
 > - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
 > - **Sẵn sàng đi tiếp khi:** ghi được RPO và RTO của Ondo-Shop bằng con số, kèm lý do.

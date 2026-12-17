@@ -149,14 +149,14 @@ ${box(460, 155, 360, 120, '🏗️ <b>Schema</b><small>cột đã xóa không t�
 ${box(850, 155, 360, 120, '🗃️ <b>Dữ liệu</b><small>đã đổi là đã đổi</small>', { in: 0, tone: 'red' })}
 ${box(70, 315, 360, 220, '<span class="big">①</span><b>Mở rộng</b><small>thêm cột mới <b>nullable</b> · app mới ghi cả hai · app cũ vẫn chạy</small>', { in: 1, tone: 'green' })}
 ${arrow(435, 425, 455, 425, { in: 2 })}
-${box(460, 315, 360, 220, '<span class="big">②</span><b>Chuyển dữ liệu</b><small>backfill có kiểm chứng</small>', { in: 2, tone: 'green' })}
+${box(460, 315, 360, 220, '<span class="big">②</span><b>Chuyển dữ liệu</b><small>backfill · trigger giữ hai cột khớp khi bản cũ còn ghi · đếm dòng lệch = 0</small>', { in: 2, tone: 'green' })}
 ${arrow(825, 425, 845, 425, { in: 3 })}
 ${box(850, 315, 360, 220, '<span class="big">③</span><b>Thu gọn</b><small>xóa cột cũ ở release <b>sau</b>, khi không bản nào cần nó</small>', { in: 3, tone: 'green' })}
 ${box(70, 560, 1140, 75, '🛟 Trong khoảng giữa, rollback về bản trước vẫn an toàn với schema hiện tại (Bài 13)', { in: 4, tone: 'teal', style: 'font-size:20px' })}`,
       say: [
         'Phần cuối, và là ý quan trọng nhất. Code, schema và dữ liệu có ba vòng đời khác nhau. Đổi image về bản cũ là code quay lại được. Nhưng cột đã xóa không tự mọc lại, và dữ liệu đã đổi là đã đổi.',
         'Nên thay đổi schema theo kiểu mở rộng rồi thu gọn, tiếng Anh là expand contract. Bước một, mở rộng: thêm cột mới cho phép null. App mới ghi cả cột cũ lẫn cột mới, app cũ vẫn chạy bình thường.',
-        'Bước hai: chuyển dữ liệu cũ sang cột mới, và kiểm chứng.',
+        'Bước hai: chép dữ liệu cũ sang cột mới. Bản cũ vẫn có thể thêm và sửa dòng, nên phải giữ hai cột luôn khớp, ví dụ bằng trigger trong database. Rồi kiểm chứng: không còn dòng nào lệch giữa hai cột.',
         'Bước ba, thu gọn: chỉ xóa cột cũ ở một release sau, khi chắc chắn không còn bản nào cần nó.',
         'Nhờ vậy, trong suốt khoảng giữa, nếu bản mới có lỗi, bạn rollback về bản trước vẫn an toàn. Bài 13 mình sẽ tập rollback thật.',
       ],

@@ -46,8 +46,9 @@ Những thứ này **không** nằm trên VPS cũ, hoặc bạn phải giả đ�
 **Máy cá nhân · PowerShell**
 ```powershell
 rclone --config .\rclone-readonly.conf copy offsite:ten-bucket/ondo-shop/nightly-20261214T023000Z.dump.age .
+rclone --config .\rclone-readonly.conf copy offsite:ten-bucket/ondo-shop/nightly-20261214T023000Z.doi-chung.txt .
 age -d -i $HOME\age-ondo.key -o ondo.dump nightly-20261214T023000Z.dump.age
-scp ondo.dump deploy@IP_MOI:/tmp/ondo.dump
+scp ondo.dump nightly-20261214T023000Z.doi-chung.txt deploy@IP_MOI:/tmp/
 Remove-Item ondo.dump        # đừng để bản giải mã nằm lại trên máy
 ```
 
@@ -57,11 +58,17 @@ cd /opt/ondo-shop/run
 docker compose exec -T db pg_restore -U postgres -d ondo_shop < /tmp/ondo.dump
 echo "pg_restore exit: $?"
 rm /tmp/ondo.dump
-docker compose exec -T db psql -U postgres -d ondo_shop -tAc 'SELECT count(*) FROM "Products";'
+# Số dòng + checksum từng bảng, cùng câu với ondo-backup, so với số đối chứng ghi lúc backup
+docker compose exec -T db psql -X -tA -U postgres -d ondo_shop > /tmp/sau-restore.txt <<'SQL'
+SELECT 'Products', count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY "Id"), '')) FROM "Products" t
+UNION ALL
+SELECT 'Users', count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY "Id"), '')) FROM "Users" t;
+SQL
+diff /tmp/nightly-20261214T023000Z.doi-chung.txt /tmp/sau-restore.txt && echo "KHỚP số đối chứng"
 ```
 
 > [!success]- Kết quả mong đợi [Đã chạy]
-> `pg_restore exit: 0`, không in gì khác. Số sản phẩm bằng số trước khi mất VPS. Đã chạy thử với dự án mẫu: database mới tạo bằng `init-db.sh`, khôi phục bản dump → exit 0, `ondo_app` đọc được bảng.
+> `pg_restore exit: 0`, không in gì khác; `diff` không in gì và dòng cuối là `KHỚP số đối chứng`. Đừng so với "số sản phẩm nhớ được trước khi mất VPS": con số đó thường là của một thời điểm khác bản backup ([[Bài 13 - Rollback, backup và khôi phục#Bản backup và database đang chạy là hai thời điểm khác nhau|Bài 13 Phần 5]]). Câu SQL giống [[Lab 5 - Backup tự động và diễn tập khôi phục#Mốc 7: Restore bản ngoài VPS trên máy cá nhân|Lab 5 Mốc 7]] [Đã chạy 17/12/2026 trên máy]; phần `diff` trên VPS mới chưa chạy trên VPS thật. Đã chạy thử với dự án mẫu: database mới tạo bằng `init-db.sh`, khôi phục bản dump → exit 0, `ondo_app` đọc được bảng.
 
 > [!failure]- Nếu thấy `relation "Products" already exists` và `errors ignored on restore: 12`
 > Bạn đã chạy `migrate` (hoặc khởi động API) **trước** khi restore, nên bảng đã có. [Đã chạy] đúng thông báo này. Dữ liệu **không** được nạp đủ dù lệnh vẫn chạy xong. Làm lại sạch:

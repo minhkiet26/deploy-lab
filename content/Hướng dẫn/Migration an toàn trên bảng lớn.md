@@ -210,6 +210,8 @@ Hai hệ quả:
 
 > [!warning] App mới phải tự ghi cột mới trước khi lấp
 > Thứ tự đúng theo expand–contract: release có migration thêm cột **và** code ghi cột đó cho dòng mới → deploy → **sau đó** chạy vòng lặp cho dòng cũ → kiểm `SELECT count(*) FROM orders WHERE kenh IS NULL;` bằng `0` → release sau mới đặt NOT NULL (Phần 3).
+>
+> **Đổi tên cột thì khác** (cột mới là bản sao của cột cũ, và bản cũ còn có thể **sửa** dòng): migration chỉ thêm cột và tạo trigger đồng bộ như [[Bài 8 - Database, migration và seed#Cách làm: để database tự giữ hai cột khớp|Bài 8 Phần 6]], không backfill trong đó. Sau deploy mới lấp theo lô với điều kiện `AND "Title" IS DISTINCT FROM "Name"`, và kiểm bằng cùng điều kiện đó, không bằng `IS NULL`.
 
 ## 6. Bảng tra nhanh
 
