@@ -228,6 +228,11 @@ Defaults	env_reset
 
 **Qua Chặng 4** khi A–D đúng ít nhất 7 trên 8 ý, E và F đều ĐẠT. Chặng 4 còn một bằng chứng không diễn tập được trên máy: Lab 3 và Lab 4 chạy thật trên VPS của bạn (xem [[Lộ trình - Từ laptop đến VPS có CI-CD|Lộ trình]]).
 
+> [!todo] Đánh dấu khi đạt
+> - [ ] A–D: đúng ít nhất 7 trên 8 ý (tự chấm bằng hộp đáp án gập ở cuối mỗi phần)
+> - [ ] E: `-Check` ĐẠT
+> - [ ] F: một ca ngẫu nhiên `-Check` ĐẠT trong thời gian gợi ý, có báo cáo 6 dòng
+
 ### A. Bản chất
 
 1. Vì sao VPS chỉ **kéo** image theo digest, không bao giờ build hay nhận code?

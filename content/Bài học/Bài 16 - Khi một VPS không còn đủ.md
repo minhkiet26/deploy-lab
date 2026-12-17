@@ -68,7 +68,7 @@ flowchart LR
 | **Tối ưu** | Phần lớn vấn đề hiệu năng thật | Thời gian đo và sửa |
 | **Nâng VPS** | Thiếu CPU/RAM, không đổi kiến trúc | Tiền; vẫn một điểm lỗi; thường có vài phút tắt máy |
 | **DB quản lý** | Backup, PITR, vá lỗi, failover do nhà cung cấp lo | Tiền; độ trễ mạng; ít quyền cấu hình hơn |
-| **Frontend lên CDN** | Tải trang nhanh khắp nơi, bớt tải VPS | Cấu hình origin/CORS lại nếu khác tên miền ([[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]) |
+| **Frontend lên CDN** | Tải trang nhanh khắp nơi, bớt tải VPS | Cấu hình origin/CORS lại nếu khác tên miền ([[Bài 5 - DNS, HTTPS và reverse proxy\|Bài 5]]) |
 | **Nhiều instance API** | Không downtime khi deploy, chịu lỗi một instance | App phải **không trạng thái**: xem Phần 3 |
 | **Điều phối** | Tự lên lịch, tự thay thế, scale tự động | Độ phức tạp vận hành rất lớn |
 

@@ -46,11 +46,11 @@ Dù mô hình nào, **lỗi phân quyền trong code của bạn vẫn là của
 
 | Trên Render | Trên VPS bạn phải tự |
 |---|---|
-| Chọn gói, bấm tạo | Tạo VPS, cài Docker, Nginx ([[Bài 6 - SSH và chuẩn bị VPS Ubuntu|Bài 6]]) |
-| Nhập biến môi trường trên dashboard | Tạo `.env` quyền 600 trên VPS ([[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS|Bài 11]]) |
+| Chọn gói, bấm tạo | Tạo VPS, cài Docker, Nginx ([[Bài 6 - SSH và chuẩn bị VPS Ubuntu\|Bài 6]]) |
+| Nhập biến môi trường trên dashboard | Tạo `.env` quyền 600 trên VPS ([[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS\|Bài 11]]) |
 | Xem log trên web | `docker compose logs`, log Nginx, `journalctl` |
-| Nhận `xxx.onrender.com` có HTTPS | [[DNS]], [[Reverse proxy|Nginx]], chứng chỉ, gia hạn ([[Bài 5 - DNS, HTTPS và reverse proxy|Bài 5]]) |
-| Bấm deploy / tự deploy khi push | Build, chuyển phiên bản, kiểm tra, rollback ([[Bài 12 - CD tự động qua SSH|Bài 12]]) |
+| Nhận `xxx.onrender.com` có HTTPS | [[DNS]], [[Reverse proxy\|Nginx]], chứng chỉ, gia hạn ([[Bài 5 - DNS, HTTPS và reverse proxy\|Bài 5]]) |
+| Bấm deploy / tự deploy khi push | Build, chuyển phiên bản, kiểm tra, rollback ([[Bài 12 - CD tự động qua SSH\|Bài 12]]) |
 
 **[Chính thức]** ([Render: Web Services](https://render.com/docs/web-services))
 

@@ -162,6 +162,11 @@ To                         Action      From
 
 **Qua Chặng 2** khi A–D đúng ít nhất 7 trên 8 ý, E và F đều ĐẠT. Phần SSH của chặng này tập riêng ở [[Lab SSH trên máy - tự khóa rồi tự cứu]]: làm xong Mốc cuối của lab đó trước khi thuê VPS.
 
+> [!todo] Đánh dấu khi đạt
+> - [ ] A–D: đúng ít nhất 7 trên 8 ý (tự chấm bằng hộp đáp án gập ở cuối mỗi phần)
+> - [ ] E: `-Check` ĐẠT
+> - [ ] F: một ca ngẫu nhiên `-Check` ĐẠT trong thời gian gợi ý, có báo cáo 6 dòng
+
 ### A. Bản chất
 
 1. Vẽ đường đi của `GET https://shop.TEN_MIEN/api/v1/product` trên VPS, ghi giao thức và cổng từng chặng. Cổng nào mở ra Internet?

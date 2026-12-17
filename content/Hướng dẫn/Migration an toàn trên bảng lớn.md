@@ -221,7 +221,7 @@ Hai hệ quả:
 | `SET NOT NULL` | Quét cả bảng trong lúc khóa | `CHECK ... NOT VALID` → `VALIDATE` → `SET NOT NULL` → bỏ CHECK |
 | Tạo index | Chặn mọi ghi trong lúc build | `CREATE INDEX CONCURRENTLY`, một mình một migration, `suppressTransaction: true` |
 | Sửa dữ liệu hàng loạt | Khóa mọi dòng tới khi xong | Theo lô, tự loại dòng đã làm, mỗi lô một transaction, ngoài migration, **sau** khi app mới đã chạy |
-| Đổi tên hoặc xóa cột | App cũ lỗi ngay, rollback không cứu | Expand–contract ([[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời|Bài 8]]) |
+| Đổi tên hoặc xóa cột | App cũ lỗi ngay, rollback không cứu | Expand–contract ([[Bài 8 - Database, migration và seed#Phần 6. Code, schema, dữ liệu: ba vòng đời\|Bài 8]]) |
 
 Trước khi deploy migration lên bảng lớn: **chạy thử trên một bản sao dữ liệu cỡ thật** (restore `pre-deploy-*.dump` vào một container riêng như diễn tập ở [[Bài 13 - Rollback, backup và khôi phục|Bài 13]]) và đo thời gian. Bảng nhỏ trên máy bạn không nói lên gì.
 

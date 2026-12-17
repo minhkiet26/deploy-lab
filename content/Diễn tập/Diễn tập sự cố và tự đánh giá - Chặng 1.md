@@ -25,7 +25,7 @@ Trang này và bốn trang chặng sau dùng chung một script: `ondo-shop-mau/
 | `./drills/drill.ps1 -Chang 1 -Ca 4` | Chọn đích danh ca 4 (người thứ hai chọn giúp bạn, hoặc khi làm phần E) |
 | `./drills/drill.ps1 -Check` | Chạy tiêu chí khôi phục, in từng dòng ĐẠT/CHƯA ĐẠT và thời gian bạn đã dùng |
 | `./drills/drill.ps1 -DapAn` | In đáp án tóm tắt của ca đang diễn tập. **Chỉ mở khi đã `-Check` ĐẠT và viết xong báo cáo** |
-| `./drills/drill.ps1 -Sach` | Dựng môi trường diễn tập **không** cài lỗi, để tự khám phá hay đo tải ([[Bài 16 - Khi một VPS không còn đủ|Bài 16]] Bài tập 4). `-Check` vẫn dùng được |
+| `./drills/drill.ps1 -Sach` | Dựng môi trường diễn tập **không** cài lỗi, để tự khám phá hay đo tải ([[Bài 16 - Khi một VPS không còn đủ\|Bài 16]] Bài tập 4). `-Check` vẫn dùng được |
 | `./drills/drill.ps1 -Reset` | Xóa môi trường diễn tập: `down -v` cho project `ondo-drill` và `ondo-drill-moi`, xóa thư mục `drills/su-co/`. Không đụng project nào khác |
 
 ```powershell
@@ -284,6 +284,11 @@ Làm đúng thứ tự, ghi từng bước ra giấy hoặc file. Báo cáo chí
 | F. Sự cố | `./drills/drill.ps1 -Chang 1` (ngẫu nhiên) | `-Check` ĐẠT trong thời gian gợi ý, báo cáo 6 dòng có nguyên nhân gốc và phòng ngừa |
 
 **Qua Chặng 1** khi A–D đúng ít nhất 7 trên 8 ý (3 + 2 + 2 + 1), và E, F đều ĐẠT. Chưa qua thì ghi lại ý hổng, đọc lại bài trong cột "Ôn ở", tuần sau làm lại F với một ca khác.
+
+> [!todo] Đánh dấu khi đạt
+> - [ ] A–D: đúng ít nhất 7 trên 8 ý (tự chấm bằng hộp đáp án gập ở cuối mỗi phần)
+> - [ ] E: `-Check` ĐẠT
+> - [ ] F: một ca ngẫu nhiên `-Check` ĐẠT trong thời gian gợi ý, có báo cáo 6 dòng
 
 ### A. Bản chất (trả lời thành tiếng hoặc viết ra, rồi mới mở)
 

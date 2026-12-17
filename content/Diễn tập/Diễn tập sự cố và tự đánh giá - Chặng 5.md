@@ -332,6 +332,11 @@ Một đồng nghiệp đề nghị: "100.000 sản phẩm nhiều quá rồi, t
 
 **Qua Chặng 5** khi A–D đúng ít nhất 7 trên 8 ý, E và F đều ĐẠT. Xong chặng này, xem [[Bài tập tốt nghiệp - Deploy một stack khác]] và thang 5 mức bằng chứng ở đó.
 
+> [!todo] Đánh dấu khi đạt
+> - [ ] A–D: đúng ít nhất 7 trên 8 ý (tự chấm bằng hộp đáp án gập ở cuối mỗi phần)
+> - [ ] E: `-Check` ĐẠT
+> - [ ] F: một ca ngẫu nhiên `-Check` ĐẠT trong thời gian gợi ý, có báo cáo 6 dòng
+
 ### A. Bản chất
 
 1. Vì sao rollback image không đưa database về, và điều đó ràng buộc cách viết migration thế nào?
