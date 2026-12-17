@@ -212,6 +212,17 @@ Vẽ (giấy, hoặc canvas trong Obsidian) toàn bộ hệ thống Ondo-Shop sa
 > - [ ] Liệt kê đủ thứ cần sửa trước khi chạy 2 instance.
 > - [ ] Tự vẽ được toàn bộ hệ thống không nhìn bài.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** scale theo số đo; thứ tự các bậc; nhìn p95 thay vì trung bình; nhiều instance đòi app không giữ trạng thái.
+> - **Giải thích được:** vì sao thêm instance thứ hai mà chưa dùng chung khóa cookie thì người dùng bị đăng xuất ngẫu nhiên.
+> - **Làm được:** đo p95 của `/api/v1/product` dưới tải, và nói được nút thắt đầu tiên.
+> - **Sửa được:** API chậm mà CPU thấp (ca 22, [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]]): tìm phiên đang giữ khóa, thay vì thêm máy.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** tự vẽ toàn bộ hệ thống không nhìn bài, rồi làm [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]].
+
 ## Liên quan
 - Bài trước: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
 - Ôn tập: [[02 - Ôn tập]] · [[Lộ trình - Từ laptop đến VPS có CI-CD]]

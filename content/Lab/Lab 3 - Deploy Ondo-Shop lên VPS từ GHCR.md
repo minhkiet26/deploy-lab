@@ -127,6 +127,17 @@ sudo reboot
 > - [ ] Sống sót sau `reboot` mà không cần thao tác tay.
 > - [ ] Sổ vận hành đủ để làm lại từ VPS trống ([[Dựng lại VPS từ đầu]]).
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** shop chạy trên tên miền thật, có HTTPS, VPS chỉ kéo image theo digest.
+> - **Giải thích được:** vì sao sau Certbot, bản cấu hình Nginx đúng là bản trên VPS, và phải chép về lưu.
+> - **Làm được:** `sudo reboot` rồi shop tự lên lại mà không cần thao tác tay; kiểm từ "kẻ lạ" như Mốc 6.
+> - **Sửa được:** chạy danh sách nghiệm thu của [[Diễn tập sự cố và tự đánh giá - Chặng 4|Diễn tập Chặng 4]] trên chính VPS của bạn: mọi dòng đạt, kể cả đăng nhập và thêm sản phẩm.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** sổ vận hành đủ để dựng lại từ VPS trống ([[Dựng lại VPS từ đầu]]).
+
 ## Liên quan
 - Bài học: [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]] · [[Bài 8 - Database, migration và seed]] · [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
 - Tiếp theo: [[Bài 12 - CD tự động qua SSH]]

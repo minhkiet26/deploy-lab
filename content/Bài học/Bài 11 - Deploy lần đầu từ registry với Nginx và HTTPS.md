@@ -587,6 +587,17 @@ Mở `ondo-shop-mau/deploy/lab-proxy.conf` (Nginx của service `proxy` ở Lab 
 > - [ ] Biết điều kiện trước khi chạy Certbot, và sau Certbot thì lưu bản cấu hình nào.
 > - [ ] Khi API qua tên miền lỗi, dùng "so hai lần gọi" để chỉ ra chặng hỏng, và nhận ra `/api` trả `text/html` là dấu hiệu Nginx đưa nhầm vào `web`.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** VPS không có mã nguồn; `.env` tạo trên VPS; thứ tự deploy; Nginx trên host chia `/api` và `/`; Certbot; kiểm bằng luồng nghiệp vụ.
+> - **Giải thích được:** `proxy_pass` có và không có URI khác nhau thế nào.
+> - **Làm được:** kể thứ tự deploy từ `docker login ghcr.io` tới kiểm tra trình duyệt, kể cả bước `admin`, không nhìn bài.
+> - **Sửa được:** `/api` trả `text/html` (Nginx đưa nhầm vào `web`) bằng cách so hai lần gọi; hai ca nghiệm thu và HTTPS không gia hạn được (ca 13) ở [[Diễn tập sự cố và tự đánh giá - Chặng 4|Diễn tập Chặng 4]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** biết điều kiện trước khi chạy Certbot, và sau Certbot thì lưu bản cấu hình nào.
+
 ## Liên quan
 - Bài trước: [[Bài 10 - CI với GitHub Actions và GHCR]] · Thực hành: [[Lab 3 - Deploy Ondo-Shop lên VPS từ GHCR]] · Tiếp theo: [[Bài 12 - CD tự động qua SSH]]
 - Khái niệm: [[Reverse proxy]] · [[TLS và HTTPS]] · [[Registry]] · [[Tag và digest]] · [[Liveness và readiness]]

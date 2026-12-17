@@ -469,6 +469,17 @@ Viết ra giấy, **trước** khi mở đáp án:
 > - [ ] Tìm được một request trong cả log Nginx lẫn log API bằng request id.
 > - [ ] Bài tập 5 đạt từ 9/12 theo thang điểm: dựng được dòng thời gian, và không rollback chỉ vì "vừa deploy".
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** log, chỉ số, kiểm tra từ ngoài; uptime khác dead man's switch; request id; chẩn đoán từ ngoài vào; cập nhật bảo mật; sau sự cố.
+> - **Giải thích được:** vì sao cần cả uptime (gọi vào) lẫn dead man's switch (VPS gọi ra).
+> - **Làm được:** tìm một request trong cả log Nginx lẫn log API bằng request id.
+> - **Sửa được:** ổ đĩa đầy (ca 20) và API bị OOM (ca 21) ở [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]]; Bài tập 5 đạt từ 9/12.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** có cảnh báo tự động khi API không phục vụ được, và đã thấy nó gửi email thật.
+
 ## Liên quan
 - Bài trước: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]] · Tiếp theo: [[Bài 16 - Khi một VPS không còn đủ]]
 - Khái niệm: [[Liveness và readiness]] · [[Dead man's switch]] · [[systemd timer]] · [[Exit code và OOM]] · [[Firewall]] · [[Biến môi trường và secret]]

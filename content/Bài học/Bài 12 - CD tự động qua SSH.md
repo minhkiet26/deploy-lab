@@ -553,6 +553,17 @@ Trên VPS cùng lệnh đó in `200`.
 > - [ ] Với ba log ở Bài tập 3, chọn đúng `ondo-rollback 0`, `ondo-rollback 1` hay không rollback, và nói được vì sao.
 > - [ ] Giải thích vì sao khóa CI lộ ra vẫn không mở được shell.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** pipeline chạy chuỗi lệnh Bài 11; khóa CI bị ép chạy wrapper; `sudo` xóa biến môi trường; script chia pha; `flock`; Environment có người duyệt.
+> - **Giải thích được:** vì sao khóa CI lộ ra vẫn không mở được shell.
+> - **Làm được:** với ba log ở Bài tập 3, chọn đúng `ondo-rollback 0`, `ondo-rollback 1` hay không rollback.
+> - **Sửa được:** lỗi SSH và hai deploy chồng nhau (ca 14), digest mới không tới được script vì `sudo` (ca 15) ở [[Diễn tập sự cố và tự đánh giá - Chặng 4|Diễn tập Chặng 4]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** nói được pha nào lỗi thì production còn nguyên, pha nào thì không.
+
 ## Liên quan
 - Bài trước: [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]] · Thực hành: [[Lab 4 - CD tự động và diễn tập rollback]] · Tiếp theo: [[Bài 13 - Rollback, backup và khôi phục]]
 - Khái niệm: [[Release]] · [[Continuous Delivery]] · [[SSH key]] · [[Tag và digest]]

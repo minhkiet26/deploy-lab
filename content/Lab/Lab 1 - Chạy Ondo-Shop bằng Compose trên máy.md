@@ -242,6 +242,17 @@ Tạo một file ghi chép của riêng bạn (ngoài thư mục dự án), tr�
 > - [ ] Không có mật khẩu nào trong Git hay trong image; `ADMIN_PASSWORD` đã xóa khỏi `.env`.
 > - [ ] Dự đoán đúng kết quả Mốc 5 và Mốc 6 trước khi chạy.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** dựng cả shop từ volume trống: `.env`, build, db, migrate, admin, seed, rồi api, web, proxy.
+> - **Giải thích được:** kết quả Mốc 5 (restart khác tạo lại) và Mốc 6 (`down` khác `down -v`), bằng vòng đời container và volume.
+> - **Làm được:** xóa sạch lab rồi dựng lại tới lúc đăng nhập admin được, chỉ dùng ghi chép Mốc 7 của bạn; ghi số phút.
+> - **Sửa được:** một ca ngẫu nhiên của `./drills/drill.ps1 -Chang 1` đạt `-Check` trong thời gian gợi ý ([[Diễn tập sự cố và tự đánh giá - Chặng 1|Diễn tập Chặng 1]]).
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** làm xong phần tự đánh giá A–F cuối trang [[Diễn tập sự cố và tự đánh giá - Chặng 1|Diễn tập Chặng 1]].
+
 ## Liên quan
 - Bài học: [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core]] · [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]] · [[Bài 3 - Docker Compose và vòng đời container]]
 - Tra cứu: [[Bản đồ tra nhanh]] · [[Exit code và OOM]] · [[PostgreSQL role và quyền]]

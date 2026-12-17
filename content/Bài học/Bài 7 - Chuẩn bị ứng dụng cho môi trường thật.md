@@ -416,6 +416,17 @@ docker run --rm --entrypoint sh ondo-shop-web:lab -c "grep -c localhost /usr/sha
 > - [ ] Khi DB dừng, đoán đúng mã của live, ready và `/api/v1/product`, giải thích được vì sao khác nhau, và từ `requestId` tìm ra đúng dòng log.
 > - [ ] Tên mọi biến môi trường khớp khóa code đọc.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** hợp đồng chạy có bằng chứng; frontend gọi `/api` cùng origin; `AllowedHosts`; forwarded headers và `KnownProxy`; live khác ready.
+> - **Giải thích được:** vì sao khi database dừng, `ready` trả `503` mà `/api/v1/product` trả `500`.
+> - **Làm được:** đo ba endpoint khi database tắt, rồi từ `requestId` tìm ra đúng dòng log (Bài tập 4).
+> - **Sửa được:** API lỗi `28P01` (sai mật khẩu database); frontend gọi `localhost` (ca 9), deploy lại là mất phiên (ca 10), database chết mà `live` vẫn 200 (ca 23) ở [[Diễn tập sự cố và tự đánh giá - Chặng 3|Diễn tập Chặng 3]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** bảng hợp đồng chạy cho dự án của bạn có bằng chứng `TenFile.cs:dòng` ở mọi dòng.
+
 ## Liên quan
 - Bài trước: [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]] · Tiếp theo: [[Bài 8 - Database, migration và seed]]
 - Khái niệm: [[Biến môi trường và secret]] · [[Forwarded headers]] · [[Liveness và readiness]] · [[Origin và CORS]]

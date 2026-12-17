@@ -376,6 +376,17 @@ Làm Phần 7. Chạy `docker logout ghcr.io` rồi đăng nhập lại để ch
 > - [ ] Biết đường vào console cứu hộ.
 > - [ ] Tìm được file nào đang thắng khi `sshd -T` khác điều bạn viết, và hoàn tác được từ phiên đang mở.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** ba loại khóa SSH; đối chiếu fingerprint; thứ tự an toàn khi tắt mật khẩu; `ufw allow OpenSSH` trước `ufw enable`; VPS kéo image bằng token chỉ đọc.
+> - **Giải thích được:** vì sao `deploy` ở nhóm `docker` gần như có quyền root, và điều đó buộc khóa CI phải bị giới hạn.
+> - **Làm được:** làm [[Lab SSH trên máy - tự khóa rồi tự cứu]]: tự khóa mình ngoài máy rồi tự vào lại được.
+> - **Sửa được:** firewall chặn cổng (ca 11, [[Diễn tập sự cố và tự đánh giá - Chặng 2|Diễn tập Chặng 2]]), và `sshd -T` khác điều bạn viết: tìm file nào đang thắng.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** khi thuê VPS (tuần 6): đăng nhập được bằng `deploy` ở phiên mới, mật khẩu bị từ chối, chỉ 22/80/443 mở.
+
 ## Liên quan
 - Bài trước: [[Bài 5 - DNS, HTTPS và reverse proxy]] · Tiếp theo: [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]]
 - Khái niệm: [[SSH key]] · [[Firewall]] · [[Registry]] · [[VPS]]

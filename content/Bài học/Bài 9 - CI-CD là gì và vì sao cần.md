@@ -234,6 +234,17 @@ Cửa sổ 2 thay container API như một lần deploy: `docker compose up -d -
 > - [ ] Chọn chiến lược deploy cho Ondo-Shop và nêu lý do; nói được khách thấy gì trong lúc Recreate.
 > - [ ] Giải thích staging là gì và vì sao khóa này không dựng.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** CI kiểm code sau khi ghép; Delivery khác Deployment; build một lần, deploy nhiều nơi; staging; bốn chiến lược deploy.
+> - **Giải thích được:** CI xanh chứng minh điều gì và **không** chứng minh điều gì.
+> - **Làm được:** chọn chiến lược deploy cho Ondo-Shop, nêu lý do, và nói được khách thấy gì trong vài giây Recreate.
+> - **Sửa được:** một đồng nghiệp muốn build lại image riêng cho production sau khi bản thử đạt: chỉ ra vì sao sai (thứ lên production không còn là thứ đã kiểm).
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** giải thích Delivery và Deployment, mỗi cái trong một câu.
+
 ## Liên quan
 - Bài trước: [[Bài 8 - Database, migration và seed]] · Tiếp theo: [[Bài 10 - CI với GitHub Actions và GHCR]]
 - Khái niệm: [[Continuous Integration]] · [[Continuous Delivery]] · [[Staging]] · [[GitHub Environment]] · [[Branch protection]] · [[Chiến lược deploy]] · [[Rollback]]

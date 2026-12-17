@@ -389,6 +389,17 @@ Tự viết, theo đúng thứ tự thời gian:
 > - [ ] Dùng `has-pending-model-changes` bắt được một lần quên migration.
 > - [ ] Giải thích được expand–contract bằng ví dụ đổi tên cột.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** hai tài khoản database; migration thay `EnsureCreated`; migrate là bước riêng có mã thoát; `has-pending-model-changes`; bootstrap admin; expand–contract.
+> - **Giải thích được:** vì sao đổi tên cột trong một lần phát hành làm rollback vỡ, và expand–contract tránh điều đó thế nào.
+> - **Làm được:** `migrate` chạy hai lần liên tiếp đều mã 0; đọc đúng mã 0, 2, 3 của `admin`.
+> - **Sửa được:** migration lỗi khi deploy (ca 16) và bản mới chạy với database chưa migrate (ca 17) ở [[Diễn tập sự cố và tự đánh giá - Chặng 3|Diễn tập Chặng 3]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** bắt được một lần quên migration bằng `has-pending-model-changes`.
+
 ## Liên quan
 - Bài trước: [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật]] · Tiếp theo: [[Bài 9 - CI-CD là gì và vì sao cần]]
 - Khái niệm: [[Migration]] · [[Expand–contract]] · [[PostgreSQL role và quyền]] · [[Exit code và OOM]] · [[Rollback]]

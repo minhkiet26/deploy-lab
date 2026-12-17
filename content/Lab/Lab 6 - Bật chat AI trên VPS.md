@@ -112,6 +112,17 @@ Test-NetConnection IP_VPS -Port 11434
 > - [ ] Cổng 11434 không truy cập được từ ngoài.
 > - [ ] Có bảng số đo; đã thử A, B, C và shop vẫn chạy.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** trợ lý AI chạy trên production, không mở cổng Ollama, shop vẫn bán khi AI lỗi.
+> - **Giải thích được:** `429` của shop khác `429` của Groq ở đâu, và khách thấy gì trong mỗi trường hợp.
+> - **Làm được:** có bảng số đo: RAM, thời gian trả lời, provider.
+> - **Sửa được:** ba lỗi cố tình ở Mốc 5: mỗi lỗi chỉ ra dòng log và chứng minh shop vẫn bán.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** đã kiểm cổng 11434 không truy cập được từ ngoài.
+
 ## Liên quan
 - Bài học: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
 - Tiếp theo: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]

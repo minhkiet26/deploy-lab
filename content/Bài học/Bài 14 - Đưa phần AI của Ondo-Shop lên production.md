@@ -344,6 +344,17 @@ Với tuyến A, ước lượng số câu hỏi mỗi ngày và số token mỗ
 > - [ ] Kể được ba lớp chặn lạm dụng và phân biệt hai loại 429.
 > - [ ] Đã thấy shop vẫn chạy khi Ollama dừng.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** bốn bước của trợ lý; luôn cần Ollama; tuyến A, B; Ollama không có `ports:`; chặn lạm dụng; AI lỗi không làm shop sập.
+> - **Giải thích được:** vì sao dùng Groq vẫn cần Ollama, và vì sao lỗi AI ở ô trợ lý vẫn trả mã `200`.
+> - **Làm được:** đếm lỗi `AI (ask|stream) failed` theo giờ trong log.
+> - **Sửa được:** AI chết mà shop vẫn phải bán (ca 24, [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]]).
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** đã chọn tuyến và cách xử lý khi Groq lỗi, có con số RAM làm lý do.
+
 ## Liên quan
 - Bài trước: [[Bài 13 - Rollback, backup và khôi phục]] · Thực hành: [[Lab 6 - Bật chat AI trên VPS]] · Tiếp theo: [[Bài 15 - Quan sát, bảo mật và xử lý sự cố]]
 - Khái niệm: [[Embedding và vector]] · [[Rate limit]] · [[SSE và WebSocket]] · [[Exit code và OOM]] · [[Forwarded headers]]

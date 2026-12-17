@@ -167,6 +167,17 @@ Trùng chuỗi: bản restore đúng từng giá trị. Khác: hoặc có ngư�
 > - [ ] Checksum bảng `Products` của bản restore trùng với production (trên các dòng đã có lúc backup), hoặc giải thích được vì sao khác.
 > - [ ] Đặt lịch diễn tập hằng tháng vào lịch cá nhân.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** backup mã hóa mỗi đêm ra ngoài VPS, có cảnh báo khi lỗi và khi không chạy, đã restore thử.
+> - **Giải thích được:** vì sao private key giải mã không được nằm trên VPS, và vì sao máy bạn chỉ giữ key **đọc** bucket.
+> - **Làm được:** restore một bản tải từ object storage trên máy cá nhân: `pg_restore` thoát 0, có số liệu và thời gian.
+> - **Sửa được:** script backup thiếu `pipefail` và báo thành công ở đầu (phần C tự đánh giá [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]]).
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** đã đặt lịch diễn tập khôi phục hằng tháng vào lịch cá nhân.
+
 ## Liên quan
 - Bài học: [[Bài 13 - Rollback, backup và khôi phục]]
 - Khái niệm: [[Backup và restore]] · [[RPO và RTO]] · [[Dead man's switch]] · [[Object storage]]

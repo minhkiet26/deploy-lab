@@ -310,6 +310,17 @@ services:
 > - [ ] Thuộc thứ tự 6 lệnh khởi động và biết kiểm `$LASTEXITCODE` ở bước nào.
 > - [ ] Phân biệt running, healthy, ready bằng ví dụ.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** `build`, `restart`, `up -d` làm gì với container; `name:` cố định project; thứ tự db healthy → migrate → api; running khác healthy khác ready.
+> - **Giải thích được:** vì sao sửa `.env` rồi `docker compose restart api` vẫn chạy cấu hình cũ.
+> - **Làm được:** chạy sáu lệnh khởi động theo đúng thứ tự, dừng lại khi `$LASTEXITCODE` của migrate khác 0.
+> - **Sửa được:** đổi `.env` mà vẫn chạy cấu hình cũ (ca 5) và tạo lại container tưởng mất dữ liệu (ca 7) ở [[Diễn tập sự cố và tự đánh giá - Chặng 1|Diễn tập Chặng 1]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** giải thích được từng khối trong `compose.yaml` của dự án mẫu.
+
 ## Liên quan
 - Bài trước: [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]] · Thực hành: [[Lab 1 - Chạy Ondo-Shop bằng Compose trên máy]] · Tiếp theo: [[Bài 4 - Từ Render đến VPS]]
 - Khái niệm: [[Docker Compose]] · [[Healthcheck]] · [[Liveness và readiness]] · [[Container]]

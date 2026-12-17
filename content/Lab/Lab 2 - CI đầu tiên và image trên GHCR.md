@@ -115,6 +115,17 @@ curl.exe -s "http://localhost:8000/api/v1/product?pageSize=1"
 > - [ ] Kéo image theo digest về máy và chạy được, label khớp commit.
 > - [ ] Token GHCR chỉ có `read:packages`, không nằm trong Git.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** repo có CI trên PR, cổng chặn merge, image lên GHCR theo digest.
+> - **Giải thích được:** vì sao commit lộ secret đã revert mà job `secrets` vẫn đỏ mãi trên PR đó.
+> - **Làm được:** kéo image theo digest về máy, chạy được, nhãn `revision` khớp SHA commit.
+> - **Sửa được:** mỗi lỗi cố tình ở Mốc 3: đọc log job đỏ, chỉ ra dòng lỗi, sửa cho xanh.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** làm xong phần tự đánh giá A–F cuối trang [[Diễn tập sự cố và tự đánh giá - Chặng 3|Diễn tập Chặng 3]].
+
 ## Liên quan
 - Bài học: [[Bài 9 - CI-CD là gì và vì sao cần]] · [[Bài 10 - CI với GitHub Actions và GHCR]]
 - Tiếp theo: [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]

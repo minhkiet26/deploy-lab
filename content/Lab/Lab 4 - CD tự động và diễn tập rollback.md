@@ -132,6 +132,17 @@ Tab Actions: **cả lượt chạy** thứ hai hiện **Pending** (kể cả `ba
 > - [ ] Đã rollback bằng `ondo-rollback 0` một lần, có số phút ghi lại.
 > - [ ] Không có hai deploy chạy cùng lúc.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** merge vào `main` thì image mới lên VPS sau khi duyệt; rollback; chặn deploy chồng.
+> - **Giải thích được:** khi nào dùng `ondo-rollback 0`, khi nào `ondo-rollback 1`.
+> - **Làm được:** rollback một lần, có số phút ghi lại trong sổ vận hành.
+> - **Sửa được:** deploy thứ hai thoát mã `75`: đọc được thông báo và biết bước tiếp theo.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** làm xong phần tự đánh giá A–F cuối trang [[Diễn tập sự cố và tự đánh giá - Chặng 4|Diễn tập Chặng 4]].
+
 ## Liên quan
 - Bài học: [[Bài 10 - CI với GitHub Actions và GHCR]] · [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]] · [[Bài 12 - CD tự động qua SSH]]
 - Tiếp theo: [[Bài 13 - Rollback, backup và khôi phục]]

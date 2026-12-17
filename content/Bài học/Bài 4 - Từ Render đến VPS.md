@@ -234,6 +234,17 @@ Với mỗi tình huống: thời gian bị tiêu ở chặng nào? Việc đầ
 > - [ ] Nói được cổng nào mở ra Internet và vì sao chỉ những cổng đó.
 > - [ ] Với một số đo chậm, chỉ ra được chặng cần đo tiếp thay vì đoán.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** VPS, Cloud, PaaS khác nhau; lên VPS thì việc gì bạn tự làm; IP tìm máy, cổng tìm chương trình; chỉ 22/80/443 mở ra Internet.
+> - **Giải thích được:** vì sao 5432 và 8080 không mở ra Internet mà khách vẫn mua hàng được.
+> - **Làm được:** vẽ đường đi request từ trình duyệt tới PostgreSQL, ghi đúng cổng và giao thức ở từng chặng.
+> - **Sửa được:** giao diện lên mà không có dữ liệu (ca 8, [[Diễn tập sự cố và tự đánh giá - Chặng 2|Diễn tập Chặng 2]]): mở tab Network xem request API trước khi đoán.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** so sánh xong hai nhà cung cấp VPS theo Bài tập, chưa thuê.
+
 ## Liên quan
 - Bài trước: [[Bài 3 - Docker Compose và vòng đời container]] · Tiếp theo: [[Bài 5 - DNS, HTTPS và reverse proxy]]
 - Khái niệm: [[VPS]] · [[Firewall]] · [[Port publish]]

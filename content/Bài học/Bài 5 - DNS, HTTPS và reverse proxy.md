@@ -275,6 +275,17 @@ Bạn ở `http://203.0.113.10`, bấm đăng nhập: request `login` trả 200,
 > - [ ] Phân biệt lỗi "không có mã HTTP" với 502/504.
 > - [ ] Giải thích được vì sao Ondo-Shop không cần CORS cho frontend của chính nó.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** DNS chỉ đổi tên thành IP; sửa bản ghi ở nơi nameserver trỏ tới; HTTP-01 cần cổng 80; Nginx kết thúc TLS; cùng origin thì không cần CORS; cookie `Secure`.
+> - **Giải thích được:** vì sao trên `http://IP` đăng nhập báo thành công mà tải lại trang vẫn chưa đăng nhập.
+> - **Làm được:** tìm nơi sửa DNS của một tên miền bằng bản ghi NS, và chỉ ra cookie bị chặn trong DevTools.
+> - **Sửa được:** Nginx trả 502 (ca 12, [[Diễn tập sự cố và tự đánh giá - Chặng 2|Diễn tập Chặng 2]]): biết lỗi không có mã HTTP, 502 và 504 mỗi cái chỉ về chặng nào.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** từ một lỗi trên trình duyệt, nói được nên kiểm DNS, firewall, Nginx hay app trước.
+
 ## Liên quan
 - Bài trước: [[Bài 4 - Từ Render đến VPS]] · Tiếp theo: [[Bài 6 - SSH và chuẩn bị VPS Ubuntu]]
 - Khái niệm: [[DNS]] · [[TLS và HTTPS]] · [[Reverse proxy]] · [[Forwarded headers]] · [[Origin và CORS]]

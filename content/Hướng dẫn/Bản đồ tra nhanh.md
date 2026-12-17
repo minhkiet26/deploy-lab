@@ -111,7 +111,7 @@ Biến không bí mật mà CI cần đặt ở **vars** (ai xem repo cũng th�
 | Tên miền (hoặc DuckDNS) | Bài 11 | |
 | Object storage (R2/B2) | Bài 13 | Tạo bucket riêng, hai key: ghi (cho VPS), đọc (cho bạn) |
 | Healthchecks.io | Bài 13 | Hai check: `backup` (1 ngày), `disk` (1 giờ) |
-| Uptime monitor (UptimeRobot, Better Stack…) | Bài 15 | Gọi `https://shop.example.com/health/ready` mỗi 5 phút |
+| Uptime monitor (UptimeRobot, Better Stack…) | Bài 15 | Gọi một request nghiệp vụ, ví dụ `https://shop.example.com/api/v1/product?pageSize=1` mỗi 5 phút, từ khóa `"success":true` (không gọi `/health/live`) |
 | Groq (tùy chọn) | Bài 14 | |
 
 ## 7. Bảng mã thoát và mã HTTP hay gặp

@@ -11,7 +11,7 @@ status: chưa học
 >
 > **Khác mọi lab trước:** trang này **chỉ có đề bài và tiêu chí hoàn thành**. Không có lệnh mẫu, không có file mẫu. Mỗi tiêu chí là một **bằng chứng** bạn phải chỉ ra được. Bí thì đọc lại bài được nhắc trong cột "Đọc lại", không phải tìm lời giải.
 >
-> **Làm khi nào:** Tuần 13+ (tùy chọn), sau khi xong [[Lộ trình - Từ laptop đến VPS có CI-CD|lộ trình 12 tuần]]. **Thời gian:** tùy bạn, thường 2–4 tuần buổi tối. **Cần:** VPS Ondo-Shop vẫn chạy, một tên miền con mới (ví dụ `app2.TEN_MIEN`), một repo GitHub công khai mới.
+> **Làm khi nào:** Tuần 13+ (tùy chọn), sau khi xong [[Lộ trình - Từ laptop đến VPS có CI-CD|lộ trình 12 tuần]] và đạt [[Diễn tập sự cố và tự đánh giá - Chặng 5|tự đánh giá Chặng 5]]. **Thời gian:** tùy bạn, thường 2–4 tuần buổi tối. **Cần:** VPS Ondo-Shop vẫn chạy, một tên miền con mới (ví dụ `app2.TEN_MIEN`), một repo GitHub công khai mới.
 
 > [!question] Vì sao không có lời giải?
 > Học xong Ondo-Shop, bạn chép lại được Ondo-Shop. Bài này kiểm điều khác: bạn có **chuyển** được khung sang một thứ bạn chưa từng thấy lời giải không. Đó là việc bạn sẽ làm ở công ty ([[Mang khung này sang dự án của bạn]]).
@@ -45,6 +45,14 @@ Các script ở `deploy/vps/` được viết cho **đúng một** ứng dụng 
 
 Mỗi dòng phải có **bằng chứng** chỉ ra được: một lệnh và kết quả của nó, một ảnh chụp, hoặc một link tới lượt chạy GitHub Actions. Ghi tất cả vào một bản [[Sổ vận hành mẫu]] cho app2.
 
+### G0. Phân tích trước khi làm
+
+Làm **trước** khi viết dòng Dockerfile đầu tiên. Ở công ty, đây là trang người duyệt đọc đầu tiên; viết sau khi làm xong thì nó chỉ còn là mô tả lại, không còn là quyết định.
+
+| # | Tiêu chí | Bằng chứng | Đọc lại |
+|---|---|---|---|
+| G0 | Một trang trong sổ vận hành app2 có: sơ đồ các thành phần và đường đi request; bảng yêu cầu hạ tầng (RAM ước tính, cổng, subnet, tên miền, dữ liệu cần giữ); danh sách bí mật và nơi cất từng cái; RPO và RTO mục tiêu | Lịch sử commit cho thấy trang này có **trước** commit chứa Dockerfile | [[Bài 4 - Từ Render đến VPS\|Bài 4]], [[Bài 2 - Cổng, mạng, dữ liệu và bí mật\|Bài 2]], [[RPO và RTO]] |
+
 ### A. Image và chạy trên máy
 
 | # | Tiêu chí | Bằng chứng | Đọc lại |
@@ -61,6 +69,7 @@ Mỗi dòng phải có **bằng chứng** chỉ ra được: một lệnh và k�
 | B2 | Hai tài khoản database: app không có quyền đổi schema | Dùng tài khoản của app thử `CREATE TABLE`: bị từ chối | [[PostgreSQL role và quyền]] |
 | B3 | Health `live` và `ready` tách nhau | Dừng database: `live` vẫn `200`, `ready` không còn `200` | [[Bài 7 - Chuẩn bị ứng dụng cho môi trường thật\|Bài 7]], [[Liveness và readiness]] |
 | B4 | App thấy IP thật của người dùng sau Nginx | Log của app2 có IP 4G của bạn, không phải IP gateway | [[Forwarded headers]] |
+| B5 | Chứng chỉ của `app2.TEN_MIEN` tự gia hạn được | `sudo certbot renew --dry-run` thành công cho cả chứng chỉ app2 và Ondo-Shop | [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS\|Bài 11]] |
 
 ### C. CI/CD
 
@@ -80,6 +89,7 @@ Mỗi dòng phải có **bằng chứng** chỉ ra được: một lệnh và k�
 | D2 | Backup tự chạy mỗi đêm, mã hóa, nằm **ngoài** VPS | Danh sách file trên object storage có hai đêm liên tiếp; không giải mã được trên VPS | [[Lab 5 - Backup tự động và diễn tập khôi phục\|Lab 5]] |
 | D3 | **Đã khôi phục thử** vào một database riêng | Số dòng bảng chính trong bản khôi phục khớp bản gốc; RTO đo được | [[Lab 5 - Backup tự động và diễn tập khôi phục\|Lab 5]], [[RPO và RTO]] |
 | D4 | Backup hỏng thì có người biết | Cố tình làm backup app2 lỗi một đêm: nhận được cảnh báo | [[Dead man's switch]] |
+| D5 | App2 chết thì có người biết | Dịch vụ uptime gọi một request **nghiệp vụ** của app2 qua tên miền (không gọi `live`); cố tình dừng app2: ảnh email cảnh báo, và số phút từ lúc dừng tới lúc nhận | [[Bài 15 - Quan sát, bảo mật và xử lý sự cố\|Bài 15]] Bài tập |
 
 ### E. Không làm hại Ondo-Shop
 
@@ -90,10 +100,38 @@ Mỗi dòng phải có **bằng chứng** chỉ ra được: một lệnh và k�
 | E3 | Deploy app2 không làm Ondo-Shop gián đoạn | Trong lúc deploy app2, một vòng `curl` vào `https://shop.TEN_MIEN/health/ready` mỗi giây không có lỗi |
 | E4 | RAM còn dư | `free -h` sau khi cả hai chạy; ghi con số vào sổ vận hành |
 
+### F. Sự cố và bàn giao
+
+Phần A–E chứng minh bạn **dựng** được. Phần F chứng minh hệ thống sống được khi có chuyện, và khi người khác cầm nó.
+
+| # | Tiêu chí | Cách làm | Bằng chứng | Đọc lại |
+|---|---|---|---|---|
+| F1 | Phát hành hỏng bị chặn và lùi lại | Cố tình phát hành một bản chỉ lỗi trên production (ví dụ đọc một biến môi trường chỉ VPS mới có, CI vẫn xanh). Bước kiểm sau deploy đỏ, rồi rollback | Link lượt chạy đỏ; dòng lịch sử deploy và dòng rollback; số phút từ lúc merge tới lúc app2 chạy lại bản cũ | [[Lab 4 - CD tự động và diễn tập rollback\|Lab 4]] |
+| F2 | Sự cố ẩn: bạn **không** biết trước lỗi gì | Tốt nhất: nhờ người thứ hai gây một lỗi trên app2 mà không nói là gì. Làm một mình: viết trước ít nhất 6 lỗi (lấy ý từ các trang diễn tập), để một script chọn ngẫu nhiên và cài, giống `drill.ps1` | Báo cáo sự cố: dòng thời gian, triệu chứng, nguyên nhân gốc, cách sửa, bằng chứng dữ liệu còn đủ, cách phòng ngừa | [[Diễn tập sự cố và tự đánh giá - Chặng 5\|Diễn tập Chặng 5]] |
+| F3 | Mất VPS: dựng lại app2 **chỉ** từ sổ vận hành và backup ngoài máy | Trên một VPS mới (tính theo giờ, xóa ngay sau khi xong) hoặc một máy ảo trên máy bạn | RTO đo được, so với mục tiêu ở G0; danh sách chỗ sổ vận hành còn thiếu và đã bổ sung | [[Dựng lại VPS từ đầu]] |
+| F4 | Bàn giao | Một người khác **tự làm** một lần rollback và một lần restore thử, chỉ đọc sổ vận hành, không hỏi bạn | Ghi chép của người đó: các bước, chỗ họ bị kẹt, thời gian | [[Sổ vận hành mẫu]] |
+
 > [!todo] Hoàn thành khi
-> - [ ] Có bằng chứng cho **mọi** dòng A1–E4.
+> - [ ] Có bằng chứng cho **mọi** dòng G0–F4.
 > - [ ] Một người khác đọc sổ vận hành app2 và trả lời được: "đang chạy commit nào, rollback bằng lệnh gì, backup ở đâu, ai được duyệt deploy".
 > - [ ] Bạn viết được một đoạn ngắn: chỗ nào trong app2 **khác** Ondo-Shop nhiều nhất, và bạn đã quyết định thế nào.
+
+## Thang 5 mức bằng chứng
+
+Dùng thang này để tự nói **đúng** về khả năng của mình, ví dụ trong CV hay khi phỏng vấn. Mỗi mức cần **toàn bộ** bằng chứng của các mức dưới nó.
+
+| Mức | Gọi là | Cần có |
+|---|---|---|
+| 1 | Hiểu nền tảng | Đạt tự đánh giá cuối [[Diễn tập sự cố và tự đánh giá - Chặng 1\|Chặng 1]], [[Diễn tập sự cố và tự đánh giá - Chặng 2\|Chặng 2]], [[Diễn tập sự cố và tự đánh giá - Chặng 3\|Chặng 3]] |
+| 2 | Deploy được dự án cá nhân | Lab 1–4 xong, đạt tự đánh giá [[Diễn tập sự cố và tự đánh giá - Chặng 4\|Chặng 4]] |
+| 3 | Deploy được môi trường Dev/Staging | Lab 5–6 xong, đạt tự đánh giá [[Diễn tập sự cố và tự đánh giá - Chặng 5\|Chặng 5]], bài này đạt G0 và A–C |
+| 4 | Tham gia vận hành production, có người giám sát | Bài này đạt G0, A–E, F1, F2 |
+| 5 | Tự vận hành production **trong phạm vi đã kiểm chứng** | Toàn bộ bài này, gồm F3 và F4 |
+
+> [!warning] Video và quiz không chứng minh bạn sẵn sàng cho production
+> Xem hết video và làm đúng mọi câu quiz chỉ cho thấy bạn **đã đọc và nhớ**. Không có mức nào ở trên tính chúng là bằng chứng. Bằng chứng là thứ đã chạy: lệnh và output, lượt chạy CI, báo cáo sự cố, thời gian khôi phục đo được.
+>
+> Mức 5 cũng chỉ đúng trong phạm vi bạn đã diễn tập: **một VPS, một hai ứng dụng, một người vận hành**. Production ở công ty còn có quy trình duyệt thay đổi, lịch trực, phân quyền truy cập, cam kết với khách hàng về mức mất dữ liệu chấp nhận được. Những thứ đó học ở chỗ làm, bắt đầu từ mức 4: có người giám sát ([[Mang khung này sang dự án của bạn]]).
 
 ## Khi xong
 

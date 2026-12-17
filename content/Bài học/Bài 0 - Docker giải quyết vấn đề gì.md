@@ -255,6 +255,17 @@ docker rm -f c1 c2
 > - [ ] Dự đoán đúng kết quả Bài tập 2 trước khi chạy.
 > - [ ] Nói được hai việc Docker **không** tự làm cho bạn.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** image, container, volume khác nhau ở đâu; container dùng chung kernel, không phải máy ảo; quyền điều khiển Docker gần bằng root.
+> - **Giải thích được:** vì sao `docker restart` giữ file vừa ghi trong container, còn xóa container rồi chạy lại từ cùng image thì mất.
+> - **Làm được:** đoán kết quả Bài tập 2 ra giấy trước khi chạy, và kết quả thật khớp với điều đã đoán.
+> - **Sửa được:** ai đó định "xóa container database rồi chạy lại cho sạch" khi chưa có volume: nói được họ sẽ mất gì và phải làm gì trước.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** giải thích image, container, volume trong một phút cho người chưa biết Docker, không nhìn bài.
+
 ## Liên quan
 - Tiếp theo: [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core]]
 - Khái niệm: [[Image]] · [[Container]] · [[Dockerfile]] · [[Volume]]

@@ -484,6 +484,17 @@ Trên lab (không phải VPS), dựng lại tình huống trong hộp "Mất d�
 > - [ ] Dùng được `ondo-rollback` và nói được khi nào nó **không** cứu được.
 > - [ ] Chứng minh một bản restore đúng **nội dung** (checksum), không chỉ đúng số dòng; làm được khôi phục một phần mà không mất dữ liệu mới.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** rollback app khác khôi phục dữ liệu; `pg_dump -Fc`; 3-2-1; mã hóa bằng public key; timer; dead man's switch; restore thử; RPO, RTO.
+> - **Giải thích được:** thứ tự khôi phục lên VPS mới, và vì sao migrate đứng **sau** restore.
+> - **Làm được:** restore thử vào database tạm, so checksum, bấm giờ.
+> - **Sửa được:** rollback code mà database đã đổi (ca 18) và restore sai thứ tự (ca 19) ở [[Diễn tập sự cố và tự đánh giá - Chặng 5|Diễn tập Chặng 5]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** ghi được RPO và RTO của Ondo-Shop bằng con số, kèm lý do.
+
 ## Liên quan
 - Bài trước: [[Bài 12 - CD tự động qua SSH]] · Thực hành: [[Lab 5 - Backup tự động và diễn tập khôi phục]] · Tiếp theo: [[Bài 14 - Đưa phần AI của Ondo-Shop lên production]]
 - Khái niệm: [[Rollback]] · [[Backup và restore]] · [[RPO và RTO]] · [[systemd timer]] · [[Dead man's switch]] · [[Object storage]] · [[Release]]

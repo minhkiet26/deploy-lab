@@ -473,6 +473,17 @@ cd frontend; npm ci; npm run lint; npm run build; cd ..
 > - [ ] Chạy được các bước CI trên máy; biết vì sao cần `dotnet tool restore`.
 > - [ ] Phân biệt tag và digest bằng ví dụ đẩy đè.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** event, job, step; `permissions`; PostgreSQL thật qua `services`; `concurrency`; image `api` và `web`; digest; branch protection; PR từ fork.
+> - **Giải thích được:** vì sao job `publish` cần cả `needs` lẫn `if`, và tag khác digest thế nào khi có người đẩy đè.
+> - **Làm được:** chạy các bước CI trên máy, gồm `dotnet tool restore` trước `dotnet ef`.
+> - **Sửa được:** workflow có job publish thiếu `if:` và dùng tag `latest` (phần C tự đánh giá [[Diễn tập sự cố và tự đánh giá - Chặng 3|Diễn tập Chặng 3]]): tìm đủ hai lỗi, nói hậu quả.
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** image `web` chạy thử phục vụ đúng route con, và giải thích được vì sao gọi cổng 8081 không có sản phẩm.
+
 ## Liên quan
 - Bài trước: [[Bài 9 - CI-CD là gì và vì sao cần]] · Thực hành: [[Lab 2 - CI đầu tiên và image trên GHCR]] · Tiếp theo: [[Bài 11 - Deploy lần đầu từ registry với Nginx và HTTPS]]
 - Khái niệm: [[Workflow GitHub Actions]] · [[Runner]] · [[Continuous Integration]] · [[Registry]] · [[Tag và digest]]

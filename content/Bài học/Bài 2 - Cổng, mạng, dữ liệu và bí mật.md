@@ -273,6 +273,17 @@ docker compose down -v
 > - [ ] Liệt kê được 3 nơi không bao giờ đặt bí mật backend.
 > - [ ] Đi theo được một biến từ `.env` tới tận dòng code đọc nó.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** listen, publish, firewall khác nhau; `localhost` trong container; volume sống qua `down` nhưng không qua `down -v`; `.env` khác `environment`; biến `VITE_*` là công khai.
+> - **Giải thích được:** vì sao trong container `api`, chuỗi kết nối `Host=localhost` không tới được database dù database đang chạy.
+> - **Làm được:** đi theo một biến từ `.env` qua `compose.yaml` tới dòng code đọc nó, chỉ ra từng chỗ.
+> - **Sửa được:** API không tới được database (ca 4) và đổi `POSTGRES_PASSWORD` rồi không vào được (ca 6) ở [[Diễn tập sự cố và tự đánh giá - Chặng 1|Diễn tập Chặng 1]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** nói được, không nhìn bài, lệnh nào xóa dữ liệu PostgreSQL và lệnh nào không.
+
 ## Liên quan
 - Bài trước: [[Bài 1 - Dockerfile nhiều giai đoạn cho ASP.NET Core]] · Tiếp theo: [[Bài 3 - Docker Compose và vòng đời container]]
 - Khái niệm: [[Port publish]] · [[Volume]] · [[Bind mount]] · [[Biến môi trường và secret]] · [[Firewall]]

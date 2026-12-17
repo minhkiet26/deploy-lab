@@ -325,6 +325,17 @@ Ghi dự đoán trước. So thông báo lỗi với ví dụ ở Phần 4.
 > - [ ] Chỉ ra được trong log build bước nào `CACHED` và vì sao.
 > - [ ] Image không chứa file cấu hình có mật khẩu.
 
+## Tự đánh giá
+
+> [!abstract] Sáu dòng, ghi vào sổ của bạn
+> Danh sách tiêu chí ở trên hỏi "đã làm chưa". Sáu dòng này hỏi "tự làm lại được không". Trả lời thật, kể cả khi câu trả lời là chưa.
+> - **Đã học:** Dockerfile nhiều giai đoạn, cache theo thứ tự `COPY`, build context, `.dockerignore`, và `EXPOSE` chỉ là ghi chú.
+> - **Giải thích được:** vì sao chép `.csproj` rồi `restore` **trước** khi chép mã nguồn làm lần build sau nhanh hơn.
+> - **Làm được:** build image từ gốc dự án, sửa một dòng code, build lại, và chỉ ra bước nào `CACHED`, bước nào chạy lại.
+> - **Sửa được:** container build xong mà không chạy (ca 1) và `EXPOSE` đúng mà không gọi được API (ca 3) ở [[Diễn tập sự cố và tự đánh giá - Chặng 1|Diễn tập Chặng 1]].
+> - **Còn hổng:** tự ghi câu quiz nào sai, bước nào phải mở đáp án, lệnh nào chạy ra khác bài. Mỗi chỗ một dòng, kèm ý định ôn lại ở đâu.
+> - **Sẵn sàng đi tiếp khi:** image của bạn chạy được trên máy không cài .NET, và `docker history --no-trunc` không có mật khẩu nào.
+
 ## Liên quan
 - Bài trước: [[Bài 0 - Docker giải quyết vấn đề gì]] · Tiếp theo: [[Bài 2 - Cổng, mạng, dữ liệu và bí mật]]
 - Khái niệm: [[Dockerfile]] · [[Multi-stage build]] · [[Build context]] · [[Layer cache]] · [[Image]]

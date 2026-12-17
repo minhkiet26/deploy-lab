@@ -90,7 +90,7 @@ graph LR
 | 10 | Bài 13 | Lab 5 (cần qua một đêm) | Backup tự chạy, có cảnh báo, khôi phục được |
 | 11 | Bài 14 | Lab 6 | Trợ lý AI trên production; ba lần làm hỏng AI mà shop vẫn chạy |
 | 12 | Bài 15–16 | [[Diễn tập sự cố và tự đánh giá - Chặng 5\|Diễn tập Chặng 5]] (ca 25 là bản tập trên máy của [[Dựng lại VPS từ đầu]]); ôn tập tổng | Ghi được RTO đo thật vào [[Sổ vận hành mẫu]] |
-| 13+ (tùy chọn) | [[Mang khung này sang dự án của bạn]] | [[Bài tập tốt nghiệp - Deploy một stack khác]]: một app khác (ví dụ Node + PostgreSQL) trên cùng VPS, không có lời giải | Có bằng chứng cho mọi tiêu chí A1–E4 của bài tập |
+| 13+ (tùy chọn) | [[Mang khung này sang dự án của bạn]] | [[Bài tập tốt nghiệp - Deploy một stack khác]]: một app khác (ví dụ Node + PostgreSQL) trên cùng VPS, không có lời giải | Có bằng chứng cho mọi tiêu chí G0–F4 của bài tập; tự xếp mình vào thang 5 mức ở cuối bài |
 
 Mỗi buổi: 20–30 phút đọc, 30–45 phút làm, 10 phút ghi "mình dự đoán gì, máy làm gì, vì sao khác". Kết quả khác bài thì **giữ log, đừng thay nhiều thứ cùng lúc**. Ôn tập: làm lại thẻ ôn tập trên trang chủ sau 1, 3 và 7 ngày.
 
